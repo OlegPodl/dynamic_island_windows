@@ -136,6 +136,8 @@ public partial class IslandWindow : Window
         // Монитор погас — останавливаем анимации и таймеры (событие, а не опрос)
         HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
         _powerNotify = DisplayPower.Register(_hwnd);
+        if (_powerNotify == IntPtr.Zero)
+            Log.Write($"display power notify not registered (err {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}): no pause when screen is off");
 
         Reposition();
     }
@@ -473,6 +475,13 @@ public partial class IslandWindow : Window
         var prev = _media;
         _media = snap;
         UpdateMediaVisuals();
+
+        // Сменился трек прямо в свёрнутом плеере — эквалайзер снова оживает на 10 с
+        if (_equalizerRunning && IsMusicPlaying && prev?.TrackKey != snap?.TrackKey)
+        {
+            _equalizerRunning = false;
+            SetEqualizer(true);
+        }
 
         // Новый трек — короткое уведомление (если пользователь сейчас не смотрит на плеер)
         bool newTrack = snap is { IsPlaying: true } && !string.IsNullOrEmpty(snap.Title)
@@ -1115,8 +1124,9 @@ public partial class IslandWindow : Window
     }
 
     /// <summary>
-    /// Эквалайзер — постоянная анимация: каждый кадр перерисовывает всё прозрачное окно, поэтому 10 кадров в секунду
-    /// и запускаем только пока он виден.
+    /// Эквалайзер: каждый кадр перерисовывает всё прозрачное окно, поэтому 10 кадров в секунду, только пока он
+    /// виден, и только первые <see cref="EqualizerRunTime"/> после старта трека — дальше полоски застывают.
+    /// Заново оживает при новом треке, после паузы и при каждом возврате в свёрнутый плеер.
     /// </summary>
     private void SetEqualizer(bool run)
     {
@@ -1125,15 +1135,18 @@ public partial class IslandWindow : Window
 
         var bars = new Rectangle[] { Eq1, Eq2, Eq3, Eq4 };
         var periods = new[] { 420, 310, 520, 370 };
+        var frozen = new[] { 0.55, 0.9, 0.45, 0.7 }; // поза после остановки: «играет», но без кадров
         for (int i = 0; i < bars.Length; i++)
         {
             var scale = (ScaleTransform)bars[i].RenderTransform;
             if (run)
             {
+                scale.ScaleY = frozen[i]; // базовое значение покажется, когда анимация закончится
                 var anim = new DoubleAnimation(0.3, 1.0, TimeSpan.FromMilliseconds(periods[i]))
                 {
                     AutoReverse = true,
-                    RepeatBehavior = RepeatBehavior.Forever,
+                    RepeatBehavior = new RepeatBehavior(EqualizerRunTime),
+                    FillBehavior = FillBehavior.Stop,
                     EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
                 };
                 Timeline.SetDesiredFrameRate(anim, 10);
@@ -1146,6 +1159,8 @@ public partial class IslandWindow : Window
             }
         }
     }
+
+    private static readonly TimeSpan EqualizerRunTime = TimeSpan.FromSeconds(10);
 
     private bool _marqueeRunning;
     private const double MarqueeSpeed = 30;     // пикселей в секунду

@@ -15,13 +15,9 @@ internal static class DisplayPower
     private static Guid GUID_CONSOLE_DISPLAY_STATE = new("6FE69556-704A-47A0-8F24-C28D936FDA47");
     private const int DEVICE_NOTIFY_WINDOW_HANDLE = 0;
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct POWERBROADCAST_SETTING
-    {
-        public Guid PowerSetting;
-        public uint DataLength;
-        public uint Data; // 0 — выключен, 1 — включён, 2 — затемнён
-    }
+    // POWERBROADCAST_SETTING: Guid PowerSetting (16 байт), DWORD DataLength (4), BYTE Data[] (с 20-го байта)
+    private const int DataLengthOffset = 16;
+    private const int DataOffset = 20;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr RegisterPowerSettingNotification(IntPtr hRecipient, ref Guid powerSettingGuid, int flags);
@@ -43,8 +39,10 @@ internal static class DisplayPower
     {
         if (msg != WM_POWERBROADCAST || wParam.ToInt32() != PBT_POWERSETTINGCHANGE || lParam == IntPtr.Zero)
             return null;
-        var s = Marshal.PtrToStructure<POWERBROADCAST_SETTING>(lParam);
-        if (s.PowerSetting != GUID_CONSOLE_DISPLAY_STATE) return null;
-        return s.Data != 0;
+        // Читаем поля по отдельности и проверяем длину: честное сообщение не заставит читать за его пределы.
+        // От мусорного адреса в чужом SendMessage это не спасает, но так может и просто убить процесс тот же пользователь.
+        if (Marshal.PtrToStructure<Guid>(lParam) != GUID_CONSOLE_DISPLAY_STATE) return null;
+        if (Marshal.ReadInt32(lParam, DataLengthOffset) < sizeof(int)) return null;
+        return Marshal.ReadInt32(lParam, DataOffset) != 0; // 0 — выключен, 1 — включён, 2 — затемнён
     }
 }
