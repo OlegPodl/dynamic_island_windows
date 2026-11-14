@@ -17,9 +17,11 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
-  <!-- Общий с пилюлей код: урезание события хука до коротких полей -->
+  <!-- Общий с пилюлей код: урезание события хука, клиент канала, журнал -->
   <ItemGroup>
     <Compile Include="..\Core\HookEvent.cs" Link="HookEvent.cs" />
+    <Compile Include="..\Core\ApiClient.cs" Link="ApiClient.cs" />
+    <Compile Include="..\Core\Log.cs" Link="Log.cs" />
   </ItemGroup>
 
 </Project>
