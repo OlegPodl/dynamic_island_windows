@@ -1,0 +1,55 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using Forms = System.Windows.Forms;
+
+namespace DynamicIsland.Services;
+
+internal sealed class TrayService : IDisposable
+{
+    private readonly Forms.NotifyIcon _icon;
+
+    public TrayService(App app)
+    {
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add("Настройки", null, (_, _) => app.OpenSettings());
+        menu.Items.Add("Тестовое уведомление", null, (_, _) => app.ShowTestNotification());
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add("Выход", null, (_, _) => app.ExitApp());
+
+        _icon = new Forms.NotifyIcon
+        {
+            Icon = CreateIcon(),
+            Text = "Dynamic Island",
+            ContextMenuStrip = menu,
+            Visible = true,
+        };
+        _icon.DoubleClick += (_, _) => app.OpenSettings();
+    }
+
+    /// <summary>Рисуем маленькую пилюлю, чтобы не таскать .ico файл.</summary>
+    private static Icon CreateIcon()
+    {
+        using var bmp = new Bitmap(32, 32);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+            using var path = new GraphicsPath();
+            path.AddArc(2, 10, 12, 12, 90, 180);
+            path.AddArc(18, 10, 12, 12, 270, 180);
+            path.CloseFigure();
+            using var fill = new SolidBrush(Color.FromArgb(25, 25, 25));
+            using var pen = new Pen(Color.White, 2f);
+            g.FillPath(fill, path);
+            g.DrawPath(pen, path);
+        }
+        return Icon.FromHandle(bmp.GetHicon());
+    }
+
+    public void Dispose()
+    {
+        _icon.Visible = false;
+        _icon.Dispose();
+    }
+}

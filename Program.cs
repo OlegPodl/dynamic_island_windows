@@ -1,0 +1,44 @@
+using System;
+using System.Runtime.CompilerServices;
+using DynamicIsland.Services;
+
+namespace DynamicIsland;
+
+/// <summary>
+/// Точка входа. Без аргументов запускает пилюлю. С аргументами работает как маленький клиент
+/// и сразу завершается, не загружая WPF:
+///   DynamicIsland.exe claude-hook            — хук Claude Code (JSON события приходит в stdin)
+///   DynamicIsland.exe notify "Заголовок" ["Текст"] ["Приложение"] — показать своё уведомление
+///   DynamicIsland.exe install-claude-hooks   — прописать хуки в %USERPROFILE%\.claude\settings.json
+/// </summary>
+public static class Program
+{
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        if (args.Length > 0)
+        {
+            switch (args[0].ToLowerInvariant())
+            {
+                case "claude-hook":
+                    return LocalApiClient.SendClaudeHook();
+                case "notify":
+                    return LocalApiClient.SendNotify(args);
+                case "install-claude-hooks":
+                    return ClaudeHooksInstaller.Install();
+            }
+        }
+
+        RunApp();
+        return 0;
+    }
+
+    // Отдельный метод, чтобы WPF загружался только при обычном запуске
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RunApp()
+    {
+        var app = new App();
+        app.InitializeComponent();
+        app.Run();
+    }
+}

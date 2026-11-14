@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+*.user
+publish/
+*.log
+log.txt
+
+# debug output
+diag/*.txt
+tools/uia-out*.txt

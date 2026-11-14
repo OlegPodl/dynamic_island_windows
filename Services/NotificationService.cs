@@ -1,0 +1,378 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using DynamicIsland.Core;
+using Windows.UI.Notifications;
+using Windows.UI.Notifications.Management;
+
+namespace DynamicIsland.Services;
+
+/// <summary>Одно уведомление из центра уведомлений Windows.</summary>
+public sealed class NotificationEntry
+{
+    public required uint Id { get; init; }
+    public required string AppId { get; init; }
+    public required string AppName { get; init; }
+    public required string Title { get; init; }
+    public string? Body { get; init; }
+    public ImageSource? Icon { get; init; }
+    public DateTimeOffset Time { get; init; }
+}
+
+/// <summary>
+/// Перехватывает уведомления всех приложений через UserNotificationListener и кладёт их в очередь пилюли.
+/// Нужна идентичность пакета (register-package.ps1) и разрешение пользователя.
+/// </summary>
+public sealed class NotificationService : IDisposable
+{
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
+    /// <summary>Когда событие точно работает, опрос нужен только для счётчика (уведомления убирают и в самой Windows).</summary>
+    private static readonly TimeSpan SlowPollInterval = TimeSpan.FromSeconds(10);
+    private volatile bool _eventWorks;
+
+    private readonly IslandQueue _queue;
+    private readonly Func<bool> _isEnabled;
+    private readonly HashSet<uint> _seen = new();
+    private readonly object _lock = new();
+    private readonly Dictionary<string, ImageSource?> _logoCache = new();
+
+    private UserNotificationListener? _listener;
+    private DispatcherTimer? _pollTimer;
+    private bool _polling;
+    private bool _eventSubscribed;
+
+    /// <summary>Сколько уведомлений сейчас лежит в центре уведомлений. Меняется в UI-потоке.</summary>
+    public int Count { get; private set; }
+
+    /// <summary>Вызывается в UI-потоке.</summary>
+    public event Action<int>? CountChanged;
+
+    public bool IsAvailable => _listener != null;
+
+    public NotificationService(IslandQueue queue, Func<bool> isEnabled)
+    {
+        _queue = queue;
+        _isEnabled = isEnabled;
+    }
+
+    /// <summary>Вызывать из UI-потока: запрос доступа показывает системный диалог.</summary>
+    public async Task StartAsync()
+    {
+        if (!HasPackageIdentity())
+        {
+            _queue.Enqueue(new IslandItem
+            {
+                AppName = "Dynamic Island",
+                Title = "Системные уведомления выключены",
+                Body = "Запустите register-package.ps1 (см. README)",
+                Glyph = "",
+                Duration = TimeSpan.FromSeconds(6),
+            });
+            return;
+        }
+
+        try
+        {
+            var listener = UserNotificationListener.Current;
+            var access = await listener.RequestAccessAsync();
+            if (access != UserNotificationListenerAccessStatus.Allowed)
+            {
+                _queue.Enqueue(new IslandItem
+                {
+                    AppName = "Dynamic Island",
+                    Title = "Нет доступа к уведомлениям",
+                    Body = "Нажмите, чтобы разрешить в параметрах Windows",
+                    Glyph = "",
+                    LaunchTarget = "ms-settings:privacy-notifications",
+                    Duration = TimeSpan.FromSeconds(8),
+                });
+                return;
+            }
+            _listener = listener;
+
+            // То, что уже лежит в центре уведомлений, не показываем
+            var existing = await listener.GetNotificationsAsync(NotificationKinds.Toast);
+            lock (_lock)
+                foreach (var n in existing) _seen.Add(n.Id);
+            SetCount(existing.Count);
+
+            // Событие у desktop-приложений работает не на всех сборках Windows (может молча не приходить),
+            // поэтому дополнительно опрашиваем раз в 2 с. Дубли отсекаются по Id.
+            try
+            {
+                listener.NotificationChanged += OnNotificationChanged;
+                _eventSubscribed = true;
+                Log.Write("notif: event subscribed");
+            }
+            catch (Exception ex)
+            {
+                Log.Write($"notif: event not supported ({ex.Message}), polling only");
+            }
+            StartPolling();
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"notif: listener failed ({ex.Message})");
+        }
+    }
+
+    // ---------- действия ----------
+
+    /// <summary>Последние уведомления из центра уведомлений, новые первыми.</summary>
+    public async Task<IReadOnlyList<NotificationEntry>> GetRecentAsync(int max)
+    {
+        var listener = _listener;
+        if (listener == null) return Array.Empty<NotificationEntry>();
+        try
+        {
+            var list = await listener.GetNotificationsAsync(NotificationKinds.Toast);
+            SetCount(list.Count);
+            var result = new List<NotificationEntry>();
+            foreach (var n in list.OrderByDescending(n => n.CreationTime).Take(max))
+                result.Add(await ToEntryAsync(n));
+            return result;
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"notif: list failed ({ex.Message})");
+            return Array.Empty<NotificationEntry>();
+        }
+    }
+
+    /// <summary>Как клик по уведомлению в Windows: открывает нужное место приложения и убирает уведомление.</summary>
+    public void Open(NotificationEntry e)
+    {
+        bool activated = false;
+        try
+        {
+            activated = NotificationActivator.TryActivate(e.Id, e.AppId, e.Title);
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"activate {e.Id} crashed: {ex.Message}");
+        }
+
+        if (!activated)
+            AppLauncher.Open(e.AppId, null, allowLaunch: true);
+
+        Dismiss(e.Id);
+    }
+
+    public void Dismiss(uint id)
+    {
+        try
+        {
+            _listener?.RemoveNotification(id);
+            SetCount(Math.Max(0, Count - 1));
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"notif: remove failed ({ex.Message})");
+        }
+    }
+
+    public void ClearAll()
+    {
+        try
+        {
+            _listener?.ClearNotifications();
+            SetCount(0);
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"notif: clear failed ({ex.Message})");
+        }
+    }
+
+    // ---------- получение ----------
+
+    private void OnNotificationChanged(UserNotificationListener sender, UserNotificationChangedEventArgs args)
+    {
+        _eventWorks = true;
+        if (args.ChangeKind != UserNotificationChangedKind.Added) return;
+        try
+        {
+            var n = sender.GetNotification(args.UserNotificationId);
+            if (n != null) _ = HandleAsync(n);
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"notif event failed: {ex.Message}");
+        }
+    }
+
+    private void StartPolling()
+    {
+        _pollTimer = new DispatcherTimer { Interval = PollInterval };
+        _pollTimer.Tick += async (_, _) => await PollAsync();
+        _pollTimer.Start();
+    }
+
+    private async Task PollAsync()
+    {
+        var listener = _listener;
+        if (_polling || listener == null) return;
+        _polling = true;
+        try
+        {
+            var list = await listener.GetNotificationsAsync(NotificationKinds.Toast);
+            SetCount(list.Count);
+
+            var current = new HashSet<uint>(list.Select(n => n.Id));
+            List<UserNotification> fresh;
+            lock (_lock)
+            {
+                fresh = list.Where(n => !_seen.Contains(n.Id)).ToList();
+                _seen.IntersectWith(current); // забываем удалённые, чтобы множество не росло
+            }
+            foreach (var n in fresh.OrderBy(n => n.CreationTime))
+                await HandleAsync(n);
+
+            if (_eventWorks && _pollTimer != null && _pollTimer.Interval != SlowPollInterval)
+            {
+                _pollTimer.Interval = SlowPollInterval;
+                Log.Write("notif: event works, polling slowed to 10 s");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"notif poll failed: {ex.Message}");
+        }
+        finally
+        {
+            _polling = false;
+        }
+    }
+
+    private async Task HandleAsync(UserNotification n)
+    {
+        lock (_lock)
+        {
+            if (!_seen.Add(n.Id)) return;
+        }
+        if (!_isEnabled()) return;
+
+        var entry = await ToEntryAsync(n);
+        Log.Write($"notif {n.Id}: '{entry.AppName}' ({entry.AppId})");
+
+        _queue.Enqueue(new IslandItem
+        {
+            AppName = entry.AppName,
+            Title = entry.Title,
+            Body = entry.Body,
+            Icon = entry.Icon,
+            Glyph = "",
+            OnClick = () => Open(entry),
+        });
+    }
+
+    private async Task<NotificationEntry> ToEntryAsync(UserNotification n)
+    {
+        string appName = "", appId = "";
+        try
+        {
+            appName = n.AppInfo?.DisplayInfo?.DisplayName ?? "";
+            appId = n.AppInfo?.AppUserModelId ?? "";
+        }
+        catch
+        {
+            // у некоторых приложений AppInfo недоступен
+        }
+
+        List<string> texts;
+        try
+        {
+            var binding = n.Notification?.Visual?.GetBinding(KnownNotificationBindings.ToastGeneric);
+            texts = binding?.GetTextElements().Select(t => t.Text).Where(t => !string.IsNullOrWhiteSpace(t)).ToList()
+                    ?? new List<string>();
+        }
+        catch
+        {
+            texts = new List<string>();
+        }
+
+        return new NotificationEntry
+        {
+            Id = n.Id,
+            AppId = appId,
+            AppName = appName,
+            Title = texts.Count > 0 ? texts[0] : appName,
+            Body = texts.Count > 1 ? string.Join(" ", texts.Skip(1)) : null,
+            Icon = await GetLogoAsync(n, appId),
+            Time = n.CreationTime,
+        };
+    }
+
+    private async Task<ImageSource?> GetLogoAsync(UserNotification n, string appId)
+    {
+        lock (_logoCache)
+        {
+            if (_logoCache.TryGetValue(appId, out var cached)) return cached;
+        }
+
+        ImageSource? image = null;
+        try
+        {
+            var reference = n.AppInfo?.DisplayInfo?.GetLogo(new global::Windows.Foundation.Size(64, 64));
+            if (reference != null)
+            {
+                using var ras = await reference.OpenReadAsync();
+                using var stream = ras.AsStreamForRead();
+                var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+                ms.Position = 0;
+
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.DecodePixelWidth = 64;
+                bmp.StreamSource = ms;
+                bmp.EndInit();
+                bmp.Freeze(); // создаётся не обязательно в UI-потоке
+                image = bmp;
+            }
+        }
+        catch
+        {
+            image = null;
+        }
+
+        lock (_logoCache) _logoCache[appId] = image;
+        return image;
+    }
+
+    private void SetCount(int count)
+    {
+        if (count == Count) return;
+        Count = count;
+        CountChanged?.Invoke(count);
+    }
+
+    // ---------- идентичность пакета ----------
+
+    private const int APPMODEL_ERROR_NO_PACKAGE = 15700;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetCurrentPackageFullName(ref int packageFullNameLength, IntPtr packageFullName);
+
+    public static bool HasPackageIdentity()
+    {
+        int len = 0;
+        return GetCurrentPackageFullName(ref len, IntPtr.Zero) != APPMODEL_ERROR_NO_PACKAGE;
+    }
+
+    public void Dispose()
+    {
+        _pollTimer?.Stop();
+        if (_eventSubscribed && _listener != null)
+        {
+            try { _listener.NotificationChanged -= OnNotificationChanged; } catch { }
+        }
+    }
+}

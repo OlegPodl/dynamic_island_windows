@@ -1,0 +1,36 @@
+﻿# Собирает Dynamic Island в один exe в папке publish.
+# Запуск: powershell -ExecutionPolicy Bypass -File .\publish.ps1
+#   -SelfContained — включить .NET внутрь exe (работает без установленного .NET 8, но весит ~70 МБ)
+#   -Register      — сразу привязать пакет (доступ к уведомлениям) к папке publish
+
+param(
+    [switch]$SelfContained,
+    [switch]$Register
+)
+
+$ErrorActionPreference = 'Stop'
+$out = Join-Path $PSScriptRoot 'publish'
+
+if (Get-Process DynamicIsland -ErrorAction SilentlyContinue) {
+    Write-Warning 'Закройте Dynamic Island (иконка в трее → Выход) и запустите скрипт ещё раз.'
+    exit 1
+}
+
+$sc = if ($SelfContained) { 'true' } else { 'false' }
+dotnet publish (Join-Path $PSScriptRoot 'DynamicIsland.csproj') -c Release -r win-x64 --self-contained $sc `
+    -p:PublishSingleFile=true `
+    -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:EnableCompressionInSingleFile=$sc `
+    -p:DebugType=None `
+    -o $out
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+$exe = Join-Path $out 'DynamicIsland.exe'
+Write-Host ("Готово: {0} ({1:N1} МБ)" -f $exe, ((Get-Item $exe).Length / 1MB))
+
+if ($Register) {
+    & (Join-Path $PSScriptRoot 'register-package.ps1') -ExeDir $out
+    Write-Host 'Чтобы хуки Claude Code и автозапуск смотрели на новый exe, выполните:'
+    Write-Host "  & '$exe' install-claude-hooks"
+    Write-Host '  и заново включите автозапуск в настройках пилюли.'
+}

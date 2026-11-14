@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Версия Windows SDK нужна для WinRT API (медиа и уведомления) на следующих шагах -->
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <RootNamespace>DynamicIsland</RootNamespace>
+    <AssemblyName>DynamicIsland</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <!-- WinForms только ради NotifyIcon (иконка в трее) -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Отключено, чтобы не было конфликтов имён между WPF и WinForms -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Своя точка входа: exe работает и как пилюля, и как быстрый клиент для хуков (см. Program.cs) -->
+    <StartupObject>DynamicIsland.Program</StartupObject>
+    <!-- WFAC010 — совет анализатора WinForms. Приложение на WPF, а WPF берёт DPI-режим именно из манифеста -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+
+    <!-- Минимальная нагрузка: без фонового сборщика мусора, только нужные локализации -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+    <SatelliteResourceLanguages>ru;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <!-- Hook — отдельный проект, его файлы в пилюлю не входят -->
+  <ItemGroup>
+    <Compile Remove="Hook\**" />
+    <None Remove="Hook\**" />
+    <Page Remove="Hook\**" />
+    <EmbeddedResource Remove="Hook\**" />
+  </ItemGroup>
+
+  <!-- После сборки пилюли собираем быстрый клиент для хуков в ту же папку -->
+  <!-- В однофайловой сборке хуки вызывают сам DynamicIsland.exe claude-hook, отдельный клиент не нужен -->
+  <Target Name="BuildHookClient" AfterTargets="Build" Condition="'$(PublishSingleFile)' != 'true'">
+    <MSBuild Projects="Hook\DynamicIsland.Hook.csproj" Targets="Restore;Build"
+             Properties="Configuration=$(Configuration);OutDir=$(TargetDir)" />
+  </Target>
+
+</Project>

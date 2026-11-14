@@ -1,0 +1,1090 @@
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using DynamicIsland.Core;
+using DynamicIsland.Interop;
+using DynamicIsland.Services;
+using Microsoft.Win32;
+
+namespace DynamicIsland.UI;
+
+public partial class IslandWindow : Window
+{
+    private enum IslandState { Compact, Hover, Notification }
+
+    private static readonly Size CompactSize = new(330, 34);
+    private static readonly Size CompactMediaSize = new(300, 34);
+    private static readonly Size HoverSize = new(380, 72);
+    private static readonly Size MediaSize = new(498, 84);
+    private const double MediaMenuExtraWidth = 42;   // место под бургер
+    private const int MediaListMaxRows = 3;
+    private const double MediaListRowHeight = 60;
+    private const int NotifListMaxRows = 4;
+    private const double NotifListRowHeight = 58;
+    private const double NotifListWidth = 440;
+    private const double AudioListRowHeight = 44;
+    private const int AudioListMaxRows = 6;
+    private static readonly Size NotifSize = new(400, 76);
+
+    private static readonly TimeSpan ResizeDuration = TimeSpan.FromMilliseconds(450);
+    private static readonly TimeSpan TrackNotificationDuration = TimeSpan.FromSeconds(3);
+
+    private readonly IslandQueue _queue;
+    private readonly DispatcherTimer _collapseTimer;
+    private readonly DispatcherTimer _notifTimer;
+    private readonly DispatcherTimer _clockTimer;
+    private readonly DispatcherTimer _minuteTimer;
+    private readonly DispatcherTimer _loadTimer;
+    private readonly SystemLoad _systemLoad = new();
+
+    private IslandState _state = IslandState.Compact;
+    private IslandItem? _current;
+    private bool _hovered;
+    private bool _pendingFinish;
+    private double _topOffset = 8;
+    private TimeSpan _defaultDuration = TimeSpan.FromSeconds(5);
+
+    private MediaService? _mediaService;
+    private MediaSnapshot? _media;
+    private bool _equalizerRunning;
+    private bool _mediaListOpen;
+
+    private NotificationService? _notifService;
+    private bool _notifListOpen;
+    private bool _audioListOpen;
+    private int _audioRows = 1;
+    private AudioOutputService? _audioService;
+    private int _notifRows = 1;
+
+    private IntPtr _hwnd;
+    private IntPtr _winEventHook;
+    private Native.WinEventDelegate? _winEventProc; // держим ссылку, чтобы GC не собрал делегат
+
+    public IslandWindow(IslandQueue queue)
+    {
+        InitializeComponent();
+        _queue = queue;
+        _queue.ItemAdded += () => Dispatcher.BeginInvoke(new Action(ShowNextIfIdle));
+
+        _collapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        _collapseTimer.Tick += (_, _) =>
+        {
+            _collapseTimer.Stop();
+            if (_hovered) return;
+            if (_state == IslandState.Hover) GoCompact();
+            else if (_state == IslandState.Notification && _pendingFinish) FinishNotification();
+        };
+
+        _notifTimer = new DispatcherTimer();
+        _notifTimer.Tick += (_, _) =>
+        {
+            _notifTimer.Stop();
+            if (_hovered) _pendingFinish = true; // досмотрим, когда курсор уйдёт
+            else FinishNotification();
+        };
+
+        // Часы тикают только пока раскрыт режим наведения
+        _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _clockTimer.Tick += (_, _) => UpdateClock();
+
+        // Время в свёрнутой пилюле: один тик в начале каждой минуты
+        _minuteTimer = new DispatcherTimer();
+        _minuteTimer.Tick += (_, _) => UpdateCompactClock();
+        UpdateCompactClock();
+
+        // Загрузка ПК: раз в 2 с и только пока она видна в свёрнутой пилюле
+        _loadTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _loadTimer.Tick += (_, _) => UpdateLoad();
+
+        SourceInitialized += OnSourceInitialized;
+        Closed += OnClosed;
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+    }
+
+    // ---------- окно и система ----------
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        _hwnd = new WindowInteropHelper(this).Handle;
+        Native.MakeToolWindowNoActivate(_hwnd);
+
+        // Когда любое окно становится активным (в т.ч. полноэкранное), снова поднимаем пилюлю.
+        // Это событие, а не таймер, поэтому в простое нагрузки нет.
+        _winEventProc = (_, _, _, _, _, _, _) => Native.SetTopmost(_hwnd);
+        _winEventHook = Native.SetWinEventHook(
+            Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND,
+            IntPtr.Zero, _winEventProc, 0, 0, Native.WINEVENT_OUTOFCONTEXT);
+
+        Reposition();
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        if (_winEventHook != IntPtr.Zero)
+            Native.UnhookWinEvent(_winEventHook);
+        if (_mediaService != null)
+            _mediaService.Changed -= OnMediaChanged;
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(new Action(Reposition));
+
+    /// <summary>Сверху по центру основного монитора.</summary>
+    private void Reposition()
+    {
+        SetWindowSize(_windowSize.Width, _windowSize.Height);
+        if (_hwnd != IntPtr.Zero)
+            Native.SetTopmost(_hwnd);
+    }
+
+    public void ApplySettings(AppSettings s)
+    {
+        var alpha = (byte)Math.Round(Math.Clamp(s.Opacity, 0.2, 1.0) * 255);
+        var brush = new SolidColorBrush(Color.FromArgb(alpha, 0, 0, 0));
+        brush.Freeze();
+        Pill.Background = brush;
+
+        Resources["IslandText"] = MakeTextBrush(s.TextColor);
+
+        _topOffset = s.TopOffset;
+        _defaultDuration = TimeSpan.FromSeconds(Math.Clamp(s.NotificationSeconds, 2, 30));
+        Reposition();
+    }
+
+    private static SolidColorBrush MakeTextBrush(string? hex)
+    {
+        Color color = Colors.White;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(hex))
+                color = (Color)ColorConverter.ConvertFromString(hex.Trim());
+        }
+        catch
+        {
+            // неверный цвет — оставляем белый
+        }
+        color.A = 255;
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    // ---------- статус Claude ----------
+
+    private static readonly SolidColorBrush ClaudeOrange = Frozen(Color.FromRgb(0xD9, 0x77, 0x57));
+    private static readonly SolidColorBrush ClaudeWhite = Frozen(Colors.White);
+    private static readonly SolidColorBrush ClaudeBlue = Frozen(Color.FromRgb(0x0A, 0x84, 0xFF));
+
+    private static SolidColorBrush Frozen(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
+
+    private ClaudeStatusService? _claudeService;
+
+    public void AttachClaude(ClaudeStatusService claude)
+    {
+        _claudeService = claude;
+        claude.Changed += SetClaudeState;
+        SetClaudeState(claude.State);
+    }
+
+    /// <summary>Работает — рыжий мигает; ждёт подтверждения — синий; закончил — белый.</summary>
+    private void SetClaudeState(ClaudeState state)
+    {
+        var buttonVisibility = state == ClaudeState.None ? Visibility.Collapsed : Visibility.Visible;
+        ClaudeHoverButton.Visibility = buttonVisibility;
+        ClaudeMediaButton.Visibility = buttonVisibility;
+
+        foreach (var dot in new[] { ClaudeDot, ClaudeDotMedia, ClaudeDotHover, ClaudeDotPlayer })
+        {
+            dot.BeginAnimation(OpacityProperty, null);
+            dot.Opacity = 1;
+            dot.Visibility = state == ClaudeState.None ? Visibility.Collapsed : Visibility.Visible;
+            dot.Fill = state switch
+            {
+                ClaudeState.Waiting => ClaudeBlue,
+                ClaudeState.Done => ClaudeWhite,
+                _ => ClaudeOrange,
+            };
+
+            if (state == ClaudeState.Working)
+            {
+                var blink = new DoubleAnimation(1, 0.2, TimeSpan.FromMilliseconds(700))
+                {
+                    AutoReverse = true,
+                    RepeatBehavior = RepeatBehavior.Forever,
+                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+                };
+                Timeline.SetDesiredFrameRate(blink, 12);
+                dot.BeginAnimation(OpacityProperty, blink);
+            }
+        }
+    }
+
+    private void Claude_Click(object sender, RoutedEventArgs e)
+    {
+        var target = _claudeService?.GetFocusTarget();
+        if (target is { } t) ClaudeWindowOpener.Open(t.Hwnd, t.Pids);
+        else ClaudeWindowOpener.OpenDesktopApp();
+        _claudeService?.DismissDone();
+    }
+
+    // ---------- аудиовыход ----------
+
+    public void AttachAudio(AudioOutputService audio)
+    {
+        _audioService = audio;
+        audio.Changed += OnAudioChanged;
+        OnAudioChanged(audio.Current);
+    }
+
+    private void OnAudioChanged(AudioOutput? current)
+    {
+        var glyph = current?.Glyph ?? "\uE7F5";
+        CompactAudioGlyph.Text = glyph;
+        HoverAudioGlyph.Text = glyph;
+        MediaAudioGlyph.Text = glyph;
+        var tip = current != null ? $"Аудиовыход: {current.Name}" : "Аудиовыход";
+        HoverAudioButton.ToolTip = tip;
+        MediaAudioButton.ToolTip = tip;
+        if (_audioListOpen && _state == IslandState.Hover)
+            _ = RefreshAudioListAsync();
+    }
+
+    private async void Audio_Click(object sender, RoutedEventArgs e)
+    {
+        _mediaListOpen = false;
+        _notifListOpen = false;
+        _audioListOpen = true;
+        await RefreshAudioListAsync();
+    }
+
+    private void SoundSettings_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); }
+        catch (Exception ex) { Log.Write($"sound settings failed: {ex.Message}"); }
+    }
+
+    private async System.Threading.Tasks.Task RefreshAudioListAsync()
+    {
+        var outputs = _audioService != null
+            ? await _audioService.GetOutputsAsync()
+            : Array.Empty<AudioOutput>();
+
+        AudioListPanel.Children.Clear();
+        foreach (var o in outputs.Take(AudioListMaxRows))
+            AudioListPanel.Children.Add(BuildAudioRow(o));
+        if (outputs.Count == 0)
+        {
+            AudioListPanel.Children.Add(new TextBlock
+            {
+                Text = "Устройства вывода не найдены",
+                FontSize = 13,
+                Opacity = 0.6,
+                Height = AudioListRowHeight,
+                Padding = new Thickness(0, 12, 0, 0),
+            });
+        }
+        _audioRows = Math.Max(1, Math.Min(outputs.Count, AudioListMaxRows));
+
+        if (_audioListOpen && _state == IslandState.Hover)
+            GoHover();
+    }
+
+    private UIElement BuildAudioRow(AudioOutput o)
+    {
+        var row = new Grid { Height = AudioListRowHeight, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var icons = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
+        row.Children.Add(new Border
+        {
+            Width = 32,
+            Height = 32,
+            CornerRadius = new CornerRadius(8),
+            Background = new SolidColorBrush(Color.FromArgb(o.IsDefault ? (byte)0x40 : (byte)0x1A, 0xFF, 0xFF, 0xFF)),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = o.Glyph,
+                FontFamily = icons,
+                FontSize = 15,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        });
+
+        var name = new TextBlock
+        {
+            Text = o.Name,
+            FontSize = 13,
+            FontWeight = o.IsDefault ? FontWeights.SemiBold : FontWeights.Normal,
+            Opacity = o.IsDefault ? 1 : 0.8,
+            Margin = new Thickness(12, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        Grid.SetColumn(name, 1);
+        row.Children.Add(name);
+
+        if (o.IsDefault)
+        {
+            var check = new TextBlock
+            {
+                Text = "\uE73E",
+                FontFamily = icons,
+                FontSize = 13,
+                Margin = new Thickness(0, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            Grid.SetColumn(check, 2);
+            row.Children.Add(check);
+        }
+
+        row.MouseLeftButtonUp += async (_, e) =>
+        {
+            e.Handled = true;
+            if (!o.IsDefault && _audioService != null)
+            {
+                _audioService.SetDefault(o);
+                await RefreshAudioListAsync();
+            }
+        };
+        return row;
+    }
+
+    // ---------- музыка ----------
+
+    public void AttachMedia(MediaService media)
+    {
+        _mediaService = media;
+        media.Changed += OnMediaChanged;
+    }
+
+    private void OnMediaChanged(MediaSnapshot? snap)
+    {
+        var prev = _media;
+        _media = snap;
+        UpdateMediaVisuals();
+
+        // Новый трек — короткое уведомление (если пользователь сейчас не смотрит на плеер)
+        bool newTrack = snap is { IsPlaying: true } && !string.IsNullOrEmpty(snap.Title)
+                        && (prev == null || prev.TrackKey != snap.TrackKey);
+        if (newTrack && _state != IslandState.Hover)
+        {
+            var appId = snap!.AppId;
+            var title = snap.Title;
+            _queue.Enqueue(new IslandItem
+            {
+                AppName = snap.AppName,
+                Title = snap.Title,
+                Body = snap.Artist,
+                Icon = snap.Cover,
+                Glyph = "",
+                OnClick = () => AppLauncher.Open(appId, title),
+                Duration = TrackNotificationDuration,
+            });
+            return; // очередь сама переключит состояние
+        }
+
+        // Обновляем текущий вид (ширина компакта зависит от того, играет ли музыка)
+        if (_state == IslandState.Compact) GoCompact();
+        else if (_state == IslandState.Hover) GoHover();
+    }
+
+    private void UpdateMediaVisuals()
+    {
+        var m = _media;
+        CompactCoverBrush.ImageSource = m?.Cover;
+        MediaCoverBrush.ImageSource = m?.Cover;
+        MediaApp.Text = m?.AppName ?? "";
+        MediaTitle.Text = string.IsNullOrEmpty(m?.Title) ? "Нет названия" : m!.Title;
+        MediaArtist.Text = m?.Artist ?? "";
+        var marquee = string.IsNullOrEmpty(m?.Artist) ? (m?.Title ?? "") : $"{m!.Artist} — {m.Title}";
+        if (marquee != MarqueeText1.Text)
+        {
+            MarqueeText1.Text = marquee;
+            MarqueeText2.Text = marquee;
+            if (_marqueeRunning) { _marqueeRunning = false; SetMarquee(true); }
+        }
+        MediaArtist.Visibility = string.IsNullOrEmpty(m?.Artist) ? Visibility.Collapsed : Visibility.Visible;
+        PlayPauseButton.Content = m is { IsPlaying: true } ? "" : "";
+        PrevButton.IsEnabled = m?.CanPrevious ?? false;
+        NextButton.IsEnabled = m?.CanNext ?? false;
+        PlayPauseButton.IsEnabled = m?.CanPlayPause ?? false;
+        MediaMenuButton.Visibility = HasSeveralSources ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private bool HasSeveralSources => (_mediaService?.Sessions.Count ?? 0) > 1;
+
+    private void MediaMenu_Click(object sender, RoutedEventArgs e)
+    {
+        _mediaListOpen = true;
+        _audioListOpen = false;
+        GoHover();
+    }
+
+    /// <summary>Список из трёх последних источников, у каждого свои кнопки.</summary>
+    private int BuildMediaList()
+    {
+        MediaListPanel.Children.Clear();
+        var sessions = _mediaService?.Sessions ?? Array.Empty<MediaSnapshot>();
+        int rows = 0;
+        foreach (var m in sessions)
+        {
+            if (rows == MediaListMaxRows) break;
+            MediaListPanel.Children.Add(BuildMediaRow(m));
+            rows++;
+        }
+        return rows;
+    }
+
+    private UIElement BuildMediaRow(MediaSnapshot m)
+    {
+        var row = new Grid { Height = MediaListRowHeight, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        // Обложка
+        var coverHost = new Grid();
+        coverHost.Children.Add(new TextBlock
+        {
+            Text = "\uE8D6",
+            FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+            FontSize = 16,
+            Opacity = 0.5,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        if (m.Cover != null)
+        {
+            coverHost.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(9),
+                Background = new ImageBrush(m.Cover) { Stretch = Stretch.UniformToFill },
+            });
+        }
+        row.Children.Add(new Border
+        {
+            Width = 44,
+            Height = 44,
+            CornerRadius = new CornerRadius(9),
+            Background = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = coverHost,
+        });
+
+        // Название и источник
+        var text = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock
+        {
+            Text = string.IsNullOrEmpty(m.Title) ? "Нет названия" : m.Title,
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = string.IsNullOrEmpty(m.Artist) ? m.AppName : $"{m.Artist} · {m.AppName}",
+            FontSize = 11,
+            Opacity = 0.6,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
+
+        // Кнопки
+        var style = (Style)FindResource("IslandButton");
+        var appId = m.AppId;
+        var key = m.Key;
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        buttons.Children.Add(MakeButton(style, "\uE892", m.CanPrevious, () => _mediaService?.PreviousAsync(key)));
+        buttons.Children.Add(MakeButton(style, m.IsPlaying ? "\uE769" : "\uE768", m.CanPlayPause, () => _mediaService?.TogglePlayPauseAsync(key)));
+        buttons.Children.Add(MakeButton(style, "\uE893", m.CanNext, () => _mediaService?.NextAsync(key)));
+        Grid.SetColumn(buttons, 2);
+        row.Children.Add(buttons);
+
+        // Клик по строке (не по кнопкам) открывает приложение
+        var title = m.Title;
+        row.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            AppLauncher.Open(appId, title);
+        };
+        return row;
+    }
+
+    private static Button MakeButton(Style style, string glyph, bool enabled, Func<System.Threading.Tasks.Task?> action)
+    {
+        var b = new Button { Style = style, Content = glyph, IsEnabled = enabled };
+        b.Click += async (_, _) =>
+        {
+            var t = action();
+            if (t != null) await t;
+        };
+        return b;
+    }
+
+    private bool IsMusicPlaying => _media is { IsPlaying: true };
+
+    // ---------- уведомления: счётчик и список ----------
+
+    public void AttachNotifications(NotificationService service)
+    {
+        _notifService = service;
+        service.CountChanged += count =>
+        {
+            UpdateBadges();
+            if (_notifListOpen && _state == IslandState.Hover)
+                _ = RefreshNotifListAsync();
+        };
+        UpdateBadges();
+    }
+
+    private void UpdateBadges()
+    {
+        int count = _notifService?.Count ?? 0;
+        var text = count > 99 ? "99+" : count.ToString(CultureInfo.InvariantCulture);
+        var visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CompactCount.Text = text;
+        CompactBadge.Visibility = visibility;
+        // Есть уведомления — справа счётчик, нет — загрузка ПК
+        CompactLoad.Visibility = count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        UpdateLoadTimer();
+        HoverBellCount.Text = text;
+        HoverBellBadge.Visibility = visibility;
+        MediaBellCount.Text = text;
+        MediaBellBadge.Visibility = visibility;
+    }
+
+    private void UpdateCompactClock()
+    {
+        var now = DateTime.Now;
+        CompactClock.Text = now.ToString("HH:mm", CultureInfo.CurrentCulture);
+        var day = now.ToString("dddd", CultureInfo.CurrentCulture);
+        CompactDate.Text = $"{char.ToUpper(day[0], CultureInfo.CurrentCulture)}{day[1..]} {now:dd.MM}";
+        // следующий тик — ровно в начале следующей минуты
+        _minuteTimer.Interval = TimeSpan.FromSeconds(60 - now.Second) - TimeSpan.FromMilliseconds(now.Millisecond)
+                                + TimeSpan.FromMilliseconds(50);
+        _minuteTimer.Start();
+    }
+
+    private bool LoadVisible => _state == IslandState.Compact && !IsMusicPlaying && (_notifService?.Count ?? 0) == 0;
+
+    private void UpdateLoadTimer()
+    {
+        if (LoadVisible)
+        {
+            if (!_loadTimer.IsEnabled)
+            {
+                UpdateLoad();
+                _loadTimer.Start();
+            }
+        }
+        else
+        {
+            _loadTimer.Stop();
+        }
+    }
+
+    private void UpdateLoad()
+    {
+        var (cpu, ram) = _systemLoad.Sample();
+        CpuText.Text = $"{cpu:F0}%";
+        RamText.Text = $"{ram:F0}%";
+    }
+
+    private async void Bell_Click(object sender, RoutedEventArgs e)
+    {
+        _mediaListOpen = false;
+        _audioListOpen = false;
+        _notifListOpen = true;
+        await RefreshNotifListAsync();
+    }
+
+    private void ClearNotifs_Click(object sender, RoutedEventArgs e)
+    {
+        _notifService?.ClearAll();
+        _ = RefreshNotifListAsync();
+    }
+
+    private async System.Threading.Tasks.Task RefreshNotifListAsync()
+    {
+        var entries = _notifService != null
+            ? await _notifService.GetRecentAsync(NotifListMaxRows)
+            : Array.Empty<NotificationEntry>();
+
+        NotifListPanel.Children.Clear();
+        foreach (var entry in entries)
+            NotifListPanel.Children.Add(BuildNotifRow(entry));
+        if (entries.Count == 0)
+        {
+            NotifListPanel.Children.Add(new TextBlock
+            {
+                Text = _notifService?.IsAvailable == true ? "Новых уведомлений нет" : "Системные уведомления недоступны",
+                FontSize = 13,
+                Opacity = 0.6,
+                Height = NotifListRowHeight,
+                Padding = new Thickness(0, 18, 0, 0),
+            });
+        }
+        ClearNotifsButton.IsEnabled = entries.Count > 0;
+        _notifRows = Math.Max(1, entries.Count);
+
+        if (_notifListOpen && _state == IslandState.Hover)
+            GoHover();
+    }
+
+    private UIElement BuildNotifRow(NotificationEntry n)
+    {
+        var row = new Grid { Height = NotifListRowHeight, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var iconHost = new Grid();
+        iconHost.Children.Add(new TextBlock
+        {
+            Text = "\uEA8F",
+            FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+            FontSize = 16,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        if (n.Icon != null)
+        {
+            iconHost.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(9),
+                Background = new ImageBrush(n.Icon) { Stretch = Stretch.UniformToFill },
+            });
+        }
+        row.Children.Add(new Border
+        {
+            Width = 40,
+            Height = 40,
+            CornerRadius = new CornerRadius(9),
+            Background = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = iconHost,
+        });
+
+        var text = new StackPanel { Margin = new Thickness(12, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock
+        {
+            Text = $"{n.AppName} · {n.Time.ToLocalTime():HH:mm}",
+            FontSize = 11,
+            Opacity = 0.6,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = n.Title,
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        if (!string.IsNullOrEmpty(n.Body))
+        {
+            text.Children.Add(new TextBlock
+            {
+                Text = n.Body,
+                FontSize = 12,
+                Opacity = 0.8,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+        }
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
+
+        row.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            _notifService?.Open(n);
+            _ = RefreshNotifListAsync();
+        };
+        return row;
+    }
+
+    private async void PlayPause_Click(object sender, RoutedEventArgs e)
+    {
+        if (_mediaService != null) await _mediaService.TogglePlayPauseAsync();
+    }
+
+    private async void Next_Click(object sender, RoutedEventArgs e)
+    {
+        if (_mediaService != null) await _mediaService.NextAsync();
+    }
+
+    private async void Prev_Click(object sender, RoutedEventArgs e)
+    {
+        if (_mediaService != null) await _mediaService.PreviousAsync();
+    }
+
+    // ---------- мышь ----------
+
+    private void Pill_MouseEnter(object sender, MouseEventArgs e)
+    {
+        _hovered = true;
+        _collapseTimer.Stop();
+        if (_state == IslandState.Compact)
+            GoHover();
+    }
+
+    private void Pill_MouseLeave(object sender, MouseEventArgs e)
+    {
+        _hovered = false;
+        if (_state == IslandState.Hover || (_state == IslandState.Notification && _pendingFinish))
+            _collapseTimer.Start();
+    }
+
+    private void Pill_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (_state == IslandState.Notification && _current != null)
+        {
+            var item = _current;
+            FinishNotification();
+            Launch(item);
+        }
+        else if (_state == IslandState.Hover && _media != null && !_mediaListOpen && !_notifListOpen && !_audioListOpen)
+        {
+            // Клик по обложке или названию открывает плеер (кнопки обрабатываются отдельно)
+            AppLauncher.Open(_media.AppId, _media.Title);
+        }
+    }
+
+    private void Pill_RightClick(object sender, MouseButtonEventArgs e) =>
+        ((App)Application.Current).OpenSettings();
+
+    private static void Launch(IslandItem item)
+    {
+        try
+        {
+            if (item.OnClick != null)
+                item.OnClick();
+            else if (!string.IsNullOrWhiteSpace(item.LaunchTarget))
+                Process.Start(new ProcessStartInfo(item.LaunchTarget) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Launch failed: {ex}");
+        }
+    }
+
+    // ---------- состояния ----------
+
+    private void GoCompact()
+    {
+        _state = IslandState.Compact;
+        _mediaListOpen = false;
+        _notifListOpen = false;
+        _audioListOpen = false;
+        _clockTimer.Stop();
+        if (IsMusicPlaying)
+        {
+            ShowLayer(CompactMediaLayer);
+            AnimateTo(CompactMediaSize);
+        }
+        else
+        {
+            ShowLayer(CompactLayer);
+            AnimateTo(CompactSize);
+        }
+    }
+
+    private void GoHover()
+    {
+        _state = IslandState.Hover;
+        if (_audioListOpen)
+        {
+            _clockTimer.Stop();
+            ShowLayer(AudioListLayer);
+            AnimateTo(new Size(NotifListWidth, 16 + 36 + _audioRows * AudioListRowHeight));
+            return;
+        }
+        if (_notifListOpen)
+        {
+            _clockTimer.Stop();
+            ShowLayer(NotifListLayer);
+            AnimateTo(new Size(NotifListWidth, 16 + 36 + _notifRows * NotifListRowHeight));
+            return;
+        }
+        if (_media != null)
+        {
+            _clockTimer.Stop();
+            if (_mediaListOpen && HasSeveralSources)
+            {
+                int rows = BuildMediaList();
+                ShowLayer(MediaListLayer);
+                AnimateTo(new Size(MediaSize.Width + MediaMenuExtraWidth, 16 + rows * MediaListRowHeight));
+            }
+            else
+            {
+                _mediaListOpen = false;
+                ShowLayer(MediaLayer);
+                AnimateTo(HasSeveralSources ? new Size(MediaSize.Width + MediaMenuExtraWidth, MediaSize.Height) : MediaSize);
+            }
+        }
+        else
+        {
+            UpdateClock();
+            _clockTimer.Start();
+            ShowLayer(HoverLayer);
+            AnimateTo(HoverSize);
+        }
+    }
+
+    private void ShowNextIfIdle()
+    {
+        if (_state != IslandState.Notification)
+            ShowNext();
+    }
+
+    private bool ShowNext()
+    {
+        if (!_queue.TryDequeue(out var item))
+            return false;
+
+        Log.Write($"show '{item.AppName}': {item.Title}");
+        bool wasShowingNotification = _state == IslandState.Notification;
+        _current = item;
+        _pendingFinish = false;
+        _state = IslandState.Notification;
+        _clockTimer.Stop();
+        _collapseTimer.Stop();
+
+        NotifApp.Text = item.AppName ?? "";
+        NotifApp.Visibility = string.IsNullOrEmpty(item.AppName) ? Visibility.Collapsed : Visibility.Visible;
+        NotifTitle.Text = item.Title;
+        NotifBody.Text = item.Body ?? "";
+        NotifBody.Visibility = string.IsNullOrEmpty(item.Body) ? Visibility.Collapsed : Visibility.Visible;
+        NotifIconBrush.ImageSource = item.Icon;
+        NotifGlyph.Text = item.Icon == null ? item.Glyph ?? "" : "";
+
+        if (wasShowingNotification)
+            FadeIn(NotifLayer); // следующее уведомление подряд: просто перелистываем контент
+        else
+            ShowLayer(NotifLayer);
+
+        AnimateTo(NotifSize);
+
+        _notifTimer.Interval = item.Duration ?? _defaultDuration;
+        _notifTimer.Start();
+        return true;
+    }
+
+    private void FinishNotification()
+    {
+        _notifTimer.Stop();
+        _collapseTimer.Stop();
+        _pendingFinish = false;
+        _current = null;
+
+        if (ShowNext())
+            return;
+
+        if (_hovered) GoHover();
+        else GoCompact();
+    }
+
+    private void UpdateClock()
+    {
+        var now = DateTime.Now;
+        ClockText.Text = now.ToString("HH:mm", CultureInfo.CurrentCulture);
+        DateText.Text = now.ToString("ddd, d MMMM", CultureInfo.CurrentCulture);
+    }
+
+    // ---------- анимации ----------
+
+    private const double WindowPadX = 24;
+    private const double WindowPadY = 12;
+    private Size _targetSize;
+
+    /// <summary>
+    /// Анимирует пилюлю к новому размеру. Само окно держим чуть больше пилюли: прозрачное окно Windows
+    /// перерисовывает целиком, и чем оно меньше, тем дешевле каждый кадр.
+    /// </summary>
+    private void AnimateTo(Size size)
+    {
+        _targetSize = size;
+
+        // На время анимации окно должно вмещать и старый, и новый размер. «Пружинка» BackEase
+        // выходит за цель только при росте; при сжатии хватает текущего размера, и окно не трогаем —
+        // раньше оно здесь лишний раз расширялось, и на кадр было видно растянутую пилюлю.
+        double w = Math.Max(Pill.ActualWidth, size.Width * 1.08) + WindowPadX;
+        double h = Math.Max(Pill.ActualHeight, size.Height * 1.08) + WindowPadY;
+        if (w > _windowSize.Width || h > _windowSize.Height)
+            SetWindowSize(Math.Max(w, _windowSize.Width), Math.Max(h, _windowSize.Height));
+
+        var ease = new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut };
+        var widthAnim = new DoubleAnimation(size.Width, ResizeDuration) { EasingFunction = ease };
+        widthAnim.Completed += (_, _) =>
+        {
+            // После анимации ужимаем окно под пилюлю (если за это время не начали новую анимацию)
+            if (_targetSize == size)
+                SetWindowSize(size.Width + WindowPadX, size.Height + WindowPadY);
+        };
+        Pill.BeginAnimation(WidthProperty, widthAnim);
+        Pill.BeginAnimation(HeightProperty, new DoubleAnimation(size.Height, ResizeDuration) { EasingFunction = ease });
+    }
+
+    private Size _windowSize = new(360, 46); // как в XAML
+
+    private void SetWindowSize(double width, double height)
+    {
+        _windowSize = new Size(Math.Ceiling(width), Math.Ceiling(height));
+        // Пилюля по центру сцены, а сцена по центру экрана: окну достаточно дотянуться до правого края пилюли
+        double stage = Stage.Width;
+        double left = Math.Round((SystemParameters.PrimaryScreenWidth - stage) / 2);
+        width = Math.Min(stage, Math.Ceiling(stage / 2 + width / 2));
+        height = _windowSize.Height;
+
+        if (_hwnd == IntPtr.Zero)
+        {
+            Width = width;
+            Height = height;
+            Left = left;
+            Top = _topOffset;
+            return;
+        }
+
+        // Раздельные Width/Height/Left — это три перемещения окна и кадры, где пилюля сдвинута или растянута
+        var dpi = VisualTreeHelper.GetDpi(this);
+        Native.MoveResize(_hwnd,
+            (int)Math.Round(left * dpi.DpiScaleX), (int)Math.Round(_topOffset * dpi.DpiScaleY),
+            (int)Math.Round(width * dpi.DpiScaleX), (int)Math.Round(height * dpi.DpiScaleY));
+    }
+
+    /// <summary>Скругление растёт вместе с высотой: пилюля в компакте, «карточка» в раскрытом виде.</summary>
+    private void Pill_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        Pill.CornerRadius = new CornerRadius(Math.Min(e.NewSize.Height / 2, 24));
+
+    private void ShowLayer(UIElement target)
+    {
+        foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HoverLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, NotifLayer })
+        {
+            bool on = layer == target;
+            // Кликабельные элементы есть у раскрытых видов; в свёрнутом и в уведомлении клик ловит сама пилюля
+            layer.IsHitTestVisible = on && (layer == HoverLayer || layer == MediaLayer
+                                            || layer == MediaListLayer || layer == NotifListLayer
+                                            || layer == AudioListLayer);
+            if (on)
+                FadeTo(layer, 1, delayMs: 140, durationMs: 220); // появляемся, когда пилюля уже растёт
+            else
+                FadeTo(layer, 0, delayMs: 0, durationMs: 120);
+        }
+
+        SetEqualizer(target == CompactMediaLayer && IsMusicPlaying);
+        SetMarquee(target == CompactMediaLayer);
+        UpdateLoadTimer();
+    }
+
+    /// <summary>
+    /// Эквалайзер — единственная постоянная анимация, поэтому ограничиваем её 20 кадрами в секунду
+    /// и запускаем только пока он виден.
+    /// </summary>
+    private void SetEqualizer(bool run)
+    {
+        if (run == _equalizerRunning) return;
+        _equalizerRunning = run;
+
+        var bars = new Rectangle[] { Eq1, Eq2, Eq3, Eq4 };
+        var periods = new[] { 420, 310, 520, 370 };
+        for (int i = 0; i < bars.Length; i++)
+        {
+            var scale = (ScaleTransform)bars[i].RenderTransform;
+            if (run)
+            {
+                var anim = new DoubleAnimation(0.3, 1.0, TimeSpan.FromMilliseconds(periods[i]))
+                {
+                    AutoReverse = true,
+                    RepeatBehavior = RepeatBehavior.Forever,
+                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+                };
+                Timeline.SetDesiredFrameRate(anim, 12);
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, anim);
+            }
+            else
+            {
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                scale.ScaleY = 0.35;
+            }
+        }
+    }
+
+    private bool _marqueeRunning;
+    private const double MarqueeSpeed = 30;     // пикселей в секунду
+    private const double MarqueeGap = 40;       // как у MarqueeText2.Margin
+
+    /// <summary>Бегущая строка в свёрнутом плеере. Крутится, только пока видна и текст не влезает.</summary>
+    private void SetMarquee(bool run)
+    {
+        if (run == _marqueeRunning) return;
+        _marqueeRunning = run;
+        MarqueeShift.BeginAnimation(TranslateTransform.XProperty, null);
+        MarqueeShift.X = 0;
+        MarqueeText2.Visibility = Visibility.Collapsed;
+        MarqueeHost.OpacityMask = null;
+        if (!run) return;
+
+        // Ширину области берём из целевого размера: в момент вызова пилюля ещё анимируется
+        double available = CompactMediaSize.Width - CompactMediaLayer.Margin.Left - CompactMediaLayer.Margin.Right
+                           - MarqueeHost.Margin.Left - MarqueeHost.Margin.Right;
+        MarqueeText1.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double textWidth = MarqueeText1.DesiredSize.Width;
+        Canvas.SetTop(MarqueePanel, (MarqueeHost.Height - MarqueeText1.DesiredSize.Height) / 2);
+        if (textWidth <= available) return;
+
+        MarqueeText2.Visibility = Visibility.Visible;
+        var fade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+        fade.GradientStops.Add(new GradientStop(Colors.Transparent, 0));
+        fade.GradientStops.Add(new GradientStop(Colors.Black, 0.08));
+        fade.GradientStops.Add(new GradientStop(Colors.Black, 0.92));
+        fade.GradientStops.Add(new GradientStop(Colors.Transparent, 1));
+        fade.Freeze();
+        MarqueeHost.OpacityMask = fade;
+
+        // Пауза в начале, затем сдвиг ровно на одну копию: вторая копия встаёт на место первой, шва не видно
+        double distance = textWidth + MarqueeGap;
+        var scroll = TimeSpan.FromSeconds(distance / MarqueeSpeed);
+        var pause = TimeSpan.FromSeconds(1.5);
+        var anim = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
+        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(pause)));
+        anim.KeyFrames.Add(new LinearDoubleKeyFrame(-distance, KeyTime.FromTimeSpan(pause + scroll)));
+        Timeline.SetDesiredFrameRate(anim, 30);
+        MarqueeShift.BeginAnimation(TranslateTransform.XProperty, anim);
+    }
+
+    private static void FadeIn(UIElement layer)
+    {
+        var anim = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220));
+        layer.BeginAnimation(OpacityProperty, anim);
+    }
+
+    private static void FadeTo(UIElement layer, double to, int delayMs, int durationMs)
+    {
+        double from = layer.Opacity;
+        var anim = new DoubleAnimationUsingKeyFrames();
+        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        if (delayMs > 0)
+            anim.KeyFrames.Add(new LinearDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(delayMs))));
+        anim.KeyFrames.Add(new LinearDoubleKeyFrame(to, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(delayMs + durationMs))));
+        layer.BeginAnimation(OpacityProperty, anim);
+    }
+}
