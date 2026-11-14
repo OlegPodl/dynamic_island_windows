@@ -34,6 +34,18 @@
     <EmbeddedResource Remove="Hook\**" />
   </ItemGroup>
 
+  <!-- Tests — тоже отдельный проект -->
+  <ItemGroup>
+    <Compile Remove="Tests\**" />
+    <None Remove="Tests\**" />
+    <Page Remove="Tests\**" />
+    <EmbeddedResource Remove="Tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DynamicIsland.Tests" />
+  </ItemGroup>
+
   <!-- После сборки пилюли собираем быстрый клиент для хуков в ту же папку -->
   <!-- В однофайловой сборке хуки вызывают сам DynamicIsland.exe claude-hook, отдельный клиент не нужен -->
   <Target Name="BuildHookClient" AfterTargets="Build" Condition="'$(PublishSingleFile)' != 'true'">
