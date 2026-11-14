@@ -112,15 +112,9 @@ public partial class App : Application
             }
             else if (type == "notify")
             {
-                string? Get(string name) => msg.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String
-                    ? v.GetString() : null;
-                Queue.Enqueue(new IslandItem
-                {
-                    AppName = Get("app") ?? "Скрипт",
-                    Title = Get("title") ?? "",
-                    Body = Get("body"),
-                    Glyph = "\uE756",
-                });
+                // Подпись «Скрипт · …», очистка и обрезка длин — в LocalApiMessages (покрыто тестами)
+                var item = LocalApiMessages.ToNotifyItem(msg);
+                if (item != null) Queue.Enqueue(item);
             }
         }
         catch (Exception ex)

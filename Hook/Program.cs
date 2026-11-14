@@ -4,6 +4,7 @@ using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json.Nodes;
+using DynamicIsland.Core;
 
 namespace DynamicIsland.Hook;
 
@@ -33,7 +34,7 @@ internal static class Program
                 return 0;
             }
 
-            var ev = ReadStdinJson();
+            var ev = HookEvent.Slim(ReadStdinJson());
             var msg = new JsonObject { ["type"] = "claude", ["event"] = ev };
             // Откуда пришёл хук: по этому пилюля найдёт окно терминала с Claude
             try
@@ -56,7 +57,8 @@ internal static class Program
 
     private static void Send(string json)
     {
-        using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
+        // CurrentUserOnly: подключаемся только к каналу, созданному тем же пользователем (не к подменённому)
+        using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
         client.Connect(300);
         var bytes = Encoding.UTF8.GetBytes(json);
         client.Write(bytes, 0, bytes.Length);

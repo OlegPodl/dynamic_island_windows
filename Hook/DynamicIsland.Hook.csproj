@@ -17,4 +17,9 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <!-- Общий с пилюлей код: урезание события хука до коротких полей -->
+  <ItemGroup>
+    <Compile Include="..\Core\HookEvent.cs" Link="HookEvent.cs" />
+  </ItemGroup>
+
 </Project>
