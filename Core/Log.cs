@@ -3,11 +3,16 @@ using System.IO;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Простой журнал для отладки: log.txt рядом с exe (при 256 КБ начинается заново).</summary>
+/// <summary>
+/// Простой журнал для отладки: %LocalAppData%\DynamicIsland\log.txt (при 256 КБ начинается заново).
+/// Не рядом с exe: папка установки может быть недоступна для записи.
+/// </summary>
 public static class Log
 {
     private static readonly object Lock = new();
-    private static readonly string FilePath = Path.Combine(AppContext.BaseDirectory, "log.txt");
+    public static readonly string FilePath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "DynamicIsland", "log.txt");
 
     public static void Write(string message)
     {
