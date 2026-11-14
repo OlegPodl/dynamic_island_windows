@@ -106,15 +106,16 @@ internal static class ClaudeHooksInstaller
     /// Путь в двойных кавычках — так команда работает и в bash, и в cmd. Но bash внутри двойных кавычек
     /// раскрывает $ и обратную кавычку, а экранирование для bash сломало бы путь в cmd. Поэтому путь с такими
     /// символами не записываем вовсе: установка отказывает, хук из чужой подстановки не запустится.
+    /// То же с %: cmd раскрывает %VAR% и внутри двойных кавычек.
     /// </summary>
     internal static string QuotePath(string path)
     {
         if (path.IndexOfAny(ShellExpanding) >= 0)
-            throw new ArgumentException($"путь установки содержит $ или обратную кавычку, хук небезопасен: {path}");
+            throw new ArgumentException($"путь установки содержит $, % или обратную кавычку, хук небезопасен: {path}");
         return $"\"{path.Replace('\\', '/')}\"";
     }
 
-    private static readonly char[] ShellExpanding = { '$', '`' };
+    private static readonly char[] ShellExpanding = { '$', '`', '%' };
 
     /// <summary>Добавляет записи пилюли в root["hooks"]; false — структура неожиданная, трогать нельзя.</summary>
     internal static bool Merge(JsonObject root, string command, out string? error)

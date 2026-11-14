@@ -17,10 +17,17 @@ namespace DynamicIsland.Tests;
 /// <summary>Тесты не пишут в журнал владельца: до первого обращения к Log его папка уводится во временную.</summary>
 internal static class TestLog
 {
-    public static readonly string Dir = Path.Combine(Path.GetTempPath(), "di-tests-log-" + Environment.ProcessId);
+    public static readonly string Dir = Path.Combine(Path.GetTempPath(), "di-tests-log-" + Guid.NewGuid().ToString("N")); // не PID: он переиспользуется, и прогон читал бы чужой журнал
+
+    public static string FilePath => Path.Combine(Dir, "log.txt");
 
     [ModuleInitializer]
-    internal static void Init() => Environment.SetEnvironmentVariable(Log.DirEnvVar, Dir);
+    internal static void Init() => Log.RedirectForTests(Dir);
+
+    public static string ReadAll()
+    {
+        try { return File.ReadAllText(FilePath); } catch (IOException) { return ""; }
+    }
 }
 
 public class LogPathTests
@@ -28,19 +35,69 @@ public class LogPathTests
     [Fact]
     public void TestsWriteToTheirOwnLog()
     {
-        Assert.Equal(Path.Combine(TestLog.Dir, "log.txt"), Log.FilePath);
+        Assert.Equal(TestLog.FilePath, Log.FilePath);
         Log.Write("tests: log redirected");
-        Assert.True(File.Exists(Path.Combine(TestLog.Dir, "log.txt")));
+        Assert.True(File.Exists(TestLog.FilePath));
     }
 
     [Fact]
-    public void ResolvePath_DefaultIsLocalAppData()
+    public void DefaultPath_IsLocalAppData_AndIgnoresEnvironment()
     {
-        var expected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "DynamicIsland", "log.txt");
-        Assert.Equal(expected, Log.ResolvePath(null));
-        Assert.Equal(expected, Log.ResolvePath("  "));
-        Assert.Equal(Path.Combine(@"D:\x", "log.txt"), Log.ResolvePath(@"D:\x"));
+        // pentester TV-5 L2: переменная окружения из проектного settings.json не должна уводить журнал
+        Environment.SetEnvironmentVariable("DYNAMICISLAND_LOG_DIR", Path.GetTempPath());
+        try
+        {
+            var expected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "DynamicIsland", "log.txt");
+            Assert.Equal(expected, Log.ComputeDefaultPath());
+            Assert.Equal(expected, Log.DefaultPath);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DYNAMICISLAND_LOG_DIR", null);
+        }
+    }
+}
+
+public class Tv6Tests
+{
+    [Fact]
+    public void Notify_NoServer_IsLogged()
+    {
+        var pipe = "DynamicIsland.Tests.NoServer." + Guid.NewGuid().ToString("N");
+        Assert.Equal(ApiClient.ExitNotDelivered, ApiClient.Notify(new[] { "notify", "t" }, pipe));
+        Assert.Contains(pipe, TestLog.ReadAll());
+    }
+
+    [Fact]
+    public void HookSend_NoServer_IsNotLogged()
+    {
+        // Хук без пилюли срабатывает на каждое событие Claude — строка в журнал на каждое было бы мусором
+        var pipe = "DynamicIsland.Tests.NoServer." + Guid.NewGuid().ToString("N");
+        Assert.Equal(ApiClient.Result.NotRunning, ApiClient.Send("{}", pipe));
+        Assert.DoesNotContain(pipe, TestLog.ReadAll());
+    }
+
+    [Theory]
+    [InlineData(@"C:\x%PATH%y\DynamicIsland.Hook.exe")]
+    [InlineData(@"C:\100%\DynamicIsland.Hook.exe")]
+    public void PercentInPath_IsRefused(string path)
+    {
+        Assert.Throws<ArgumentException>(() => ClaudeHooksInstaller.QuotePath(path));
+    }
+
+    [Fact]
+    public void TagCharsOutsideBmp_AreReplaced()
+    {
+        // U+E0041 U+E0042 — невидимые «теги» (категория Cf вне BMP, суррогатные пары)
+        var title = "a" + char.ConvertFromUtf32(0xE0041) + char.ConvertFromUtf32(0xE0042) + "b";
+        Assert.Equal("a  b", LocalApiMessages.Clean(title, 100, false));
+    }
+
+    [Fact]
+    public void OrdinaryEmojiOutsideBmp_IsKept()
+    {
+        Assert.Equal("ok \U0001F600", LocalApiMessages.Clean("ok \U0001F600", 100, false));
     }
 }
 

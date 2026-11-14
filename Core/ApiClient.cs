@@ -43,7 +43,12 @@ internal static class ApiClient
     {
         var json = BuildNotify(args);
         if (json == null) return ExitUsage;
-        return Send(json, pipeName, timeoutMs) == Result.Sent ? ExitOk : ExitNotDelivered;
+        var result = Send(json, pipeName, timeoutMs);
+        // notify запускает человек или скрипт — потерю видно в журнале. Хуку Claude (Send без Notify) это не нужно:
+        // без пилюли он писал бы строку на каждое событие. NotRunning бывает и мгновением между экземплярами канала.
+        if (result == Result.NotRunning)
+            Log.Write($"api client: notify not delivered, pipe {pipeName} not found (pill not running?)");
+        return result == Result.Sent ? ExitOk : ExitNotDelivered;
     }
 
     /// <summary>Отправляет одну строку. Не бросает исключений. Неудачу из-за занятого канала пишет в журнал.</summary>

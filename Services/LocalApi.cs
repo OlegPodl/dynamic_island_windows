@@ -214,6 +214,13 @@ internal static class LocalApiMessages
             if (c == '\n' && keepNewLines) sb.Append(c);
             else if (c == ZeroWidthJoiner && IsEmojiJoin(s, i)) sb.Append(c);
             else if (IsHidden(c)) sb.Append(' ');
+            // Невидимые символы вне BMP (теги U+E0001–E007F и др.) — по кодовой точке суррогатной пары
+            else if (char.IsHighSurrogate(c) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])
+                     && CharUnicodeInfo.GetUnicodeCategory(s, i) == UnicodeCategory.Format)
+            {
+                sb.Append(' ');
+                i++;
+            }
             else sb.Append(c);
         }
         return HookEvent.Truncate(sb.ToString().Trim(), max, "…");
