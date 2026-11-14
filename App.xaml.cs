@@ -30,6 +30,18 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Неожиданная ошибка в UI или забытой задаче не должна ронять пилюлю — пишем в журнал
+        DispatcherUnhandledException += (_, args) =>
+        {
+            Log.Write($"unhandled UI exception: {args.Exception}");
+            args.Handled = true;
+        };
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            Log.Write($"unobserved task exception: {args.Exception}");
+            args.SetObserved();
+        };
+
         _mutex = new Mutex(true, @"Local\DynamicIsland.SingleInstance", out _ownsMutex);
         if (!_ownsMutex)
         {

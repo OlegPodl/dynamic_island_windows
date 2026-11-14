@@ -266,10 +266,14 @@ public partial class IslandWindow : Window
 
     private async void Audio_Click(object sender, RoutedEventArgs e)
     {
-        _mediaListOpen = false;
-        _notifListOpen = false;
-        _audioListOpen = true;
-        await RefreshAudioListAsync();
+        try
+        {
+            _mediaListOpen = false;
+            _notifListOpen = false;
+            _audioListOpen = true;
+            await RefreshAudioListAsync();
+        }
+        catch (Exception ex) { Log.Write($"audio list failed: {ex.Message}"); }
     }
 
     private void SoundSettings_Click(object sender, RoutedEventArgs e)
@@ -359,11 +363,15 @@ public partial class IslandWindow : Window
         row.MouseLeftButtonUp += async (_, e) =>
         {
             e.Handled = true;
-            if (!o.IsDefault && _audioService != null)
+            try
             {
-                _audioService.SetDefault(o);
-                await RefreshAudioListAsync();
+                if (!o.IsDefault && _audioService != null)
+                {
+                    _audioService.SetDefault(o);
+                    await RefreshAudioListAsync();
+                }
             }
+            catch (Exception ex) { Log.Write($"set audio output failed: {ex.Message}"); }
         };
         return row;
     }
@@ -535,8 +543,12 @@ public partial class IslandWindow : Window
         var b = new Button { Style = style, Content = glyph, IsEnabled = enabled };
         b.Click += async (_, _) =>
         {
-            var t = action();
-            if (t != null) await t;
+            try
+            {
+                var t = action();
+                if (t != null) await t;
+            }
+            catch (Exception ex) { Log.Write($"media button failed: {ex.Message}"); }
         };
         return b;
     }
@@ -612,10 +624,14 @@ public partial class IslandWindow : Window
 
     private async void Bell_Click(object sender, RoutedEventArgs e)
     {
-        _mediaListOpen = false;
-        _audioListOpen = false;
-        _notifListOpen = true;
-        await RefreshNotifListAsync();
+        try
+        {
+            _mediaListOpen = false;
+            _audioListOpen = false;
+            _notifListOpen = true;
+            await RefreshNotifListAsync();
+        }
+        catch (Exception ex) { Log.Write($"notification list failed: {ex.Message}"); }
     }
 
     private void ClearNotifs_Click(object sender, RoutedEventArgs e)
@@ -723,17 +739,20 @@ public partial class IslandWindow : Window
 
     private async void PlayPause_Click(object sender, RoutedEventArgs e)
     {
-        if (_mediaService != null) await _mediaService.TogglePlayPauseAsync();
+        try { if (_mediaService != null) await _mediaService.TogglePlayPauseAsync(); }
+        catch (Exception ex) { Log.Write($"play/pause failed: {ex.Message}"); }
     }
 
     private async void Next_Click(object sender, RoutedEventArgs e)
     {
-        if (_mediaService != null) await _mediaService.NextAsync();
+        try { if (_mediaService != null) await _mediaService.NextAsync(); }
+        catch (Exception ex) { Log.Write($"next track failed: {ex.Message}"); }
     }
 
     private async void Prev_Click(object sender, RoutedEventArgs e)
     {
-        if (_mediaService != null) await _mediaService.PreviousAsync();
+        try { if (_mediaService != null) await _mediaService.PreviousAsync(); }
+        catch (Exception ex) { Log.Write($"previous track failed: {ex.Message}"); }
     }
 
     // ---------- мышь ----------
@@ -782,7 +801,7 @@ public partial class IslandWindow : Window
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Launch failed: {ex}");
+            Log.Write($"launch failed: {ex.Message}");
         }
     }
 
