@@ -65,6 +65,13 @@ public partial class IslandWindow : Window
     private AudioOutputService? _audioService;
     private int _notifRows = 1;
 
+    private UIElement? _currentLayer;   // слой, который сейчас виден; остальные — Hidden и не рисуются
+    private ClaudeState _claudeState = ClaudeState.None;
+    private bool _screenOff;            // монитор погас
+    private bool _locked;               // сеанс заблокирован
+    private bool Dormant => _screenOff || _locked; // экран никто не видит — анимации и опрос не нужны
+    private IntPtr _powerNotify;
+
     private IntPtr _hwnd;
     private IntPtr _winEventHook;
     private Native.WinEventDelegate? _winEventProc; // держим ссылку, чтобы GC не собрал делегат
@@ -72,6 +79,7 @@ public partial class IslandWindow : Window
     public IslandWindow(IslandQueue queue)
     {
         InitializeComponent();
+        _currentLayer = CompactLayer;
         _queue = queue;
         _queue.ItemAdded += () => Dispatcher.BeginInvoke(new Action(ShowNextIfIdle));
 
@@ -108,6 +116,7 @@ public partial class IslandWindow : Window
         SourceInitialized += OnSourceInitialized;
         Closed += OnClosed;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
     }
 
     // ---------- окно и система ----------
@@ -124,12 +133,55 @@ public partial class IslandWindow : Window
             Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND,
             IntPtr.Zero, _winEventProc, 0, 0, Native.WINEVENT_OUTOFCONTEXT);
 
+        // Монитор погас — останавливаем анимации и таймеры (событие, а не опрос)
+        HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
+        _powerNotify = DisplayPower.Register(_hwnd);
+
         Reposition();
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (DisplayPower.TryParse(msg, wParam, lParam) is bool on && _screenOff == on)
+        {
+            _screenOff = !on;
+            OnDormancyChanged();
+        }
+        return IntPtr.Zero;
+    }
+
+    private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
+    {
+        bool? locked = e.Reason switch
+        {
+            SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect
+                or SessionSwitchReason.RemoteDisconnect => true,
+            SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect
+                or SessionSwitchReason.RemoteConnect => false,
+            _ => null,
+        };
+        if (locked is not bool l) return;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_locked == l) return;
+            _locked = l;
+            OnDormancyChanged();
+        }));
+    }
+
+    private void OnDormancyChanged()
+    {
+        Log.Write(Dormant ? "dormant: animations paused" : "awake: animations resumed");
+        if (!Dormant) UpdateCompactClock(); // за время сна минута могла смениться не раз
+        RefreshAnimations();
     }
 
     private void OnClosed(object? sender, EventArgs e)
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        DisplayPower.Unregister(_powerNotify);
+        _powerNotify = IntPtr.Zero;
         if (_winEventHook != IntPtr.Zero)
             Native.UnhookWinEvent(_winEventHook);
         if (_mediaService != null)
@@ -208,10 +260,9 @@ public partial class IslandWindow : Window
         ClaudeHoverButton.Visibility = buttonVisibility;
         ClaudeMediaButton.Visibility = buttonVisibility;
 
-        foreach (var dot in new[] { ClaudeDot, ClaudeDotMedia, ClaudeDotHover, ClaudeDotPlayer })
+        _claudeState = state;
+        foreach (var (dot, _) in ClaudeDots())
         {
-            dot.BeginAnimation(OpacityProperty, null);
-            dot.Opacity = 1;
             dot.Visibility = state == ClaudeState.None ? Visibility.Collapsed : Visibility.Visible;
             dot.Fill = state switch
             {
@@ -219,19 +270,52 @@ public partial class IslandWindow : Window
                 ClaudeState.Done => ClaudeWhite,
                 _ => ClaudeOrange,
             };
-
-            if (state == ClaudeState.Working)
-            {
-                var blink = new DoubleAnimation(1, 0.2, TimeSpan.FromMilliseconds(700))
-                {
-                    AutoReverse = true,
-                    RepeatBehavior = RepeatBehavior.Forever,
-                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-                };
-                Timeline.SetDesiredFrameRate(blink, 12);
-                dot.BeginAnimation(OpacityProperty, blink);
-            }
         }
+        UpdateClaudeBlink();
+    }
+
+    private (Ellipse Dot, UIElement Layer)[] ClaudeDots() => new (Ellipse, UIElement)[]
+    {
+        (ClaudeDot, CompactLayer), (ClaudeDotMedia, CompactMediaLayer),
+        (ClaudeDotHover, HoverLayer), (ClaudeDotPlayer, MediaLayer),
+    };
+
+    private static readonly DoubleAnimation ClaudeBlink = MakeClaudeBlink();
+
+    private static DoubleAnimation MakeClaudeBlink()
+    {
+        var blink = new DoubleAnimation(1, 0.2, TimeSpan.FromMilliseconds(700))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+        };
+        Timeline.SetDesiredFrameRate(blink, 10);
+        blink.Freeze();
+        return blink;
+    }
+
+    private Ellipse? _blinkingDot;
+
+    /// <summary>
+    /// Мигает только кружок в видимом слое. Каждый кадр анимации перерисовывает всё прозрачное окно,
+    /// поэтому кружки в скрытых слоях и при погасшем экране не анимируем.
+    /// </summary>
+    private void UpdateClaudeBlink()
+    {
+        Ellipse? target = null;
+        if (_claudeState == ClaudeState.Working && !Dormant)
+            foreach (var (dot, layer) in ClaudeDots())
+                if (layer == _currentLayer) target = dot;
+
+        if (target == _blinkingDot) return;
+        if (_blinkingDot != null)
+        {
+            _blinkingDot.BeginAnimation(OpacityProperty, null);
+            _blinkingDot.Opacity = 1;
+        }
+        _blinkingDot = target;
+        target?.BeginAnimation(OpacityProperty, ClaudeBlink);
     }
 
     private void Claude_Click(object sender, RoutedEventArgs e)
@@ -597,7 +681,7 @@ public partial class IslandWindow : Window
         _minuteTimer.Start();
     }
 
-    private bool LoadVisible => _state == IslandState.Compact && !IsMusicPlaying && (_notifService?.Count ?? 0) == 0;
+    private bool LoadVisible => !Dormant && _state == IslandState.Compact && !IsMusicPlaying && (_notifService?.Count ?? 0) == 0;
 
     private void UpdateLoadTimer()
     {
@@ -995,6 +1079,7 @@ public partial class IslandWindow : Window
 
     private void ShowLayer(UIElement target)
     {
+        _currentLayer = target;
         foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HoverLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, NotifLayer })
         {
             bool on = layer == target;
@@ -1003,18 +1088,34 @@ public partial class IslandWindow : Window
                                             || layer == MediaListLayer || layer == NotifListLayer
                                             || layer == AudioListLayer);
             if (on)
+            {
+                layer.Visibility = Visibility.Visible;
                 FadeTo(layer, 1, delayMs: 140, durationMs: 220); // появляемся, когда пилюля уже растёт
-            else
-                FadeTo(layer, 0, delayMs: 0, durationMs: 120);
+            }
+            else if (layer.Visibility == Visibility.Visible)
+            {
+                // Погасший слой прячем: Hidden сохраняет раскладку, но не рисуется
+                var hiding = layer;
+                FadeTo(layer, 0, delayMs: 0, durationMs: 120,
+                       onDone: () => { if (_currentLayer != hiding) hiding.Visibility = Visibility.Hidden; });
+            }
         }
 
-        SetEqualizer(target == CompactMediaLayer && IsMusicPlaying);
-        SetMarquee(target == CompactMediaLayer);
+        RefreshAnimations();
+    }
+
+    /// <summary>Включает постоянные анимации и опрос загрузки только для видимого слоя и включённого экрана.</summary>
+    private void RefreshAnimations()
+    {
+        bool media = _currentLayer == CompactMediaLayer && !Dormant;
+        SetEqualizer(media && IsMusicPlaying);
+        SetMarquee(media);
         UpdateLoadTimer();
+        UpdateClaudeBlink();
     }
 
     /// <summary>
-    /// Эквалайзер — единственная постоянная анимация, поэтому ограничиваем её 20 кадрами в секунду
+    /// Эквалайзер — постоянная анимация: каждый кадр перерисовывает всё прозрачное окно, поэтому 10 кадров в секунду
     /// и запускаем только пока он виден.
     /// </summary>
     private void SetEqualizer(bool run)
@@ -1035,7 +1136,7 @@ public partial class IslandWindow : Window
                     RepeatBehavior = RepeatBehavior.Forever,
                     EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
                 };
-                Timeline.SetDesiredFrameRate(anim, 12);
+                Timeline.SetDesiredFrameRate(anim, 10);
                 scale.BeginAnimation(ScaleTransform.ScaleYProperty, anim);
             }
             else
@@ -1049,6 +1150,7 @@ public partial class IslandWindow : Window
     private bool _marqueeRunning;
     private const double MarqueeSpeed = 30;     // пикселей в секунду
     private const double MarqueeGap = 40;       // как у MarqueeText2.Margin
+    private const int MarqueeCycles = 3;
 
     /// <summary>Бегущая строка в свёрнутом плеере. Крутится, только пока видна и текст не влезает.</summary>
     private void SetMarquee(bool run)
@@ -1082,7 +1184,13 @@ public partial class IslandWindow : Window
         double distance = textWidth + MarqueeGap;
         var scroll = TimeSpan.FromSeconds(distance / MarqueeSpeed);
         var pause = TimeSpan.FromSeconds(1.5);
-        var anim = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
+        // Не бесконечно: каждый кадр перерисовывает всё прозрачное окно (~1,5 мс CPU). Три прохода — и стоим
+        // в начале строки до смены трека или следующего сворачивания пилюли.
+        var anim = new DoubleAnimationUsingKeyFrames
+        {
+            RepeatBehavior = new RepeatBehavior(MarqueeCycles),
+            FillBehavior = FillBehavior.Stop, // по окончании X возвращается к 0 — это тот же кадр, что и -distance
+        };
         anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
         anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(pause)));
         anim.KeyFrames.Add(new LinearDoubleKeyFrame(-distance, KeyTime.FromTimeSpan(pause + scroll)));
@@ -1096,7 +1204,7 @@ public partial class IslandWindow : Window
         layer.BeginAnimation(OpacityProperty, anim);
     }
 
-    private static void FadeTo(UIElement layer, double to, int delayMs, int durationMs)
+    private static void FadeTo(UIElement layer, double to, int delayMs, int durationMs, Action? onDone = null)
     {
         double from = layer.Opacity;
         var anim = new DoubleAnimationUsingKeyFrames();
@@ -1104,6 +1212,7 @@ public partial class IslandWindow : Window
         if (delayMs > 0)
             anim.KeyFrames.Add(new LinearDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(delayMs))));
         anim.KeyFrames.Add(new LinearDoubleKeyFrame(to, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(delayMs + durationMs))));
+        if (onDone != null) anim.Completed += (_, _) => onDone();
         layer.BeginAnimation(OpacityProperty, anim);
     }
 }
