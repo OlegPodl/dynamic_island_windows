@@ -68,7 +68,7 @@ dotnet publish -c Release -r win-x64 --self-contained false -o publish
 bin\Debug\net8.0-windows10.0.19041.0\DynamicIsland.exe install-claude-hooks
 ```
 
-Команда добавляет в `%USERPROFILE%\.claude\settings.json` хуки `UserPromptSubmit`, `PostToolUse`, `Notification`, `Stop` и `SessionEnd`, которые вызывают лёгкий клиент `DynamicIsland.Hook.exe` (собирается вместе с пилюлей в ту же папку, отрабатывает примерно за 50 мс и не тормозит Claude; если пилюля не запущена, просто молча выходит). Чужие хуки не трогаются, резервная копия кладётся рядом (`settings.json.bak-dynamic-island`). Уже открытые сессии Claude Code подхватят хуки после перезапуска. Если перенесёте exe, запустите команду ещё раз из нового места.
+Команда добавляет в `%USERPROFILE%\.claude\settings.json` хуки `UserPromptSubmit`, `PostToolUse`, `Notification`, `Stop` и `SessionEnd`, которые вызывают лёгкий клиент `DynamicIsland.Hook.exe` (собирается вместе с пилюлей в ту же папку, отрабатывает примерно за 50 мс и не тормозит Claude; если пилюля не запущена, просто молча выходит). Чужие хуки не трогаются; файл записывается атомарно, при первой установке рядом кладётся резервная копия исходного файла (`settings.json.bak-dynamic-island`, повторные запуски её не перетирают). Если `settings.json` повреждён (не разбирается как JSON), команда ничего не меняет и завершается с кодом 2. Уже открытые сессии Claude Code подхватят хуки после перезапуска. Если перенесёте exe, запустите команду ещё раз из нового места.
 
 **Своё уведомление из любого скрипта:**
 
@@ -76,7 +76,7 @@ bin\Debug\net8.0-windows10.0.19041.0\DynamicIsland.exe install-claude-hooks
 DynamicIsland.Hook.exe notify "Сборка готова" "Все тесты прошли" "CI"
 ```
 
-Под капотом это именованный канал `\\.\pipe\DynamicIsland.Api`, в который можно писать JSON-строку и напрямую: `{"type":"notify","title":"...","body":"...","app":"..."}`.
+Под капотом это именованный канал `\\.\pipe\DynamicIsland.Api`, в который можно писать JSON-строку и напрямую: `{"type":"notify","title":"...","body":"...","app":"..."}`. Канал доступен только текущему пользователю, одно сообщение — не больше 64 КБ и не дольше 2 секунд. Такие уведомления всегда подписаны «Скрипт · <app>», чтобы скрипт не мог выдать себя за другое приложение; заголовок, текст и имя обрезаются (200, 1000 и 40 символов).
 
 ## Сборка в один exe
 
@@ -97,6 +97,10 @@ powershell -ExecutionPolicy Bypass -File .\publish.ps1 -Register
 | `Services/` | Трей, автозапуск, `MediaService` (музыка), `AppLauncher` (открыть приложение по AppUserModelId), `NotificationService` (уведомления). |
 | `Package/` | Манифест разреженного пакета и иконки для него. |
 | `Interop/` | WinAPI: стиль окна и удержание поверх полноэкранных окон через `SetWinEventHook` (без таймеров). |
+
+## Журнал
+
+Отладочный журнал: `%LocalAppData%\DynamicIsland\log.txt` (при 256 КБ начинается заново).
 
 ## Известные ограничения
 
