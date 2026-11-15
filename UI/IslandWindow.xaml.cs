@@ -1183,7 +1183,7 @@ public partial class IslandWindow : Window
     private bool _marqueeRunning;
     private const double MarqueeSpeed = 30;     // пикселей в секунду
     private const double MarqueeGap = 40;       // как у MarqueeText2.Margin
-    private const int MarqueeCycles = 3;
+    private const int MarqueeCycles = 1; // один проход: название прочитано целиком, дальше строка стоит
 
     /// <summary>Бегущая строка в свёрнутом плеере. Крутится, только пока видна и текст не влезает.</summary>
     private void SetMarquee(bool run)
@@ -1217,7 +1217,7 @@ public partial class IslandWindow : Window
         double distance = textWidth + MarqueeGap;
         var scroll = TimeSpan.FromSeconds(distance / MarqueeSpeed);
         var pause = TimeSpan.FromSeconds(1.5);
-        // Не бесконечно: каждый кадр перерисовывает всё прозрачное окно (~1,5 мс CPU). Три прохода — и стоим
+        // Не бесконечно: каждый кадр перерисовывает всё прозрачное окно (~1,5 мс CPU). Один проход — и стоим
         // в начале строки до смены трека или следующего сворачивания пилюли.
         var anim = new DoubleAnimationUsingKeyFrames
         {
