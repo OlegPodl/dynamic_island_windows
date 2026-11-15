@@ -28,6 +28,7 @@ public partial class IslandWindow : Window
     private const double MediaMenuExtraWidth = 42;   // место под бургер
     private const int MediaListMaxRows = 3;
     private const double MediaListRowHeight = 60;
+    private const double ListHeaderHeight = 36; // строка заголовка списков: «Назад», название, действие
     private const int NotifListMaxRows = 4;
     private const double NotifListRowHeight = 58;
     private const double NotifListWidth = 440;
@@ -56,14 +57,19 @@ public partial class IslandWindow : Window
     private MediaService? _mediaService;
     private MediaSnapshot? _media;
     private bool _equalizerRunning;
-    private bool _mediaListOpen;
+    private readonly ScreenStack _screens = new(); // экраны раскрытой пилюли и кнопка «Назад»
 
     private NotificationService? _notifService;
-    private bool _notifListOpen;
-    private bool _audioListOpen;
     private int _audioRows = 1;
     private AudioOutputService? _audioService;
     private int _notifRows = 1;
+
+    private UIElement? _currentLayer;   // слой, который сейчас виден; остальные — Hidden и не рисуются
+    private ClaudeState _claudeState = ClaudeState.None;
+    private bool _screenOff;            // монитор погас
+    private bool _locked;               // сеанс заблокирован
+    private bool Dormant => _screenOff || _locked; // экран никто не видит — анимации и опрос не нужны
+    private IntPtr _powerNotify;
 
     private IntPtr _hwnd;
     private IntPtr _winEventHook;
@@ -72,6 +78,7 @@ public partial class IslandWindow : Window
     public IslandWindow(IslandQueue queue)
     {
         InitializeComponent();
+        _currentLayer = CompactLayer;
         _queue = queue;
         _queue.ItemAdded += () => Dispatcher.BeginInvoke(new Action(ShowNextIfIdle));
 
@@ -108,6 +115,7 @@ public partial class IslandWindow : Window
         SourceInitialized += OnSourceInitialized;
         Closed += OnClosed;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
     }
 
     // ---------- окно и система ----------
@@ -124,12 +132,57 @@ public partial class IslandWindow : Window
             Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND,
             IntPtr.Zero, _winEventProc, 0, 0, Native.WINEVENT_OUTOFCONTEXT);
 
+        // Монитор погас — останавливаем анимации и таймеры (событие, а не опрос)
+        HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
+        _powerNotify = DisplayPower.Register(_hwnd);
+        if (_powerNotify == IntPtr.Zero)
+            Log.Write($"display power notify not registered (err {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}): no pause when screen is off");
+
         Reposition();
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (DisplayPower.TryParse(msg, wParam, lParam) is bool on && _screenOff == on)
+        {
+            _screenOff = !on;
+            OnDormancyChanged();
+        }
+        return IntPtr.Zero;
+    }
+
+    private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
+    {
+        bool? locked = e.Reason switch
+        {
+            SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect
+                or SessionSwitchReason.RemoteDisconnect => true,
+            SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect
+                or SessionSwitchReason.RemoteConnect => false,
+            _ => null,
+        };
+        if (locked is not bool l) return;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_locked == l) return;
+            _locked = l;
+            OnDormancyChanged();
+        }));
+    }
+
+    private void OnDormancyChanged()
+    {
+        Log.Write(Dormant ? "dormant: animations paused" : "awake: animations resumed");
+        if (!Dormant) UpdateCompactClock(); // за время сна минута могла смениться не раз
+        RefreshAnimations();
     }
 
     private void OnClosed(object? sender, EventArgs e)
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        DisplayPower.Unregister(_powerNotify);
+        _powerNotify = IntPtr.Zero;
         if (_winEventHook != IntPtr.Zero)
             Native.UnhookWinEvent(_winEventHook);
         if (_mediaService != null)
@@ -208,10 +261,9 @@ public partial class IslandWindow : Window
         ClaudeHoverButton.Visibility = buttonVisibility;
         ClaudeMediaButton.Visibility = buttonVisibility;
 
-        foreach (var dot in new[] { ClaudeDot, ClaudeDotMedia, ClaudeDotHover, ClaudeDotPlayer })
+        _claudeState = state;
+        foreach (var (dot, _) in ClaudeDots())
         {
-            dot.BeginAnimation(OpacityProperty, null);
-            dot.Opacity = 1;
             dot.Visibility = state == ClaudeState.None ? Visibility.Collapsed : Visibility.Visible;
             dot.Fill = state switch
             {
@@ -219,19 +271,52 @@ public partial class IslandWindow : Window
                 ClaudeState.Done => ClaudeWhite,
                 _ => ClaudeOrange,
             };
-
-            if (state == ClaudeState.Working)
-            {
-                var blink = new DoubleAnimation(1, 0.2, TimeSpan.FromMilliseconds(700))
-                {
-                    AutoReverse = true,
-                    RepeatBehavior = RepeatBehavior.Forever,
-                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-                };
-                Timeline.SetDesiredFrameRate(blink, 12);
-                dot.BeginAnimation(OpacityProperty, blink);
-            }
         }
+        UpdateClaudeBlink();
+    }
+
+    private (Ellipse Dot, UIElement Layer)[] ClaudeDots() => new (Ellipse, UIElement)[]
+    {
+        (ClaudeDot, CompactLayer), (ClaudeDotMedia, CompactMediaLayer),
+        (ClaudeDotHover, HoverLayer), (ClaudeDotPlayer, MediaLayer),
+    };
+
+    private static readonly DoubleAnimation ClaudeBlink = MakeClaudeBlink();
+
+    private static DoubleAnimation MakeClaudeBlink()
+    {
+        var blink = new DoubleAnimation(1, 0.2, TimeSpan.FromMilliseconds(700))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+        };
+        Timeline.SetDesiredFrameRate(blink, 10);
+        blink.Freeze();
+        return blink;
+    }
+
+    private Ellipse? _blinkingDot;
+
+    /// <summary>
+    /// Мигает только кружок в видимом слое. Каждый кадр анимации перерисовывает всё прозрачное окно,
+    /// поэтому кружки в скрытых слоях и при погасшем экране не анимируем.
+    /// </summary>
+    private void UpdateClaudeBlink()
+    {
+        Ellipse? target = null;
+        if (_claudeState == ClaudeState.Working && !Dormant)
+            foreach (var (dot, layer) in ClaudeDots())
+                if (layer == _currentLayer) target = dot;
+
+        if (target == _blinkingDot) return;
+        if (_blinkingDot != null)
+        {
+            _blinkingDot.BeginAnimation(OpacityProperty, null);
+            _blinkingDot.Opacity = 1;
+        }
+        _blinkingDot = target;
+        target?.BeginAnimation(OpacityProperty, ClaudeBlink);
     }
 
     private void Claude_Click(object sender, RoutedEventArgs e)
@@ -260,7 +345,7 @@ public partial class IslandWindow : Window
         var tip = current != null ? $"Аудиовыход: {current.Name}" : "Аудиовыход";
         HoverAudioButton.ToolTip = tip;
         MediaAudioButton.ToolTip = tip;
-        if (_audioListOpen && _state == IslandState.Hover)
+        if (_screens.Current == IslandScreen.AudioList && _state == IslandState.Hover)
             _ = RefreshAudioListAsync();
     }
 
@@ -268,9 +353,7 @@ public partial class IslandWindow : Window
     {
         try
         {
-            _mediaListOpen = false;
-            _notifListOpen = false;
-            _audioListOpen = true;
+            _screens.Open(IslandScreen.AudioList);
             await RefreshAudioListAsync();
         }
         catch (Exception ex) { Log.Write($"audio list failed: {ex.Message}"); }
@@ -304,7 +387,7 @@ public partial class IslandWindow : Window
         }
         _audioRows = Math.Max(1, Math.Min(outputs.Count, AudioListMaxRows));
 
-        if (_audioListOpen && _state == IslandState.Hover)
+        if (_screens.Current == IslandScreen.AudioList && _state == IslandState.Hover)
             GoHover();
     }
 
@@ -390,6 +473,13 @@ public partial class IslandWindow : Window
         _media = snap;
         UpdateMediaVisuals();
 
+        // Сменился трек прямо в свёрнутом плеере — эквалайзер снова оживает на 10 с
+        if (_equalizerRunning && IsMusicPlaying && prev?.TrackKey != snap?.TrackKey)
+        {
+            _equalizerRunning = false;
+            SetEqualizer(true);
+        }
+
         // Новый трек — короткое уведомление (если пользователь сейчас не смотрит на плеер)
         bool newTrack = snap is { IsPlaying: true } && !string.IsNullOrEmpty(snap.Title)
                         && (prev == null || prev.TrackKey != snap.TrackKey);
@@ -442,8 +532,7 @@ public partial class IslandWindow : Window
 
     private void MediaMenu_Click(object sender, RoutedEventArgs e)
     {
-        _mediaListOpen = true;
-        _audioListOpen = false;
+        _screens.Open(IslandScreen.MediaList);
         GoHover();
     }
 
@@ -563,7 +652,7 @@ public partial class IslandWindow : Window
         service.CountChanged += count =>
         {
             UpdateBadges();
-            if (_notifListOpen && _state == IslandState.Hover)
+            if (_screens.Current == IslandScreen.NotifList && _state == IslandState.Hover)
                 _ = RefreshNotifListAsync();
         };
         UpdateBadges();
@@ -597,7 +686,7 @@ public partial class IslandWindow : Window
         _minuteTimer.Start();
     }
 
-    private bool LoadVisible => _state == IslandState.Compact && !IsMusicPlaying && (_notifService?.Count ?? 0) == 0;
+    private bool LoadVisible => !Dormant && _state == IslandState.Compact && !IsMusicPlaying && (_notifService?.Count ?? 0) == 0;
 
     private void UpdateLoadTimer()
     {
@@ -626,9 +715,7 @@ public partial class IslandWindow : Window
     {
         try
         {
-            _mediaListOpen = false;
-            _audioListOpen = false;
-            _notifListOpen = true;
+            _screens.Open(IslandScreen.NotifList);
             await RefreshNotifListAsync();
         }
         catch (Exception ex) { Log.Write($"notification list failed: {ex.Message}"); }
@@ -663,7 +750,7 @@ public partial class IslandWindow : Window
         ClearNotifsButton.IsEnabled = entries.Count > 0;
         _notifRows = Math.Max(1, entries.Count);
 
-        if (_notifListOpen && _state == IslandState.Hover)
+        if (_screens.Current == IslandScreen.NotifList && _state == IslandState.Hover)
             GoHover();
     }
 
@@ -780,7 +867,7 @@ public partial class IslandWindow : Window
             FinishNotification();
             Launch(item);
         }
-        else if (_state == IslandState.Hover && _media != null && !_mediaListOpen && !_notifListOpen && !_audioListOpen)
+        else if (_state == IslandState.Hover && _media != null && _screens.Current == IslandScreen.Main)
         {
             // Клик по обложке или названию открывает плеер (кнопки обрабатываются отдельно)
             AppLauncher.Open(_media.AppId, _media.Title);
@@ -810,9 +897,7 @@ public partial class IslandWindow : Window
     private void GoCompact()
     {
         _state = IslandState.Compact;
-        _mediaListOpen = false;
-        _notifListOpen = false;
-        _audioListOpen = false;
+        _screens.Reset();
         _clockTimer.Stop();
         if (IsMusicPlaying)
         {
@@ -829,35 +914,36 @@ public partial class IslandWindow : Window
     private void GoHover()
     {
         _state = IslandState.Hover;
-        if (_audioListOpen)
+        // Список источников без нескольких источников показывать нечем — снимаем его со стека
+        if (_media == null || !HasSeveralSources)
+            _screens.Remove(IslandScreen.MediaList);
+
+        switch (_screens.Current)
         {
-            _clockTimer.Stop();
-            ShowLayer(AudioListLayer);
-            AnimateTo(new Size(NotifListWidth, 16 + 36 + _audioRows * AudioListRowHeight));
-            return;
+            case IslandScreen.AudioList:
+                _clockTimer.Stop();
+                ShowLayer(AudioListLayer);
+                AnimateTo(new Size(NotifListWidth, 16 + ListHeaderHeight + _audioRows * AudioListRowHeight));
+                return;
+            case IslandScreen.NotifList:
+                _clockTimer.Stop();
+                ShowLayer(NotifListLayer);
+                AnimateTo(new Size(NotifListWidth, 16 + ListHeaderHeight + _notifRows * NotifListRowHeight));
+                return;
+            case IslandScreen.MediaList:
+                _clockTimer.Stop();
+                int rows = BuildMediaList();
+                ShowLayer(MediaListLayer);
+                AnimateTo(new Size(MediaSize.Width + MediaMenuExtraWidth, 16 + ListHeaderHeight + rows * MediaListRowHeight));
+                return;
         }
-        if (_notifListOpen)
-        {
-            _clockTimer.Stop();
-            ShowLayer(NotifListLayer);
-            AnimateTo(new Size(NotifListWidth, 16 + 36 + _notifRows * NotifListRowHeight));
-            return;
-        }
+
+        // Главный экран: плеер, если есть медиа, иначе часы
         if (_media != null)
         {
             _clockTimer.Stop();
-            if (_mediaListOpen && HasSeveralSources)
-            {
-                int rows = BuildMediaList();
-                ShowLayer(MediaListLayer);
-                AnimateTo(new Size(MediaSize.Width + MediaMenuExtraWidth, 16 + rows * MediaListRowHeight));
-            }
-            else
-            {
-                _mediaListOpen = false;
-                ShowLayer(MediaLayer);
-                AnimateTo(HasSeveralSources ? new Size(MediaSize.Width + MediaMenuExtraWidth, MediaSize.Height) : MediaSize);
-            }
+            ShowLayer(MediaLayer);
+            AnimateTo(HasSeveralSources ? new Size(MediaSize.Width + MediaMenuExtraWidth, MediaSize.Height) : MediaSize);
         }
         else
         {
@@ -866,6 +952,22 @@ public partial class IslandWindow : Window
             ShowLayer(HoverLayer);
             AnimateTo(HoverSize);
         }
+    }
+
+    /// <summary>«Назад» на вложенном экране: на предыдущий экран, в конце — на главный.</summary>
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _screens.Back();
+            switch (_screens.Current)
+            {
+                case IslandScreen.NotifList: _ = RefreshNotifListAsync(); break; // сам вызовет GoHover
+                case IslandScreen.AudioList: _ = RefreshAudioListAsync(); break;
+                default: GoHover(); break;
+            }
+        }
+        catch (Exception ex) { Log.Write($"back failed: {ex.Message}"); }
     }
 
     private void ShowNextIfIdle()
@@ -995,6 +1097,7 @@ public partial class IslandWindow : Window
 
     private void ShowLayer(UIElement target)
     {
+        _currentLayer = target;
         foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HoverLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, NotifLayer })
         {
             bool on = layer == target;
@@ -1003,19 +1106,36 @@ public partial class IslandWindow : Window
                                             || layer == MediaListLayer || layer == NotifListLayer
                                             || layer == AudioListLayer);
             if (on)
+            {
+                layer.Visibility = Visibility.Visible;
                 FadeTo(layer, 1, delayMs: 140, durationMs: 220); // появляемся, когда пилюля уже растёт
-            else
-                FadeTo(layer, 0, delayMs: 0, durationMs: 120);
+            }
+            else if (layer.Visibility == Visibility.Visible)
+            {
+                // Погасший слой прячем: Hidden сохраняет раскладку, но не рисуется
+                var hiding = layer;
+                FadeTo(layer, 0, delayMs: 0, durationMs: 120,
+                       onDone: () => { if (_currentLayer != hiding) hiding.Visibility = Visibility.Hidden; });
+            }
         }
 
-        SetEqualizer(target == CompactMediaLayer && IsMusicPlaying);
-        SetMarquee(target == CompactMediaLayer);
+        RefreshAnimations();
+    }
+
+    /// <summary>Включает постоянные анимации и опрос загрузки только для видимого слоя и включённого экрана.</summary>
+    private void RefreshAnimations()
+    {
+        bool media = _currentLayer == CompactMediaLayer && !Dormant;
+        SetEqualizer(media && IsMusicPlaying);
+        SetMarquee(media);
         UpdateLoadTimer();
+        UpdateClaudeBlink();
     }
 
     /// <summary>
-    /// Эквалайзер — единственная постоянная анимация, поэтому ограничиваем её 20 кадрами в секунду
-    /// и запускаем только пока он виден.
+    /// Эквалайзер: каждый кадр перерисовывает всё прозрачное окно, поэтому 10 кадров в секунду, только пока он
+    /// виден, и только первые <see cref="EqualizerRunTime"/> после старта трека — дальше полоски застывают.
+    /// Заново оживает при новом треке, после паузы и при каждом возврате в свёрнутый плеер.
     /// </summary>
     private void SetEqualizer(bool run)
     {
@@ -1024,18 +1144,21 @@ public partial class IslandWindow : Window
 
         var bars = new Rectangle[] { Eq1, Eq2, Eq3, Eq4 };
         var periods = new[] { 420, 310, 520, 370 };
+        var frozen = new[] { 0.55, 0.9, 0.45, 0.7 }; // поза после остановки: «играет», но без кадров
         for (int i = 0; i < bars.Length; i++)
         {
             var scale = (ScaleTransform)bars[i].RenderTransform;
             if (run)
             {
+                scale.ScaleY = frozen[i]; // базовое значение покажется, когда анимация закончится
                 var anim = new DoubleAnimation(0.3, 1.0, TimeSpan.FromMilliseconds(periods[i]))
                 {
                     AutoReverse = true,
-                    RepeatBehavior = RepeatBehavior.Forever,
+                    RepeatBehavior = new RepeatBehavior(EqualizerRunTime),
+                    FillBehavior = FillBehavior.Stop,
                     EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
                 };
-                Timeline.SetDesiredFrameRate(anim, 12);
+                Timeline.SetDesiredFrameRate(anim, 10);
                 scale.BeginAnimation(ScaleTransform.ScaleYProperty, anim);
             }
             else
@@ -1046,9 +1169,12 @@ public partial class IslandWindow : Window
         }
     }
 
+    private static readonly TimeSpan EqualizerRunTime = TimeSpan.FromSeconds(10);
+
     private bool _marqueeRunning;
     private const double MarqueeSpeed = 30;     // пикселей в секунду
     private const double MarqueeGap = 40;       // как у MarqueeText2.Margin
+    private const int MarqueeCycles = 3;
 
     /// <summary>Бегущая строка в свёрнутом плеере. Крутится, только пока видна и текст не влезает.</summary>
     private void SetMarquee(bool run)
@@ -1082,7 +1208,13 @@ public partial class IslandWindow : Window
         double distance = textWidth + MarqueeGap;
         var scroll = TimeSpan.FromSeconds(distance / MarqueeSpeed);
         var pause = TimeSpan.FromSeconds(1.5);
-        var anim = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
+        // Не бесконечно: каждый кадр перерисовывает всё прозрачное окно (~1,5 мс CPU). Три прохода — и стоим
+        // в начале строки до смены трека или следующего сворачивания пилюли.
+        var anim = new DoubleAnimationUsingKeyFrames
+        {
+            RepeatBehavior = new RepeatBehavior(MarqueeCycles),
+            FillBehavior = FillBehavior.Stop, // по окончании X возвращается к 0 — это тот же кадр, что и -distance
+        };
         anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
         anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(pause)));
         anim.KeyFrames.Add(new LinearDoubleKeyFrame(-distance, KeyTime.FromTimeSpan(pause + scroll)));
@@ -1096,7 +1228,7 @@ public partial class IslandWindow : Window
         layer.BeginAnimation(OpacityProperty, anim);
     }
 
-    private static void FadeTo(UIElement layer, double to, int delayMs, int durationMs)
+    private static void FadeTo(UIElement layer, double to, int delayMs, int durationMs, Action? onDone = null)
     {
         double from = layer.Opacity;
         var anim = new DoubleAnimationUsingKeyFrames();
@@ -1104,6 +1236,7 @@ public partial class IslandWindow : Window
         if (delayMs > 0)
             anim.KeyFrames.Add(new LinearDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(delayMs))));
         anim.KeyFrames.Add(new LinearDoubleKeyFrame(to, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(delayMs + durationMs))));
+        if (onDone != null) anim.Completed += (_, _) => onDone();
         layer.BeginAnimation(OpacityProperty, anim);
     }
 }

@@ -26,6 +26,12 @@
     <SatelliteResourceLanguages>ru;en</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <!-- Сборщик мусора чаще уплотняет кучу и раньше отдаёт память системе: пилюле важнее RAM, чем пауза GC -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+    <RuntimeHostConfigurationOption Include="System.GC.RetainVM" Value="false" />
+  </ItemGroup>
+
   <!-- Hook — отдельный проект, его файлы в пилюлю не входят -->
   <ItemGroup>
     <Compile Remove="Hook\**" />
