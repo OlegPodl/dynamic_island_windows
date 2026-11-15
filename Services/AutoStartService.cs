@@ -1,4 +1,5 @@
 using System;
+using DynamicIsland.Core;
 using Microsoft.Win32;
 
 namespace DynamicIsland.Services;
@@ -11,6 +12,12 @@ internal static class AutoStartService
 
     public static void Sync(bool enabled)
     {
+        // Стендовая копия не должна переписывать автозапуск владельца на свой exe
+        if (BenchMode.IsOn)
+        {
+            Log.Write("autostart: bench mode, registry untouched");
+            return;
+        }
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true)

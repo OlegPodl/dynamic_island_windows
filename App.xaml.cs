@@ -20,6 +20,10 @@ public partial class App : Application
     private AudioOutputService? _audio;
     private IslandWindow? _island;
     private SettingsWindow? _settingsWindow;
+    private GlobalHotkey? _hotkey;
+
+    /// <summary>Скрыта ли пилюля (горячая клавиша, трей).</summary>
+    public PillVisibility Pill { get; } = new();
 
     public static AppSettings Settings { get; private set; } = new();
 
@@ -76,8 +80,33 @@ public partial class App : Application
         _api.MessageReceived += msg => Dispatcher.BeginInvoke(new Action(() => HandleApiMessage(msg)));
         _api.Start();
 
+        // Скрыть/показать: горячая клавиша через WM_HOTKEY в окно пилюли (без хуков клавиатуры)
+        Pill.Changed += hidden => _island?.SetUserHidden(hidden);
+        _hotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
+        _hotkey.Pressed += TogglePill;
+        // Стендовая копия не занимает сочетание: иначе оно отберётся у пилюли владельца
+        if (!BenchMode.IsOn) _hotkey.Set(HotkeyGesture.Parse(Settings.ToggleHotkey));
+        else Log.Write("hotkey: bench mode, not registered");
+
         _tray = new TrayService(this);
     }
+
+    public void TogglePill() => Pill.Toggle();
+
+    /// <summary>Назначенное сейчас сочетание и ошибка последней попытки (для окна настроек).</summary>
+    public HotkeyGesture? CurrentHotkey => _hotkey?.Current;
+    public string? HotkeyError => _hotkey?.Error;
+
+    /// <summary>Новое сочетание из настроек: null — выключить. Сохраняется в настройках, даже если сейчас занято.</summary>
+    public bool SetHotkey(HotkeyGesture? gesture)
+    {
+        Settings.ToggleHotkey = gesture?.ToString() ?? "";
+        return _hotkey?.Set(gesture) ?? false;
+    }
+
+    /// <summary>Пока окно настроек ловит новое сочетание, старое снимаем, иначе Windows не отдаст его окну.</summary>
+    public void SuspendHotkey() => _hotkey?.Suspend();
+    public void ResumeHotkey() => _hotkey?.Resume();
 
     public void OpenSettings()
     {
@@ -136,6 +165,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _hotkey?.Dispose();
         _tray?.Dispose();
         _media?.Dispose();
         _audio?.Dispose();
