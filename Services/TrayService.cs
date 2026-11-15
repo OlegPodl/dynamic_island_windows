@@ -12,6 +12,11 @@ internal sealed class TrayService : IDisposable
     public TrayService(App app)
     {
         var menu = new Forms.ContextMenuStrip();
+        var toggle = new Forms.ToolStripMenuItem(app.Pill.MenuText, null, (_, _) => app.TogglePill());
+        app.Pill.Changed += _ => toggle.Text = app.Pill.MenuText;
+        // Сочетание справа от пункта; читаем при открытии меню — без подписок и таймеров
+        menu.Opening += (_, _) => toggle.ShortcutKeyDisplayString = app.CurrentHotkey?.ToString() ?? "";
+        menu.Items.Add(toggle);
         menu.Items.Add("Настройки", null, (_, _) => app.OpenSettings());
         menu.Items.Add("Тестовое уведомление", null, (_, _) => app.ShowTestNotification());
         menu.Items.Add(new Forms.ToolStripSeparator());

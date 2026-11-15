@@ -1,9 +1,11 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using DynamicIsland.Core;
 using DynamicIsland.Services;
+using Microsoft.Win32;
 
 namespace DynamicIsland.UI;
 
@@ -12,12 +14,29 @@ public partial class SettingsWindow : Window
     private readonly AppSettings _settings;
     private readonly Action _apply;
     private readonly bool _ready;
+    private bool _light;
+    private bool _capturing; // ждём новое сочетание клавиш
+
+    private static App App => (App)Application.Current;
 
     public SettingsWindow(AppSettings settings, Action apply)
     {
         InitializeComponent();
+        MaxHeight = SystemParameters.WorkArea.Height - 24; // остальное — прокруткой
         _settings = settings;
         _apply = apply;
+
+        _light = SettingsTheme.SystemUsesLightTheme();
+        SettingsTheme.ApplyBrushes(Resources, _light, SettingsTheme.MicaSupported);
+        SourceInitialized += (_, _) => SettingsTheme.ApplyWindowChrome(this, _light, SettingsTheme.MicaSupported);
+        // Тема Windows сменилась, пока окно открыто — перекрашиваемся. Отписка обязательна: событие статическое
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        Closed += (_, _) =>
+        {
+            SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+            if (_capturing) App.ResumeHotkey();
+        };
+        Deactivated += (_, _) => { if (_capturing) EndCapture(); };
 
         OpacitySlider.Value = settings.Opacity;
         TopSlider.Value = settings.TopOffset;
@@ -29,7 +48,23 @@ public partial class SettingsWindow : Window
 
         _ready = true;
         UpdateLabels();
+        UpdateHotkeyView();
     }
+
+    private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category != UserPreferenceCategory.General && e.Category != UserPreferenceCategory.Color) return;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            bool light = SettingsTheme.SystemUsesLightTheme();
+            // Акцент мог смениться и без смены темы — кисти пересобираем всегда, это дёшево
+            _light = light;
+            SettingsTheme.ApplyBrushes(Resources, light, SettingsTheme.MicaSupported);
+            SettingsTheme.ApplyWindowChrome(this, light, SettingsTheme.MicaSupported);
+        }));
+    }
+
+    // ---------- ползунки ----------
 
     private void Slider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
@@ -41,6 +76,15 @@ public partial class SettingsWindow : Window
         _apply(); // применяем сразу, сохраняем при закрытии окна
     }
 
+    private void UpdateLabels()
+    {
+        OpacityValue.Text = $"{Math.Round(_settings.Opacity * 100)}%";
+        TopValue.Text = $"{_settings.TopOffset} px";
+        DurationValue.Text = $"{_settings.NotificationSeconds} с";
+    }
+
+    // ---------- переключатели ----------
+
     private void AutoStart_Changed(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
@@ -48,29 +92,39 @@ public partial class SettingsWindow : Window
         AutoStartService.Sync(_settings.AutoStart);
     }
 
-    private static readonly string[] Presets =
+    private void SystemNotif_Changed(object sender, RoutedEventArgs e)
     {
-        "#FFFFFF", "#D9D9D9", "#FFD60A", "#FF9F0A", "#FF6B6B", "#FF8FD8", "#BF8CFF", "#64D2FF", "#5EEAD4", "#7CFC8A",
+        if (!_ready) return;
+        _settings.ShowSystemNotifications = SystemNotifBox.IsChecked == true;
+    }
+
+    private void Test_Click(object sender, RoutedEventArgs e) => App.ShowTestNotification();
+
+    // ---------- цвет текста ----------
+
+    private static readonly (string Hex, string Name)[] Presets =
+    {
+        ("#FFFFFF", "Белый"), ("#D9D9D9", "Серый"), ("#FFD60A", "Жёлтый"), ("#FF9F0A", "Оранжевый"),
+        ("#FF6B6B", "Красный"), ("#FF8FD8", "Розовый"), ("#BF8CFF", "Фиолетовый"), ("#64D2FF", "Голубой"),
+        ("#5EEAD4", "Бирюзовый"), ("#7CFC8A", "Зелёный"),
     };
 
     private void BuildColorSwatches()
     {
-        foreach (var hex in Presets)
+        var style = (Style)FindResource("Swatch");
+        foreach (var (hex, name) in Presets)
         {
-            var swatch = new Button
-            {
-                Width = 26,
-                Height = 26,
-                Margin = new Thickness(0, 0, 6, 6),
-                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0, 0, 0)),
-                ToolTip = hex,
-                Cursor = System.Windows.Input.Cursors.Hand,
-            };
+            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+            brush.Freeze();
+            var swatch = new Button { Style = style, Background = brush, ToolTip = $"{name} {hex}" };
+            AutomationProperties_SetName(swatch, $"Цвет текста: {name}");
             swatch.Click += (_, _) => ColorBox.Text = hex; // TextChanged применит цвет
             ColorPanel.Children.Add(swatch);
         }
     }
+
+    private static void AutomationProperties_SetName(DependencyObject o, string name) =>
+        System.Windows.Automation.AutomationProperties.SetName(o, name);
 
     private void ColorBox_TextChanged(object sender, TextChangedEventArgs e)
     {
@@ -85,24 +139,123 @@ public partial class SettingsWindow : Window
             return; // пока не дописан — ничего не меняем
         }
         ColorPreview.Background = new SolidColorBrush(color);
+        var hex = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+        foreach (var child in ColorPanel.Children)
+            if (child is Button b)
+                b.Tag = b.Background is SolidColorBrush sb && sb.Color.R == color.R && sb.Color.G == color.G && sb.Color.B == color.B
+                    ? "selected" : null;
         if (!_ready) return;
-        _settings.TextColor = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+        _settings.TextColor = hex;
         _apply();
     }
 
-    private void SystemNotif_Changed(object sender, RoutedEventArgs e)
+    // ---------- горячая клавиша ----------
+
+    private void HotkeyButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!_ready) return;
-        _settings.ShowSystemNotifications = SystemNotifBox.IsChecked == true;
+        if (_capturing) { EndCapture(); return; }
+        _capturing = true;
+        App.SuspendHotkey(); // иначе Windows перехватит текущее сочетание и окно его не увидит
+        HotkeyButton.Content = "Нажмите…";
+        HotkeyHint.Text = "Сочетание с Ctrl, Alt или Win. Esc — отмена";
+        HideStatus();
     }
 
-    private void Test_Click(object sender, RoutedEventArgs e) =>
-        ((App)Application.Current).ShowTestNotification();
-
-    private void UpdateLabels()
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        OpacityLabel.Text = $"Непрозрачность фона: {Math.Round(_settings.Opacity * 100)}%";
-        TopLabel.Text = $"Отступ сверху: {_settings.TopOffset} px";
-        DurationLabel.Text = $"Показ уведомления: {_settings.NotificationSeconds} сек";
+        if (!_capturing) return;
+        e.Handled = true;
+
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Escape)
+        {
+            EndCapture();
+            return;
+        }
+
+        var mods = HotkeyModifiers.None;
+        var km = Keyboard.Modifiers;
+        if (km.HasFlag(ModifierKeys.Control)) mods |= HotkeyModifiers.Ctrl;
+        if (km.HasFlag(ModifierKeys.Alt)) mods |= HotkeyModifiers.Alt;
+        if (km.HasFlag(ModifierKeys.Shift)) mods |= HotkeyModifiers.Shift;
+        if (km.HasFlag(ModifierKeys.Windows)) mods |= HotkeyModifiers.Win;
+
+        if (IsModifierKey(key))
+        {
+            // Пока зажаты только модификаторы — показываем, что уже набрано
+            HotkeyButton.Content = mods == HotkeyModifiers.None ? "Нажмите…" : new HotkeyGesture(mods, 0).ToString().Replace("0x00", "…");
+            return;
+        }
+
+        int vk = KeyInterop.VirtualKeyFromKey(key);
+        if (!HotkeyGesture.IsSupportedKey(vk))
+        {
+            ShowStatus("Эту клавишу назначить нельзя — выберите букву, цифру или F1–F24", error: true);
+            return;
+        }
+
+        var gesture = new HotkeyGesture(mods, vk);
+        if (!gesture.IsValid)
+        {
+            ShowStatus("Добавьте Ctrl, Alt или Win — иначе клавиша перестанет печатать в других программах", error: true);
+            return;
+        }
+
+        _capturing = false;
+        App.SetHotkey(gesture);
+        UpdateHotkeyView();
     }
+
+    private static bool IsModifierKey(Key k) => k is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
+        or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;
+
+    private void EndCapture()
+    {
+        _capturing = false;
+        App.ResumeHotkey();
+        UpdateHotkeyView();
+    }
+
+    private void HotkeyReset_Click(object sender, RoutedEventArgs e)
+    {
+        _capturing = false;
+        App.SetHotkey(HotkeyGesture.Default);
+        UpdateHotkeyView();
+    }
+
+    private void HotkeyOff_Click(object sender, RoutedEventArgs e)
+    {
+        _capturing = false;
+        App.SetHotkey(null);
+        UpdateHotkeyView();
+    }
+
+    /// <summary>Кнопка показывает сохранённое сочетание; ниже — работает ли оно сейчас.</summary>
+    private void UpdateHotkeyView()
+    {
+        HotkeyHint.Text = "Нажмите кнопку справа, затем нужное сочетание";
+        var saved = HotkeyGesture.Parse(_settings.ToggleHotkey);
+        HotkeyButton.Content = saved?.ToString() ?? "Не задано";
+        HotkeyOffButton.Visibility = saved != null ? Visibility.Visible : Visibility.Collapsed;
+        HotkeyResetButton.Visibility = saved == HotkeyGesture.Default ? Visibility.Collapsed : Visibility.Visible;
+
+        if (saved == null)
+            ShowStatus("Сочетание выключено — скрыть пилюлю можно из меню значка в трее", error: false);
+        else if (App.HotkeyError is { } err)
+            ShowStatus($"Не работает: {err}. Выберите другое сочетание", error: true);
+        else if (App.CurrentHotkey == saved)
+            ShowStatus($"Работает в любом окне: {saved}", error: false, ok: true);
+        else
+            HideStatus();
+    }
+
+    private void ShowStatus(string text, bool error, bool ok = false)
+    {
+        HotkeyStatus.Text = (error ? "⚠ " : ok ? "✓ " : "") + text;
+        HotkeyStatus.SetResourceReference(TextBlock.ForegroundProperty,
+            error ? "Danger" : ok ? "Success" : "TextSecondary");
+        HotkeyStatus.Visibility = Visibility.Visible;
+    }
+
+    private void HideStatus() => HotkeyStatus.Visibility = Visibility.Collapsed;
 }

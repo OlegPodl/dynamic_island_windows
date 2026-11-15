@@ -23,6 +23,9 @@ public sealed class AppSettings
     /// <summary>Цвет текста пилюли, например "#FFFFFF".</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 
+    /// <summary>Глобальное сочетание «скрыть/показать пилюлю», например "Win+Alt+I". Пусто — выключено.</summary>
+    public string ToggleHotkey { get; set; } = HotkeyGesture.DefaultText;
+
     private static readonly string FilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "DynamicIsland", "settings.json");
@@ -34,7 +37,7 @@ public sealed class AppSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+                return FromJson(File.ReadAllText(FilePath));
         }
         catch
         {
@@ -43,12 +46,29 @@ public sealed class AppSettings
         return new AppSettings();
     }
 
+    /// <summary>Разбор settings.json. Битый файл или null — настройки по умолчанию; старый файл без новых полей получает их значения по умолчанию.</summary>
+    internal static AppSettings FromJson(string json)
+    {
+        try
+        {
+            var s = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+            s.ToggleHotkey ??= ""; // явный null в файле — как «выключено»
+            return s;
+        }
+        catch (JsonException)
+        {
+            return new AppSettings();
+        }
+    }
+
+    internal string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
+
     public void Save()
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
+            File.WriteAllText(FilePath, ToJson());
         }
         catch
         {

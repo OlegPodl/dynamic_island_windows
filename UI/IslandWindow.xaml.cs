@@ -69,7 +69,8 @@ public partial class IslandWindow : Window
     private ClaudeState _claudeState = ClaudeState.None;
     private bool _screenOff;            // монитор погас
     private bool _locked;               // сеанс заблокирован
-    private bool Dormant => _screenOff || _locked; // экран никто не видит — анимации и опрос не нужны
+    private bool _userHidden;           // скрыта горячей клавишей или из трея
+    private bool Dormant => _screenOff || _locked || _userHidden; // пилюлю никто не видит — анимации и опрос не нужны
     private IntPtr _powerNotify;
 
     private IntPtr _hwnd;
@@ -169,6 +170,34 @@ public partial class IslandWindow : Window
             _locked = l;
             OnDormancyChanged();
         }));
+    }
+
+    /// <summary>
+    /// Скрыть или показать пилюлю (горячая клавиша, трей). Скрытая — окно не видно, анимации,
+    /// опрос загрузки и таймеры стоят, уведомления копятся в очереди.
+    /// </summary>
+    public void SetUserHidden(bool hidden)
+    {
+        if (_userHidden == hidden) return;
+        _userHidden = hidden;
+        if (hidden)
+        {
+            _hovered = false;
+            _current = null;
+            _notifTimer.Stop();
+            _collapseTimer.Stop();
+            _clockTimer.Stop();
+            _pendingFinish = false;
+            GoCompact(); // вернёмся сразу в свёрнутом виде
+            Hide();
+        }
+        else
+        {
+            Show();
+            if (_hwnd != IntPtr.Zero) Native.SetTopmost(_hwnd);
+        }
+        OnDormancyChanged();
+        if (!hidden) ShowNextIfIdle(); // накопленные уведомления
     }
 
     private void OnDormancyChanged()
@@ -987,7 +1016,8 @@ public partial class IslandWindow : Window
 
     private bool ShowNext()
     {
-        if (!_queue.TryDequeue(out var item))
+        // Скрытая пилюля уведомления не показывает: они ждут в очереди до возврата («не беспокоить»)
+        if (_userHidden || !_queue.TryDequeue(out var item))
             return false;
 
         Log.Write($"show '{item.AppName}': {item.Title}");
