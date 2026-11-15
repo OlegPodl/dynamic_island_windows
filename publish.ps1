@@ -25,8 +25,20 @@ dotnet publish (Join-Path $PSScriptRoot 'DynamicIsland.csproj') -c Release -r wi
     -o $out
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+# Лёгкий клиент хуков рядом с пилюлей (TV-18). В однофайловой сборке BuildHookClient из csproj не работает,
+# а без Hook.exe install-claude-hooks прописал бы «DynamicIsland.exe claude-hook» — 24 МБ на каждый вызов
+# инструмента Claude. ClaudeHooksInstaller берёт DynamicIsland.Hook.exe, если он лежит рядом с exe.
+dotnet publish (Join-Path $PSScriptRoot 'Hook\DynamicIsland.Hook.csproj') -c Release -r win-x64 --self-contained $sc `
+    -p:PublishSingleFile=true `
+    -p:EnableCompressionInSingleFile=$sc `
+    -p:DebugType=None `
+    -o $out
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 $exe = Join-Path $out 'DynamicIsland.exe'
 Write-Host ("Готово: {0} ({1:N1} МБ)" -f $exe, ((Get-Item $exe).Length / 1MB))
+$hookExe = Join-Path $out 'DynamicIsland.Hook.exe'
+Write-Host ("Хуки:   {0} ({1:N1} МБ)" -f $hookExe, ((Get-Item $hookExe).Length / 1MB))
 
 if ($Register) {
     & (Join-Path $PSScriptRoot 'register-package.ps1') -ExeDir $out
