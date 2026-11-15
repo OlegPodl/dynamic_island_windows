@@ -17,8 +17,36 @@ public static class Log
 {
     public const int MaxBytes = 256 * 1024;
 
-    /// <summary>Дольше мьютекс не ждём: строку всё равно пишем (лучше перемешанная строка, чем потерянная).</summary>
-    private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(2);
+    /// <summary>
+    /// Дольше мьютекс не ждём: строку всё равно пишем (лучше перемешанная строка, чем потерянная).
+    /// Коротко, потому что Write зовётся и с UI-потока: чужой держатель мьютекса не должен подвешивать пилюлю.
+    /// Честная запись строки занимает доли миллисекунды.
+    /// </summary>
+    internal static readonly TimeSpan LockTimeout = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>Мьютекс открывается один раз на путь (а не на каждую строку); путь меняют только тесты.</summary>
+    private static readonly object CacheLock = new();
+    private static Mutex? _mutex;
+    private static string? _mutexPath;
+
+    private static Mutex GetMutex(string path)
+    {
+        lock (CacheLock)
+        {
+            if (_mutex == null || _mutexPath != path)
+            {
+                _mutex?.Dispose();
+                _mutex = new Mutex(false, MutexName(path));
+                Interlocked.Increment(ref _mutexOpens);
+                _mutexPath = path;
+            }
+            return _mutex;
+        }
+    }
+
+    /// <summary>Для тестов: сколько раз открывался объект мьютекса.</summary>
+    internal static int MutexOpenCount => Volatile.Read(ref _mutexOpens);
+    private static int _mutexOpens;
 
     public static readonly string DefaultPath = ComputeDefaultPath();
 
@@ -50,7 +78,7 @@ public static class Log
         {
             var path = FilePath;
             var line = $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}";
-            using var mutex = new Mutex(false, MutexName(path));
+            var mutex = GetMutex(path);
             bool owned = false;
             try
             {

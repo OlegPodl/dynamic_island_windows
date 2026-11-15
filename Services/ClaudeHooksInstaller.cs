@@ -198,7 +198,8 @@ internal static class ClaudeHooksInstaller
     }
 
     private static readonly System.Text.RegularExpressions.Regex OurCommand = new(
-        @"^""[^""]*[/\\](DynamicIsland\.Hook\.exe""|DynamicIsland\.exe"" claude-hook)$",
+        // \A и \z, а не ^ и $: $ в .NET совпадает и перед последним \n
+        @"\A""[^""]*[/\\](DynamicIsland\.Hook\.exe""|DynamicIsland\.exe"" claude-hook)\z",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>

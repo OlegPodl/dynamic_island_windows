@@ -21,9 +21,9 @@ public class LogMutexTests
     }
 
     [Fact]
-    public async Task Write_WaitsForMutexHeldByAnotherWriter()
+    public async Task Write_WaitsBriefly_ForForeignHolder_ThenWritesAnyway()
     {
-        // Другой процесс (хук) держит мьютекс журнала — пилюля ждёт его, а не пишет поверх
+        // Другой процесс держит мьютекс журнала: ждём недолго (UI-поток не подвисает) и строку не теряем
         var marker = "mutex-test-" + Guid.NewGuid().ToString("N");
         using var held = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
@@ -37,16 +37,29 @@ public class LogMutexTests
         });
         holder.Start();
         held.Wait();
+        try
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            await Task.Run(() => Log.Write(marker)).WaitAsync(TimeSpan.FromSeconds(5));
+            sw.Stop();
+            Assert.True(sw.ElapsedMilliseconds >= 150, $"не ждал мьютекс: {sw.ElapsedMilliseconds} мс");
+            Assert.True(sw.ElapsedMilliseconds < 1000, $"ждал слишком долго: {sw.ElapsedMilliseconds} мс");
+            Assert.Contains(marker, TestLog.ReadAll());
+        }
+        finally
+        {
+            release.Set();
+            holder.Join();
+        }
+    }
 
-        var write = Task.Run(() => Log.Write(marker));
-        await Task.Delay(400);
-        Assert.False(write.IsCompleted, "Log.Write не ждал мьютекс");
-        Assert.DoesNotContain(marker, TestLog.ReadAll());
-
-        release.Set();
-        await write.WaitAsync(TimeSpan.FromSeconds(3));
-        Assert.Contains(marker, TestLog.ReadAll());
-        holder.Join();
+    [Fact]
+    public void Mutex_IsOpenedOncePerPath()
+    {
+        Log.Write("warm-up");
+        int before = Log.MutexOpenCount;
+        for (int i = 0; i < 20; i++) Log.Write("cached " + i);
+        Assert.Equal(before, Log.MutexOpenCount);
     }
 }
 
@@ -80,6 +93,9 @@ public sealed class HookInstallerTv9Tests : IDisposable
     [InlineData("\"C:/Apps/MyDynamicIsland.Hook.exe\"", false)]
     [InlineData("echo DynamicIsland claude-hook", false)]
     [InlineData("\"C:/Apps/DynamicIsland/DynamicIsland.exe\" claude-hook && notify-send x", false)]
+    [InlineData("mywrap.sh \"C:/Apps/DynamicIsland/DynamicIsland.Hook.exe\"", false)]
+    [InlineData("echo hi && \"C:/Apps/DynamicIsland/DynamicIsland.Hook.exe\"", false)]
+    [InlineData("\"C:/Apps/DynamicIsland/DynamicIsland.Hook.exe\"\n", false)]
     public void IsOurCommand_ExactShapeOnly(string command, bool ours)
     {
         Assert.Equal(ours, ClaudeHooksInstaller.IsOurCommand(new JsonObject { ["type"] = "command", ["command"] = command }));
@@ -144,11 +160,31 @@ public sealed class HookInstallerTv9Tests : IDisposable
 
 public class NotificationPollingTests
 {
+    private static readonly TimeSpan Min = TimeSpan.FromMinutes(1);
+
     [Fact]
-    public void TimerStops_OnceEventIsConfirmed()
+    public void Interval_FastUntilEventConfirmed_ThenSafety()
     {
-        Assert.True(NotificationPolling.KeepTimer(eventWorks: false));
-        Assert.False(NotificationPolling.KeepTimer(eventWorks: true));
-        Assert.Equal(TimeSpan.FromSeconds(2), NotificationPolling.Interval);
+        Assert.Equal(TimeSpan.FromSeconds(2), NotificationPolling.TimerInterval(eventWorks: false));
+        Assert.Equal(TimeSpan.FromMinutes(5), NotificationPolling.TimerInterval(eventWorks: true));
+    }
+
+    [Fact]
+    public void SafetyTimer_SkipsWhenEventWasRecent()
+    {
+        Assert.False(NotificationPolling.ShouldReconcile(fromTimer: true, eventWorks: true, 4 * Min));
+        Assert.True(NotificationPolling.ShouldReconcile(fromTimer: true, eventWorks: true, 5 * Min));
+        Assert.True(NotificationPolling.ShouldReconcile(fromTimer: true, eventWorks: false, TimeSpan.Zero));
+        Assert.True(NotificationPolling.ShouldReconcile(fromTimer: false, eventWorks: true, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public void MissedEvent_OnlyForSafetyCheckWithDifference()
+    {
+        Assert.True(NotificationPolling.IsMissedEvent(true, true, freshCount: 1, oldCount: 3, newCount: 3));
+        Assert.True(NotificationPolling.IsMissedEvent(true, true, freshCount: 0, oldCount: 3, newCount: 2));
+        Assert.False(NotificationPolling.IsMissedEvent(true, true, freshCount: 0, oldCount: 3, newCount: 3));
+        Assert.False(NotificationPolling.IsMissedEvent(false, true, freshCount: 1, oldCount: 3, newCount: 4)); // по событию
+        Assert.False(NotificationPolling.IsMissedEvent(true, false, freshCount: 1, oldCount: 3, newCount: 4)); // ранний опрос
     }
 }
