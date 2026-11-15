@@ -26,9 +26,15 @@ public sealed class AppSettings
     /// <summary>Глобальное сочетание «скрыть/показать пилюлю», например "Win+Alt+I". Пусто — выключено.</summary>
     public string ToggleHotkey { get; set; } = HotkeyGesture.DefaultText;
 
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "DynamicIsland", "settings.json");
+    private static readonly string FilePath = PathFor(BenchMode.IsOn);
+
+    /// <summary>
+    /// Где лежит settings.json. Стендовая копия (DYNAMICISLAND_BENCH=1) живёт со своими настройками
+    /// во временной папке: открыла и закрыла окно настроек — файл владельца не тронут.
+    /// </summary>
+    internal static string PathFor(bool bench) => bench
+        ? Path.Combine(Path.GetTempPath(), "DynamicIsland.Bench", "settings.json")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicIsland", "settings.json");
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
