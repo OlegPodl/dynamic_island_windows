@@ -23,6 +23,11 @@ internal static class ClaudeHooksInstaller
     /// <summary>settings.json повреждён или неожиданной структуры — оставлен как есть.</summary>
     public const int InvalidSettings = 2;
 
+    private const int MaxMergeAttempts = 3;
+
+    /// <summary>Для тестов: вызывается перед заменой файла (имитация записи Claude Code в этот момент).</summary>
+    internal static Action<string>? BeforeReplaceForTests;
+
     private static readonly string[] Events = { "UserPromptSubmit", "PostToolUse", "Notification", "Stop", "SessionEnd" };
 
     /// <param name="settingsPath">Путь к settings.json; по умолчанию %USERPROFILE%\.claude\settings.json.</param>
@@ -41,16 +46,18 @@ internal static class ClaudeHooksInstaller
                 path = target.FullName;
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
 
-            JsonObject root = new();
-            if (File.Exists(path))
+            // Claude Code может сам переписать settings.json, пока мы сливаем. Перед заменой файл перечитывается:
+            // изменился — сливаем заново поверх новой версии, чтобы не потерять чужую правку (L4).
+            for (int attempt = 1; attempt <= MaxMergeAttempts; attempt++)
             {
-                var text = File.ReadAllText(path);
-                if (!string.IsNullOrWhiteSpace(text))
+                var original = File.Exists(path) ? File.ReadAllText(path) : null;
+                JsonObject root = new();
+                if (!string.IsNullOrWhiteSpace(original))
                 {
                     JsonNode? parsed;
                     try
                     {
-                        parsed = JsonNode.Parse(text, documentOptions: new JsonDocumentOptions
+                        parsed = JsonNode.Parse(original, documentOptions: new JsonDocumentOptions
                         {
                             CommentHandling = JsonCommentHandling.Skip,
                             AllowTrailingCommas = true,
@@ -64,19 +71,25 @@ internal static class ClaudeHooksInstaller
                         return Refuse(path, "ожидался JSON-объект");
                     root = obj;
                 }
+
+                if (!Merge(root, command, out var error))
+                    return Refuse(path, error!);
+
+                // Резервная копия — только первая (исходный файл пользователя), дальше не перетираем
+                var backup = path + BackupSuffix;
+                if (original != null && !File.Exists(backup))
+                    File.Copy(path, backup);
+
+                if (WriteAtomic(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), original))
+                {
+                    Log.Write($"claude hooks installed into {path}: {command}");
+                    return Ok;
+                }
+                Log.Write($"claude hooks: {path} changed while merging, retry {attempt}");
             }
-
-            if (!Merge(root, command, out var error))
-                return Refuse(path, error!);
-
-            // Резервная копия — только первая (исходный файл пользователя), дальше не перетираем
-            var backup = path + BackupSuffix;
-            if (File.Exists(path) && !File.Exists(backup))
-                File.Copy(path, backup);
-
-            WriteAtomic(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            Log.Write($"claude hooks installed into {path}: {command}");
-            return Ok;
+            Log.Write($"claude hooks: {path} keeps changing, gave up after {MaxMergeAttempts} attempts");
+            Console.Error.WriteLine($"{path} всё время меняется (Claude Code пишет в него?) — попробуйте ещё раз");
+            return Failed;
         }
         catch (Exception ex)
         {
@@ -145,11 +158,15 @@ internal static class ClaudeHooksInstaller
             var list = hooks[ev] as JsonArray ?? new JsonArray();
             hooks[ev] = list;
 
-            // убираем прошлые записи пилюли
+            // убираем прошлые записи пилюли — только наши команды; чужие хуки в той же группе остаются
             for (int i = list.Count - 1; i >= 0; i--)
             {
-                if (IsOurEntry(list[i]))
-                    list.RemoveAt(i);
+                if (list[i] is not JsonObject group || group["hooks"] is not JsonArray inner) continue;
+                int before = inner.Count;
+                for (int j = inner.Count - 1; j >= 0; j--)
+                    if (IsOurCommand(inner[j])) inner.RemoveAt(j);
+                // группа держала только наши команды — убираем её целиком (иначе останется пустая)
+                if (before > 0 && inner.Count == 0) list.RemoveAt(i);
             }
 
             var entry = new JsonObject
@@ -167,21 +184,42 @@ internal static class ClaudeHooksInstaller
         return true;
     }
 
-    private static bool IsOurEntry(JsonNode? node)
+    /// <summary>
+    /// Команда, которую пишет сам установщик (из любой прошлой папки установки):
+    ///   "…/DynamicIsland.Hook.exe"   или   "…/DynamicIsland.exe" claude-hook
+    /// Совпадение целиком, а не подстрока: хук пользователя, где путь пилюли лишь упомянут
+    /// (обёртка, свои аргументы, конвейер), не наш и не удаляется (L3).
+    /// </summary>
+    internal static bool IsOurCommand(JsonNode? node)
     {
-        var json = node?.ToJsonString() ?? "";
-        return json.Contains("DynamicIsland", StringComparison.OrdinalIgnoreCase)
-               && (json.Contains("claude-hook") || json.Contains("DynamicIsland.Hook", StringComparison.OrdinalIgnoreCase));
+        if (node is not JsonObject h || (string?)h["type"] is not "command") return false;
+        if (h["command"] is not JsonValue v || !v.TryGetValue<string>(out var cmd)) return false;
+        return OurCommand.IsMatch(cmd);
     }
 
-    /// <summary>Временный файл в той же папке, затем замена: при сбое на полпути старый файл остаётся целым.</summary>
-    private static void WriteAtomic(string path, string content)
+    private static readonly System.Text.RegularExpressions.Regex OurCommand = new(
+        @"^""[^""]*[/\\](DynamicIsland\.Hook\.exe""|DynamicIsland\.exe"" claude-hook)$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Временный файл в той же папке, затем замена: при сбое на полпути старый файл остаётся целым.
+    /// false — пока сливали, файл изменился (не совпал с expected), замена не сделана.
+    /// File.Replace сохраняет ACL и атрибуты исходного файла (Move ставил бы права временного).
+    /// Окно между последней проверкой и заменой остаётся (миллисекунды), закрыть его без блокировки
+    /// файла, которую Claude Code не соблюдает, нельзя.
+    /// </summary>
+    private static bool WriteAtomic(string path, string content, string? expected)
     {
         var tmp = path + TempSuffix;
         try
         {
             File.WriteAllText(tmp, content);
-            File.Move(tmp, path, overwrite: true);
+            BeforeReplaceForTests?.Invoke(path);
+            var now = File.Exists(path) ? File.ReadAllText(path) : null;
+            if (now != expected) return false;
+            if (now == null) File.Move(tmp, path);
+            else File.Replace(tmp, path, destinationBackupFileName: null, ignoreMetadataErrors: true);
+            return true;
         }
         finally
         {

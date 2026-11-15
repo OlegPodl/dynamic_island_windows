@@ -31,9 +31,6 @@ public sealed class NotificationEntry
 /// </summary>
 public sealed class NotificationService : IDisposable
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
-    /// <summary>Когда событие точно работает, опрос нужен только для счётчика (уведомления убирают и в самой Windows).</summary>
-    private static readonly TimeSpan SlowPollInterval = TimeSpan.FromSeconds(10);
     private volatile bool _eventWorks;
 
     private readonly IslandQueue _queue;
@@ -45,6 +42,8 @@ public sealed class NotificationService : IDisposable
     private UserNotificationListener? _listener;
     private DispatcherTimer? _pollTimer;
     private bool _polling;
+    private bool _pollAgain;
+    private System.Windows.Threading.Dispatcher? _dispatcher;
     private bool _eventSubscribed;
 
     /// <summary>Сколько уведомлений сейчас лежит в центре уведомлений. Меняется в UI-потоке.</summary>
@@ -95,6 +94,7 @@ public sealed class NotificationService : IDisposable
                 return;
             }
             _listener = listener;
+            _dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
 
             // То, что уже лежит в центре уведомлений, не показываем
             var existing = await listener.GetNotificationsAsync(NotificationKinds.Toast);
@@ -103,7 +103,7 @@ public sealed class NotificationService : IDisposable
             SetCount(existing.Count);
 
             // Событие у desktop-приложений работает не на всех сборках Windows (может молча не приходить),
-            // поэтому дополнительно опрашиваем раз в 2 с. Дубли отсекаются по Id.
+            // поэтому, пока оно не пришло ни разу, опрашиваем раз в 2 с. Дубли отсекаются по Id.
             try
             {
                 listener.NotificationChanged += OnNotificationChanged;
@@ -195,29 +195,40 @@ public sealed class NotificationService : IDisposable
     private void OnNotificationChanged(UserNotificationListener sender, UserNotificationChangedEventArgs args)
     {
         _eventWorks = true;
-        if (args.ChangeKind != UserNotificationChangedKind.Added) return;
-        try
+        if (args.ChangeKind == UserNotificationChangedKind.Added)
         {
-            var n = sender.GetNotification(args.UserNotificationId);
-            if (n != null) _ = HandleAsync(n);
+            try
+            {
+                var n = sender.GetNotification(args.UserNotificationId);
+                if (n != null) _ = HandleAsync(n);
+            }
+            catch (Exception ex)
+            {
+                Log.Write($"notif event failed: {ex.Message}");
+            }
         }
-        catch (Exception ex)
-        {
-            Log.Write($"notif event failed: {ex.Message}");
-        }
+        // Счётчик (уведомление добавили или убрали в самой Windows) и пропущенное — пересчёт по событию,
+        // а не по таймеру: в простое пилюля не просыпается
+        _dispatcher?.BeginInvoke(new Action(() => _ = PollAsync()));
     }
 
     private void StartPolling()
     {
-        _pollTimer = new DispatcherTimer { Interval = PollInterval };
+        _pollTimer = new DispatcherTimer { Interval = NotificationPolling.Interval };
         _pollTimer.Tick += async (_, _) => await PollAsync();
         _pollTimer.Start();
     }
 
+    /// <summary>Сверка с центром уведомлений: по таймеру, пока событие не подтвердилось, затем только по событию.</summary>
     private async Task PollAsync()
     {
         var listener = _listener;
-        if (_polling || listener == null) return;
+        if (listener == null) return;
+        if (_polling)
+        {
+            _pollAgain = true; // событие пришло во время сверки — сверим ещё раз, чтобы счётчик не отстал
+            return;
+        }
         _polling = true;
         try
         {
@@ -234,10 +245,11 @@ public sealed class NotificationService : IDisposable
             foreach (var n in fresh.OrderBy(n => n.CreationTime))
                 await HandleAsync(n);
 
-            if (_eventWorks && _pollTimer != null && _pollTimer.Interval != SlowPollInterval)
+            if (_pollTimer != null && !NotificationPolling.KeepTimer(_eventWorks))
             {
-                _pollTimer.Interval = SlowPollInterval;
-                Log.Write("notif: event works, polling slowed to 10 s");
+                _pollTimer.Stop();
+                _pollTimer = null;
+                Log.Write("notif: event works, polling timer stopped");
             }
         }
         catch (Exception ex)
@@ -247,6 +259,11 @@ public sealed class NotificationService : IDisposable
         finally
         {
             _polling = false;
+            if (_pollAgain)
+            {
+                _pollAgain = false;
+                _dispatcher?.BeginInvoke(new Action(() => _ = PollAsync()));
+            }
         }
     }
 
@@ -375,4 +392,16 @@ public sealed class NotificationService : IDisposable
             try { _listener.NotificationChanged -= OnNotificationChanged; } catch { }
         }
     }
+}
+
+/// <summary>
+/// Когда нужен таймер сверки с центром уведомлений (чистая логика — покрыта тестами).
+/// Пока событие NotificationChanged не пришло ни разу, неизвестно, работает ли оно без пакета на этой сборке
+/// Windows, поэтому опрос раз в 2 с. Пришло — таймер не нужен: и новые уведомления, и удаления приходят событием.
+/// </summary>
+internal static class NotificationPolling
+{
+    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(2);
+
+    public static bool KeepTimer(bool eventWorks) => !eventWorks;
 }
