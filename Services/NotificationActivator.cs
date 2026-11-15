@@ -32,34 +32,22 @@ internal static class NotificationActivator
             return false;
         }
 
-        string? launch = null, activationType = null;
-        try
+        var decision = ProtocolLaunchPolicy.Decide(payload);
+        switch (decision.Kind)
         {
-            var root = XDocument.Parse(payload).Root;
-            launch = root?.Attribute("launch")?.Value;
-            activationType = root?.Attribute("activationType")?.Value;
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"activate {notificationId}: bad payload ({ex.Message})");
-            return false;
-        }
-
-        if (string.IsNullOrEmpty(launch))
-        {
-            Log.Write($"activate {notificationId}: no launch args");
-            return false;
+            case ActivationKind.Refuse:
+                // вызывающий откроет само приложение
+                Log.Write($"activate {notificationId}: {decision.Reason}");
+                return false;
+            case ActivationKind.Protocol:
+                AllowSetForegroundWindow(ASFW_ANY);
+                Log.Write($"activate {notificationId}: protocol {decision.Uri!.Scheme}:");
+                LaunchUri(notificationId, decision.Uri);
+                return true;
         }
 
+        var launch = decision.Launch!;
         AllowSetForegroundWindow(ASFW_ANY); // разрешаем приложению вывести своё окно на передний план
-
-        // Уведомление-ссылка: просто открываем URI
-        if (string.Equals(activationType, "protocol", StringComparison.OrdinalIgnoreCase))
-        {
-            Log.Write($"activate {notificationId}: protocol {launch}");
-            Process.Start(new ProcessStartInfo(launch) { UseShellExecute = true });
-            return true;
-        }
 
         var clsid = FindActivatorClsid(appId);
         if (clsid == null)
@@ -90,6 +78,19 @@ internal static class NotificationActivator
         }
     }
 
+    private static async void LaunchUri(uint notificationId, Uri uri)
+    {
+        try
+        {
+            if (!await Windows.System.Launcher.LaunchUriAsync(uri))
+                Log.Write($"activate {notificationId}: LaunchUriAsync returned false");
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"activate {notificationId}: LaunchUriAsync failed ({ex.Message})");
+        }
+    }
+
     // ---------- чтение XML уведомления из базы Windows ----------
 
     private static string? ReadPayload(uint notificationId, string appId, string? title)
@@ -116,18 +117,13 @@ internal static class NotificationActivator
                 notificationId, appId).FirstOrDefault();
             if (byId != null) return byId;
 
-            // 2. Последние уведомления этого приложения, в которых есть заголовок
+            // 2. Id не совпал: среди последних уведомлений этого приложения — только однозначное совпадение
+            //    по заголовку. «Просто последнее» не берём: его launch — от чужого уведомления (H1).
             var recent = Query(db,
                 "SELECT n.Payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId " +
                 "WHERE h.PrimaryId = ?2 ORDER BY n.ArrivalTime DESC LIMIT 30",
                 notificationId, appId).ToList();
-            if (!string.IsNullOrEmpty(title))
-            {
-                var match = recent.FirstOrDefault(p => p.Contains(System.Security.SecurityElement.Escape(title) ?? title, StringComparison.Ordinal)
-                                                     || p.Contains(title, StringComparison.Ordinal));
-                if (match != null) return match;
-            }
-            return recent.FirstOrDefault();
+            return ProtocolLaunchPolicy.PickByTitle(recent, title);
         }
         catch (Exception ex)
         {
@@ -359,4 +355,93 @@ internal static class NotificationActivator
     [DllImport("winsqlite3.dll")] private static extern int sqlite3_column_bytes(IntPtr stmt, int col);
     [DllImport("winsqlite3.dll")] private static extern int sqlite3_finalize(IntPtr stmt);
     [DllImport("winsqlite3.dll")] private static extern IntPtr sqlite3_errmsg(IntPtr db);
+}
+
+internal enum ActivationKind { Refuse, Protocol, Com }
+
+internal sealed record ActivationDecision(ActivationKind Kind, string? Launch = null, Uri? Uri = null, string Reason = "");
+
+/// <summary>Что из уведомления можно запустить и какое уведомление взять при промахе по Id (чистая логика — покрыта тестами).</summary>
+internal static class ProtocolLaunchPolicy
+{
+    /// <summary>
+    /// Разбор XML уведомления. launch пишет само приложение-отправитель: для activationType=protocol это может быть
+    /// путь к exe/bat/lnk/hta, UNC или file: — запускать как есть через ShellExecute нельзя (H1). Протокол — только
+    /// абсолютный URI с безопасной схемой (запуск через Launcher.LaunchUriAsync, как у Windows), иначе Refuse.
+    /// Остальное — аргументы для COM-активатора самого приложения (Com).
+    /// </summary>
+    public static ActivationDecision Decide(string payload)
+    {
+        string? launch, activationType;
+        try
+        {
+            var root = XDocument.Parse(payload).Root;
+            launch = root?.Attribute("launch")?.Value;
+            activationType = root?.Attribute("activationType")?.Value;
+        }
+        catch (Exception ex)
+        {
+            return new(ActivationKind.Refuse, Reason: $"bad payload ({ex.Message})");
+        }
+        if (string.IsNullOrEmpty(launch)) return new(ActivationKind.Refuse, Reason: "no launch args");
+
+        if (string.Equals(activationType, "protocol", StringComparison.OrdinalIgnoreCase))
+        {
+            return TryGetSafeUri(launch, out var uri, out var reason)
+                ? new(ActivationKind.Protocol, launch, uri)
+                : new(ActivationKind.Refuse, Reason: $"protocol launch refused ({reason})");
+        }
+        return new(ActivationKind.Com, launch);
+    }
+
+    /// <summary>
+    /// Схемы, через которые URI запускает код или открывает файлы, а не приложение по ссылке
+    /// (file, shell и search-ms показывают и открывают файлы, ms-msdt — Follina, ms-officecmd, ms-appinstaller и т.д.).
+    /// </summary>
+    private static readonly HashSet<string> Denied = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "file", "shell", "search", "search-ms", "ms-msdt", "ms-officecmd", "ms-appinstaller", "ms-cxh", "ms-cxh-full",
+        "ms-word", "ms-excel", "ms-powerpoint", "ms-access", "ms-visio", "ms-project", "ms-publisher", "ms-infopath",
+        "javascript", "vbscript", "jscript", "data", "mk", "ms-its", "its", "res", "hcp", "jar", "vscode", "vscode-insiders",
+    };
+
+    public const int MaxLength = 4096;
+
+    public static bool TryGetSafeUri(string? launch, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Uri? uri, out string reason)
+    {
+        uri = null;
+        if (string.IsNullOrWhiteSpace(launch)) { reason = "empty"; return false; }
+        if (launch.Length > MaxLength) { reason = "too long"; return false; }
+        if (launch.Any(char.IsControl)) { reason = "control chars"; return false; }
+        var s = launch.Trim();
+        // Путь, а не ссылка: C:\..., C:/..., UNC (две косые в начале); относительный путь отсечёт Uri.TryCreate
+        if (s.StartsWith(@"\\", StringComparison.Ordinal) || s.StartsWith("//", StringComparison.Ordinal)
+            || (s.Length >= 2 && char.IsLetter(s[0]) && s[1] == ':'))
+        {
+            reason = "path";
+            return false;
+        }
+        if (!Uri.TryCreate(s, UriKind.Absolute, out var u)) { reason = "not an absolute URI"; return false; }
+        if (u.IsFile || u.IsUnc) { reason = "file/UNC"; return false; }
+        if (u.Scheme.Length < 2) { reason = "drive letter"; return false; }
+        if (Denied.Contains(u.Scheme)) { reason = $"scheme {u.Scheme} denied"; return false; }
+        uri = u;
+        reason = "";
+        return true;
+    }
+
+    /// <summary>Уведомление с этим заголовком, если оно среди recent ровно одно; иначе null (лучше открыть приложение, чем чужой launch).</summary>
+    public static string? PickByTitle(IReadOnlyList<string> recent, string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return null;
+        var escaped = System.Security.SecurityElement.Escape(title) ?? title;
+        string? found = null;
+        foreach (var p in recent)
+        {
+            if (!p.Contains(escaped, StringComparison.Ordinal) && !p.Contains(title, StringComparison.Ordinal)) continue;
+            if (found != null) return null; // неоднозначно
+            found = p;
+        }
+        return found;
+    }
 }
