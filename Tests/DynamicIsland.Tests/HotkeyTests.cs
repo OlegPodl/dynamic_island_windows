@@ -107,3 +107,20 @@ public class HotkeyTests
         Assert.Equal(2, calls);
     }
 }
+
+public class BenchModeTests
+{
+    [Theory]
+    [InlineData("1", true)]
+    [InlineData("true", true)]
+    [InlineData(" TRUE ", true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("0", false)]
+    [InlineData("yes", false)]
+    public void IsOn_ReadsVariable(string? value, bool expected) =>
+        Assert.Equal(expected, BenchMode.IsOnIn(name => name == BenchMode.Variable ? value : null));
+
+    [Fact]
+    public void Variable_Name_IsStable() => Assert.Equal("DYNAMICISLAND_BENCH", BenchMode.Variable);
+}
