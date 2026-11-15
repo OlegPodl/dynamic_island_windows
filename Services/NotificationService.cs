@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -31,10 +32,9 @@ public sealed class NotificationEntry
 /// </summary>
 public sealed class NotificationService : IDisposable
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
-    /// <summary>Когда событие точно работает, опрос нужен только для счётчика (уведомления убирают и в самой Windows).</summary>
-    private static readonly TimeSpan SlowPollInterval = TimeSpan.FromSeconds(10);
     private volatile bool _eventWorks;
+    /// <summary>Environment.TickCount64 последнего события NotificationChanged (монотонные мс).</summary>
+    private long _lastEventMs;
 
     private readonly IslandQueue _queue;
     private readonly Func<bool> _isEnabled;
@@ -45,6 +45,8 @@ public sealed class NotificationService : IDisposable
     private UserNotificationListener? _listener;
     private DispatcherTimer? _pollTimer;
     private bool _polling;
+    private bool _pollAgain;
+    private System.Windows.Threading.Dispatcher? _dispatcher;
     private bool _eventSubscribed;
 
     /// <summary>Сколько уведомлений сейчас лежит в центре уведомлений. Меняется в UI-потоке.</summary>
@@ -95,6 +97,7 @@ public sealed class NotificationService : IDisposable
                 return;
             }
             _listener = listener;
+            _dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
 
             // То, что уже лежит в центре уведомлений, не показываем
             var existing = await listener.GetNotificationsAsync(NotificationKinds.Toast);
@@ -103,7 +106,7 @@ public sealed class NotificationService : IDisposable
             SetCount(existing.Count);
 
             // Событие у desktop-приложений работает не на всех сборках Windows (может молча не приходить),
-            // поэтому дополнительно опрашиваем раз в 2 с. Дубли отсекаются по Id.
+            // поэтому, пока оно не пришло ни разу, опрашиваем раз в 2 с. Дубли отсекаются по Id.
             try
             {
                 listener.NotificationChanged += OnNotificationChanged;
@@ -195,33 +198,53 @@ public sealed class NotificationService : IDisposable
     private void OnNotificationChanged(UserNotificationListener sender, UserNotificationChangedEventArgs args)
     {
         _eventWorks = true;
-        if (args.ChangeKind != UserNotificationChangedKind.Added) return;
-        try
+        Interlocked.Exchange(ref _lastEventMs, Environment.TickCount64);
+        if (args.ChangeKind == UserNotificationChangedKind.Added)
         {
-            var n = sender.GetNotification(args.UserNotificationId);
-            if (n != null) _ = HandleAsync(n);
+            try
+            {
+                var n = sender.GetNotification(args.UserNotificationId);
+                if (n != null) _ = HandleAsync(n);
+            }
+            catch (Exception ex)
+            {
+                Log.Write($"notif event failed: {ex.Message}");
+            }
         }
-        catch (Exception ex)
-        {
-            Log.Write($"notif event failed: {ex.Message}");
-        }
+        // Счётчик (уведомление добавили или убрали в самой Windows) и пропущенное — пересчёт по событию,
+        // а не по таймеру: в простое пилюля не просыпается
+        _dispatcher?.BeginInvoke(new Action(() => _ = PollAsync(fromTimer: false)));
     }
 
     private void StartPolling()
     {
-        _pollTimer = new DispatcherTimer { Interval = PollInterval };
-        _pollTimer.Tick += async (_, _) => await PollAsync();
+        _pollTimer = new DispatcherTimer { Interval = NotificationPolling.TimerInterval(eventWorks: false) };
+        _pollTimer.Tick += async (_, _) => await PollAsync(fromTimer: true);
         _pollTimer.Start();
     }
 
-    private async Task PollAsync()
+    /// <summary>
+    /// Сверка с центром уведомлений: по событию; по таймеру раз в 2 с, пока событие не подтвердилось,
+    /// затем страховочно раз в 5 мин и только если событий не было 5 мин (см. NotificationPolling).
+    /// </summary>
+    private async Task PollAsync(bool fromTimer = false)
     {
         var listener = _listener;
-        if (_polling || listener == null) return;
+        if (listener == null) return;
+        bool eventWorks = _eventWorks;
+        long sinceEventMs = Environment.TickCount64 - Interlocked.Read(ref _lastEventMs);
+        if (!NotificationPolling.ShouldReconcile(fromTimer, eventWorks, TimeSpan.FromMilliseconds(sinceEventMs)))
+            return; // событие было недавно — оно и так всё сверило, WinRT не трогаем
+        if (_polling)
+        {
+            _pollAgain = true; // событие пришло во время сверки — сверим ещё раз, чтобы счётчик не отстал
+            return;
+        }
         _polling = true;
         try
         {
             var list = await listener.GetNotificationsAsync(NotificationKinds.Toast);
+            int oldCount = Count;
             SetCount(list.Count);
 
             var current = new HashSet<uint>(list.Select(n => n.Id));
@@ -231,13 +254,16 @@ public sealed class NotificationService : IDisposable
                 fresh = list.Where(n => !_seen.Contains(n.Id)).ToList();
                 _seen.IntersectWith(current); // забываем удалённые, чтобы множество не росло
             }
+            if (NotificationPolling.IsMissedEvent(fromTimer, eventWorks, fresh.Count, oldCount, list.Count))
+                Log.Write($"notif: missed event — safety check found {fresh.Count} new, count {oldCount} -> {list.Count}");
             foreach (var n in fresh.OrderBy(n => n.CreationTime))
                 await HandleAsync(n);
 
-            if (_eventWorks && _pollTimer != null && _pollTimer.Interval != SlowPollInterval)
+            var interval = NotificationPolling.TimerInterval(_eventWorks);
+            if (_pollTimer != null && _pollTimer.Interval != interval)
             {
-                _pollTimer.Interval = SlowPollInterval;
-                Log.Write("notif: event works, polling slowed to 10 s");
+                _pollTimer.Interval = interval;
+                Log.Write($"notif: event works, safety check every {interval.TotalMinutes:F0} min");
             }
         }
         catch (Exception ex)
@@ -247,6 +273,11 @@ public sealed class NotificationService : IDisposable
         finally
         {
             _polling = false;
+            if (_pollAgain)
+            {
+                _pollAgain = false;
+                _dispatcher?.BeginInvoke(new Action(() => _ = PollAsync(fromTimer: false)));
+            }
         }
     }
 
@@ -375,4 +406,27 @@ public sealed class NotificationService : IDisposable
             try { _listener.NotificationChanged -= OnNotificationChanged; } catch { }
         }
     }
+}
+
+/// <summary>
+/// Расписание сверки с центром уведомлений (чистая логика — покрыта тестами).
+/// Пока событие NotificationChanged не пришло ни разу, неизвестно, работает ли оно без пакета на этой сборке
+/// Windows, поэтому опрос раз в 2 с. Пришло — новые уведомления и удаления приходят событием, а таймер остаётся
+/// страховкой раз в 5 мин на случай, если Windows перестанет слать событие. Страховка сверяет, только если
+/// событий не было 5 мин, и пишет «missed event», когда находит расхождение (видно, нужна ли она вообще).
+/// </summary>
+internal static class NotificationPolling
+{
+    public static readonly TimeSpan FastInterval = TimeSpan.FromSeconds(2);
+    public static readonly TimeSpan SafetyInterval = TimeSpan.FromMinutes(5);
+
+    public static TimeSpan TimerInterval(bool eventWorks) => eventWorks ? SafetyInterval : FastInterval;
+
+    /// <summary>Сверка по событию — всегда; по таймеру после подтверждения события — только если событий не было SafetyInterval.</summary>
+    public static bool ShouldReconcile(bool fromTimer, bool eventWorks, TimeSpan sinceLastEvent) =>
+        !fromTimer || !eventWorks || sinceLastEvent >= SafetyInterval;
+
+    /// <summary>Страховка нашла то, что должно было прийти событием.</summary>
+    public static bool IsMissedEvent(bool fromTimer, bool eventWorks, int freshCount, int oldCount, int newCount) =>
+        fromTimer && eventWorks && (freshCount > 0 || oldCount != newCount);
 }
