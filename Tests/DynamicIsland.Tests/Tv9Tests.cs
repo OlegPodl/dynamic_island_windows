@@ -10,6 +10,11 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
+/// <summary>Тесты на время: не параллельно с остальными (pentester T1 — флаки под нагрузкой xUnit).</summary>
+[CollectionDefinition(nameof(TimingSensitive), DisableParallelization = true)]
+public sealed class TimingSensitive { }
+
+[Collection(nameof(TimingSensitive))]
 public class LogMutexTests
 {
     [Fact]
@@ -39,11 +44,16 @@ public class LogMutexTests
         held.Wait();
         try
         {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            await Task.Run(() => Log.Write(marker)).WaitAsync(TimeSpan.FromSeconds(5));
-            sw.Stop();
-            Assert.True(sw.ElapsedMilliseconds >= 150, $"не ждал мьютекс: {sw.ElapsedMilliseconds} мс");
-            Assert.True(sw.ElapsedMilliseconds < 1000, $"ждал слишком долго: {sw.ElapsedMilliseconds} мс");
+            // Меряем только сам Log.Write (не запуск Task.Run в пуле); верхняя граница с запасом под нагрузкой,
+            // но заметно ниже прежних 2 с ожидания — мутант «ждать 2 с» её не проходит
+            long elapsed = await Task.Run(() =>
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                Log.Write(marker);
+                return sw.ElapsedMilliseconds;
+            }).WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.True(elapsed >= 150, $"не ждал мьютекс: {elapsed} мс");
+            Assert.True(elapsed < 1500, $"ждал слишком долго: {elapsed} мс");
             Assert.Contains(marker, TestLog.ReadAll());
         }
         finally
