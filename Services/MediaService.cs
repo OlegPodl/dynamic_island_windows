@@ -1,4 +1,5 @@
 using System;
+using DynamicIsland.Core;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -218,10 +219,11 @@ public sealed class MediaService : IDisposable
         {
             var info = session.GetPlaybackInfo();
             var props = await session.TryGetMediaPropertiesAsync();
-            var title = props?.Title ?? "";
-            var artist = props?.Artist ?? "";
+            // Название и исполнителя отдаёт любое приложение-плеер — та же очистка, что у API (L4)
+            var title = CleanTrackText(props?.Title);
+            var artist = CleanTrackText(props?.Artist);
             if (string.IsNullOrEmpty(artist))
-                artist = props?.AlbumArtist ?? "";
+                artist = CleanTrackText(props?.AlbumArtist);
 
             // Обложку читаем только при смене трека (или если раньше её не было)
             var trackKey = $"{sessionKey}|{title}|{artist}";
@@ -250,16 +252,28 @@ public sealed class MediaService : IDisposable
         }
     }
 
+    internal const int MaxCoverBytes = 5 * 1024 * 1024;
+
+    internal static string CleanTrackText(string? s) =>
+        LocalApiMessages.Clean(s, LocalApiMessages.MaxTitleLength, keepNewLines: false);
+
     private static async Task<byte[]?> ReadThumbnailAsync(IRandomAccessStreamReference? thumb)
     {
         if (thumb == null) return null;
         try
         {
             using var ras = await thumb.OpenReadAsync();
+            // Обложку отдаёт любое приложение-плеер: без лимита сотни МБ осели бы в памяти пилюли (L3)
+            if (ras.Size > (ulong)MaxCoverBytes)
+            {
+                Log.Write($"media: cover {ras.Size} bytes > {MaxCoverBytes}, skipped");
+                return null;
+            }
             using var stream = ras.AsStreamForRead();
-            using var ms = new MemoryStream();
-            await stream.CopyToAsync(ms);
-            return ms.Length > 0 ? ms.ToArray() : null;
+            // Size может быть неизвестен (0) или не соответствовать потоку — читаем не больше лимита
+            var bytes = await LimitedRead.ReadAsync(stream, MaxCoverBytes);
+            if (bytes == null) Log.Write($"media: cover stream > {MaxCoverBytes} bytes, skipped");
+            return bytes is { Length: > 0 } ? bytes : null;
         }
         catch
         {

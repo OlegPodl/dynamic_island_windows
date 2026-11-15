@@ -303,6 +303,8 @@ public sealed class NotificationService : IDisposable
         });
     }
 
+    private static string? NullIfEmpty(string s) => s.Length == 0 ? null : s;
+
     private async Task<NotificationEntry> ToEntryAsync(UserNotification n)
     {
         string appName = "", appId = "";
@@ -332,9 +334,12 @@ public sealed class NotificationService : IDisposable
         {
             Id = n.Id,
             AppId = appId,
-            AppName = appName,
-            Title = texts.Count > 0 ? texts[0] : appName,
-            Body = texts.Count > 1 ? string.Join(" ", texts.Skip(1)) : null,
+            // Текст пишет приложение-отправитель: та же очистка, что у API (bidi, zero-width, U+2028, длина) — L4
+            AppName = LocalApiMessages.Clean(appName, LocalApiMessages.MaxAppLength, keepNewLines: false),
+            Title = LocalApiMessages.Clean(texts.Count > 0 ? texts[0] : appName, LocalApiMessages.MaxTitleLength, keepNewLines: false),
+            Body = texts.Count > 1
+                ? NullIfEmpty(LocalApiMessages.Clean(string.Join(" ", texts.Skip(1)), LocalApiMessages.MaxBodyLength, keepNewLines: true))
+                : null,
             Icon = await GetLogoAsync(n, appId),
             Time = n.CreationTime,
         };

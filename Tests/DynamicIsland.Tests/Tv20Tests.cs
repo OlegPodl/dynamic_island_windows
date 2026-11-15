@@ -1,3 +1,4 @@
+using System.Linq;
 using DynamicIsland.Services;
 using Xunit;
 
@@ -110,5 +111,87 @@ public class ProtocolLaunchPolicyTests
 
         var a2 = "<toast launch=\"a2\"><text>Иван &amp; Ко</text></toast>";
         Assert.Null(ProtocolLaunchPolicy.PickByTitle(new[] { a, b, a2 }, "Иван & Ко"));
+    }
+}
+
+public class AppsFolderArgumentTests
+{
+    [Theory]
+    [InlineData("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App")]
+    [InlineData("Telegram.TelegramDesktop")]
+    [InlineData(@"{6D809377-6AF0-444B-8957-A3773F02200E}\Notepad++\notepad++.exe")]
+    public void PlainAumid_IsQuoted(string appId)
+    {
+        Assert.Equal("\"shell:AppsFolder\\" + appId + "\"", AppLauncher.AppsFolderArgument(appId));
+    }
+
+    [Theory]
+    [InlineData(@"App /root,C:\Windows")]
+    [InlineData("App\" /e,\"C:\\")]
+    [InlineData("App\tx")]
+    [InlineData("App\u202Ex")]
+    [InlineData("App'x")]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void AumidWithSeparators_IsRefused(string appId)
+    {
+        Assert.Null(AppLauncher.AppsFolderArgument(appId));
+    }
+}
+
+public class GuessProcessNamesTests
+{
+    [Fact]
+    public void GenericParts_AreNotGuessed()
+    {
+        var names = AppLauncher.GuessProcessNames("Microsoft.Windows.Photos_8wekyb3d8bbwe!App").ToArray();
+        Assert.DoesNotContain("Microsoft", names, System.StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Windows", names, System.StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("App", names, System.StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("Photos", names);
+    }
+
+    [Fact]
+    public void DistinctiveNames_AreKept()
+    {
+        Assert.Contains("Telegram", AppLauncher.GuessProcessNames("Telegram.TelegramDesktop").ToArray());
+        Assert.Equal("Spotify", AppLauncher.GuessProcessNames("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify").First());
+        Assert.DoesNotContain("12345", AppLauncher.GuessProcessNames("Vendor.12345.Tool").ToArray());
+    }
+}
+
+public class CoverLimitTests
+{
+    [Fact]
+    public async System.Threading.Tasks.Task OverLimit_IsNull_AtLimit_IsRead()
+    {
+        Assert.Null(await DynamicIsland.Core.LimitedRead.ReadAsync(new System.IO.MemoryStream(new byte[MediaService.MaxCoverBytes + 1]), MediaService.MaxCoverBytes));
+        var ok = await DynamicIsland.Core.LimitedRead.ReadAsync(new System.IO.MemoryStream(new byte[MediaService.MaxCoverBytes]), MediaService.MaxCoverBytes);
+        Assert.Equal(MediaService.MaxCoverBytes, ok!.Length);
+        Assert.Equal(5 * 1024 * 1024, MediaService.MaxCoverBytes);
+    }
+}
+
+public class TrackTextTests
+{
+    [Fact]
+    public void TrackText_IsCleaned()
+    {
+        Assert.Equal("Tele gram", MediaService.CleanTrackText("Tele\u202Egram"));
+        Assert.Equal("a b", MediaService.CleanTrackText("a\u2028b"));
+        Assert.Equal(LocalApiMessages.MaxTitleLength, MediaService.CleanTrackText(new string('x', 10_000)).Length);
+        Assert.Equal("", MediaService.CleanTrackText(null));
+    }
+}
+
+public class NativeSearchPathTests
+{
+    [Fact]
+    public void Assembly_LoadsNativeLibrariesOnlyFromSystem32()
+    {
+        var attr = (System.Runtime.InteropServices.DefaultDllImportSearchPathsAttribute?)System.Attribute.GetCustomAttribute(
+            typeof(AppLauncher).Assembly, typeof(System.Runtime.InteropServices.DefaultDllImportSearchPathsAttribute));
+        Assert.NotNull(attr);
+        Assert.Equal(System.Runtime.InteropServices.DllImportSearchPath.System32, attr!.Paths);
     }
 }

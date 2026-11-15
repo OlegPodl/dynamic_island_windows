@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
 using DynamicIsland.Core;
 using DynamicIsland.Interop;
 
@@ -88,8 +90,13 @@ internal static class AppLauncher
             // 4. Запуск через список приложений оболочки
             if (allowLaunch || appId.Contains('!'))
             {
+                if (AppsFolderArgument(appId) is not { } arg)
+                {
+                    Log.Write($"open '{appId}': AppUserModelId refused for shell:AppsFolder");
+                    return;
+                }
                 Log.Write($"open '{appId}': shell:AppsFolder");
-                Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{appId}") { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo("explorer.exe", arg) { UseShellExecute = true });
                 return;
             }
 
@@ -171,16 +178,46 @@ internal static class AppLauncher
         return name;
     }
 
-    /// <summary>Все правдоподобные имена процесса из AppUserModelId.</summary>
-    private static IEnumerable<string> GuessProcessNames(string appId)
+    /// <summary>
+    /// Аргумент explorer для запуска по AppUserModelId, в кавычках; null — ID с пробелом, кавычкой или управляющим
+    /// символом (из уведомления или медиа он приходит от приложения и мог бы добавить свои аргументы explorer, L1).
+    /// </summary>
+    internal static string? AppsFolderArgument(string appId)
+    {
+        if (string.IsNullOrWhiteSpace(appId) || appId.Length > 512) return null;
+        foreach (var c in appId)
+            if (char.IsWhiteSpace(c) || char.IsControl(c) || c is '"' or '\'' or '`' || CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format)
+                return null;
+        return "\"shell:AppsFolder\\" + appId + "\"";
+    }
+
+    /// <summary>
+    /// Части ID, которые есть у тысяч процессов и ничего не говорят о приложении: по ним активировалось бы
+    /// чужое окно («Microsoft.Windows.Photos» → процесс «Windows» или «Microsoft», L2).
+    /// </summary>
+    private static readonly HashSet<string> GenericParts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "microsoft", "windows", "google", "mozilla", "apple", "yandex", "desktop", "app", "apps", "application",
+        "client", "launcher", "update", "updater", "setup", "service", "host", "helper", "browser", "player",
+        "com", "org", "net", "ru", "io", "exe", "inc", "ltd", "corp", "store", "beta", "dev", "stable",
+        "explorer", "shell", "system", "runtime", "broker", "svchost", "conhost", "cmd", "powershell", "pwsh",
+    };
+
+    /// <summary>
+    /// Правдоподобные имена процесса из AppUserModelId: сначала точное имя из конца ID (самое надёжное), затем
+    /// отличительные части не короче 4 символов. Общие слова, хэши и цифры пропускаются. API, отдающего AUMID
+    /// классического процесса, нет (у такого процесса его просто не бывает), поэтому без угадывания — только окна
+    /// с явным AUMID (шаг 1) и ярлык «Пуск» (шаг 2б).
+    /// </summary>
+    internal static IEnumerable<string> GuessProcessNames(string appId)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var main = GuessProcessName(appId);
-        if (seen.Add(main)) yield return main;
+        if (main.Length >= 3 && !IsHexHash(main) && !GenericParts.Contains(main) && seen.Add(main)) yield return main;
         foreach (var part in appId.Split('.', '!', '_', '\\', ' '))
         {
             var p = part.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? part[..^4] : part;
-            if (p.Length >= 3 && !IsHexHash(p) && seen.Add(p))
+            if (p.Length >= 4 && !IsHexHash(p) && !GenericParts.Contains(p) && !p.All(char.IsDigit) && seen.Add(p))
                 yield return p;
         }
     }
