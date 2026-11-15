@@ -124,3 +124,19 @@ public class BenchModeTests
     [Fact]
     public void Variable_Name_IsStable() => Assert.Equal("DYNAMICISLAND_BENCH", BenchMode.Variable);
 }
+
+public class BenchSettingsPathTests
+{
+    [Fact]
+    public void Bench_UsesOwnSettingsFile_NotOwners()
+    {
+        var owner = AppSettings.PathFor(bench: false);
+        var bench = AppSettings.PathFor(bench: true);
+
+        Assert.NotEqual(owner, bench, System.StringComparer.OrdinalIgnoreCase);
+        Assert.StartsWith(System.IO.Path.GetTempPath(), bench, System.StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), owner,
+            System.StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith("settings.json", owner);
+    }
+}
