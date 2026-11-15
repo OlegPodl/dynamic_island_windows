@@ -28,6 +28,7 @@ public partial class IslandWindow : Window
     private const double MediaMenuExtraWidth = 42;   // место под бургер
     private const int MediaListMaxRows = 3;
     private const double MediaListRowHeight = 60;
+    private const double ListHeaderHeight = 36; // строка заголовка списков: «Назад», название, действие
     private const int NotifListMaxRows = 4;
     private const double NotifListRowHeight = 58;
     private const double NotifListWidth = 440;
@@ -56,11 +57,9 @@ public partial class IslandWindow : Window
     private MediaService? _mediaService;
     private MediaSnapshot? _media;
     private bool _equalizerRunning;
-    private bool _mediaListOpen;
+    private readonly ScreenStack _screens = new(); // экраны раскрытой пилюли и кнопка «Назад»
 
     private NotificationService? _notifService;
-    private bool _notifListOpen;
-    private bool _audioListOpen;
     private int _audioRows = 1;
     private AudioOutputService? _audioService;
     private int _notifRows = 1;
@@ -346,7 +345,7 @@ public partial class IslandWindow : Window
         var tip = current != null ? $"Аудиовыход: {current.Name}" : "Аудиовыход";
         HoverAudioButton.ToolTip = tip;
         MediaAudioButton.ToolTip = tip;
-        if (_audioListOpen && _state == IslandState.Hover)
+        if (_screens.Current == IslandScreen.AudioList && _state == IslandState.Hover)
             _ = RefreshAudioListAsync();
     }
 
@@ -354,9 +353,7 @@ public partial class IslandWindow : Window
     {
         try
         {
-            _mediaListOpen = false;
-            _notifListOpen = false;
-            _audioListOpen = true;
+            _screens.Open(IslandScreen.AudioList);
             await RefreshAudioListAsync();
         }
         catch (Exception ex) { Log.Write($"audio list failed: {ex.Message}"); }
@@ -390,7 +387,7 @@ public partial class IslandWindow : Window
         }
         _audioRows = Math.Max(1, Math.Min(outputs.Count, AudioListMaxRows));
 
-        if (_audioListOpen && _state == IslandState.Hover)
+        if (_screens.Current == IslandScreen.AudioList && _state == IslandState.Hover)
             GoHover();
     }
 
@@ -535,8 +532,7 @@ public partial class IslandWindow : Window
 
     private void MediaMenu_Click(object sender, RoutedEventArgs e)
     {
-        _mediaListOpen = true;
-        _audioListOpen = false;
+        _screens.Open(IslandScreen.MediaList);
         GoHover();
     }
 
@@ -656,7 +652,7 @@ public partial class IslandWindow : Window
         service.CountChanged += count =>
         {
             UpdateBadges();
-            if (_notifListOpen && _state == IslandState.Hover)
+            if (_screens.Current == IslandScreen.NotifList && _state == IslandState.Hover)
                 _ = RefreshNotifListAsync();
         };
         UpdateBadges();
@@ -719,9 +715,7 @@ public partial class IslandWindow : Window
     {
         try
         {
-            _mediaListOpen = false;
-            _audioListOpen = false;
-            _notifListOpen = true;
+            _screens.Open(IslandScreen.NotifList);
             await RefreshNotifListAsync();
         }
         catch (Exception ex) { Log.Write($"notification list failed: {ex.Message}"); }
@@ -756,7 +750,7 @@ public partial class IslandWindow : Window
         ClearNotifsButton.IsEnabled = entries.Count > 0;
         _notifRows = Math.Max(1, entries.Count);
 
-        if (_notifListOpen && _state == IslandState.Hover)
+        if (_screens.Current == IslandScreen.NotifList && _state == IslandState.Hover)
             GoHover();
     }
 
@@ -873,7 +867,7 @@ public partial class IslandWindow : Window
             FinishNotification();
             Launch(item);
         }
-        else if (_state == IslandState.Hover && _media != null && !_mediaListOpen && !_notifListOpen && !_audioListOpen)
+        else if (_state == IslandState.Hover && _media != null && _screens.Current == IslandScreen.Main)
         {
             // Клик по обложке или названию открывает плеер (кнопки обрабатываются отдельно)
             AppLauncher.Open(_media.AppId, _media.Title);
@@ -903,9 +897,7 @@ public partial class IslandWindow : Window
     private void GoCompact()
     {
         _state = IslandState.Compact;
-        _mediaListOpen = false;
-        _notifListOpen = false;
-        _audioListOpen = false;
+        _screens.Reset();
         _clockTimer.Stop();
         if (IsMusicPlaying)
         {
@@ -922,35 +914,36 @@ public partial class IslandWindow : Window
     private void GoHover()
     {
         _state = IslandState.Hover;
-        if (_audioListOpen)
+        // Список источников без нескольких источников показывать нечем — снимаем его со стека
+        if (_media == null || !HasSeveralSources)
+            _screens.Remove(IslandScreen.MediaList);
+
+        switch (_screens.Current)
         {
-            _clockTimer.Stop();
-            ShowLayer(AudioListLayer);
-            AnimateTo(new Size(NotifListWidth, 16 + 36 + _audioRows * AudioListRowHeight));
-            return;
+            case IslandScreen.AudioList:
+                _clockTimer.Stop();
+                ShowLayer(AudioListLayer);
+                AnimateTo(new Size(NotifListWidth, 16 + ListHeaderHeight + _audioRows * AudioListRowHeight));
+                return;
+            case IslandScreen.NotifList:
+                _clockTimer.Stop();
+                ShowLayer(NotifListLayer);
+                AnimateTo(new Size(NotifListWidth, 16 + ListHeaderHeight + _notifRows * NotifListRowHeight));
+                return;
+            case IslandScreen.MediaList:
+                _clockTimer.Stop();
+                int rows = BuildMediaList();
+                ShowLayer(MediaListLayer);
+                AnimateTo(new Size(MediaSize.Width + MediaMenuExtraWidth, 16 + ListHeaderHeight + rows * MediaListRowHeight));
+                return;
         }
-        if (_notifListOpen)
-        {
-            _clockTimer.Stop();
-            ShowLayer(NotifListLayer);
-            AnimateTo(new Size(NotifListWidth, 16 + 36 + _notifRows * NotifListRowHeight));
-            return;
-        }
+
+        // Главный экран: плеер, если есть медиа, иначе часы
         if (_media != null)
         {
             _clockTimer.Stop();
-            if (_mediaListOpen && HasSeveralSources)
-            {
-                int rows = BuildMediaList();
-                ShowLayer(MediaListLayer);
-                AnimateTo(new Size(MediaSize.Width + MediaMenuExtraWidth, 16 + rows * MediaListRowHeight));
-            }
-            else
-            {
-                _mediaListOpen = false;
-                ShowLayer(MediaLayer);
-                AnimateTo(HasSeveralSources ? new Size(MediaSize.Width + MediaMenuExtraWidth, MediaSize.Height) : MediaSize);
-            }
+            ShowLayer(MediaLayer);
+            AnimateTo(HasSeveralSources ? new Size(MediaSize.Width + MediaMenuExtraWidth, MediaSize.Height) : MediaSize);
         }
         else
         {
@@ -959,6 +952,22 @@ public partial class IslandWindow : Window
             ShowLayer(HoverLayer);
             AnimateTo(HoverSize);
         }
+    }
+
+    /// <summary>«Назад» на вложенном экране: на предыдущий экран, в конце — на главный.</summary>
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _screens.Back();
+            switch (_screens.Current)
+            {
+                case IslandScreen.NotifList: _ = RefreshNotifListAsync(); break; // сам вызовет GoHover
+                case IslandScreen.AudioList: _ = RefreshAudioListAsync(); break;
+                default: GoHover(); break;
+            }
+        }
+        catch (Exception ex) { Log.Write($"back failed: {ex.Message}"); }
     }
 
     private void ShowNextIfIdle()

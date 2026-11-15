@@ -243,7 +243,16 @@
             <!-- Список источников (по бургеру): строки создаются в коде -->
             <Grid x:Name="MediaListLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="12,8,14,8"
                   Background="Transparent">
-                <StackPanel x:Name="MediaListPanel" VerticalAlignment="Top" />
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
+                            ToolTip="Назад" Margin="-8,0,2,0" />
+                    <TextBlock Text="Источники" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel x:Name="MediaListPanel" Grid.Row="1" VerticalAlignment="Top" />
             </Grid>
 
             <!-- Список уведомлений (по колокольчику): строки создаются в коде -->
@@ -254,7 +263,11 @@
                     <RowDefinition Height="36" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <TextBlock Text="Аудиовыход" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
+                            ToolTip="Назад" Margin="-8,0,2,0" />
+                    <TextBlock Text="Аудиовыход" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
                 <Button Style="{StaticResource IslandButton}" Content="&#xE713;" HorizontalAlignment="Right"
                         Click="SoundSettings_Click" ToolTip="Параметры звука" />
                 <StackPanel x:Name="AudioListPanel" Grid.Row="1" VerticalAlignment="Top" />
@@ -266,8 +279,11 @@
                     <RowDefinition Height="36" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <TextBlock Text="Уведомления" FontSize="14" FontWeight="SemiBold"
-                           VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
+                            ToolTip="Назад" Margin="-8,0,2,0" />
+                    <TextBlock Text="Уведомления" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
                 <Button x:Name="ClearNotifsButton" Style="{StaticResource IslandButton}" Content="&#xE74D;"
                         HorizontalAlignment="Right" Click="ClearNotifs_Click" ToolTip="Очистить все" />
                 <StackPanel x:Name="NotifListPanel" Grid.Row="1" VerticalAlignment="Top" />
