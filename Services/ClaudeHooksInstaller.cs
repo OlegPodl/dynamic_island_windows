@@ -98,9 +98,23 @@ internal static class ClaudeHooksInstaller
         // Быстрый клиент без WPF и идентичности пакета; если его нет — сам exe пилюли
         var hookExe = Path.Combine(AppContext.BaseDirectory, "DynamicIsland.Hook.exe");
         return File.Exists(hookExe)
-            ? $"\"{hookExe.Replace('\\', '/')}\""
-            : $"\"{(Environment.ProcessPath ?? throw new InvalidOperationException("no process path")).Replace('\\', '/')}\" claude-hook";
+            ? QuotePath(hookExe)
+            : QuotePath(Environment.ProcessPath ?? throw new InvalidOperationException("no process path")) + " claude-hook";
     }
+
+    /// <summary>
+    /// Путь в двойных кавычках — так команда работает и в bash, и в cmd. Но bash внутри двойных кавычек
+    /// раскрывает $ и обратную кавычку, а экранирование для bash сломало бы путь в cmd. Поэтому путь с такими
+    /// символами не записываем вовсе: установка отказывает, хук из чужой подстановки не запустится.
+    /// </summary>
+    internal static string QuotePath(string path)
+    {
+        if (path.IndexOfAny(ShellExpanding) >= 0)
+            throw new ArgumentException($"путь установки содержит $ или обратную кавычку, хук небезопасен: {path}");
+        return $"\"{path.Replace('\\', '/')}\"";
+    }
+
+    private static readonly char[] ShellExpanding = { '$', '`' };
 
     /// <summary>Добавляет записи пилюли в root["hooks"]; false — структура неожиданная, трогать нельзя.</summary>
     internal static bool Merge(JsonObject root, string command, out string? error)

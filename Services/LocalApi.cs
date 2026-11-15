@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
@@ -20,7 +22,7 @@ namespace DynamicIsland.Services;
 /// </summary>
 public sealed class LocalApiServer : IDisposable
 {
-    public const string PipeName = "DynamicIsland.Api";
+    public const string PipeName = ApiClient.PipeName;
 
     /// <summary>Больше — отбрасываем: защищает от переполнения памяти.</summary>
     public const int MaxMessageBytes = 64 * 1024;
@@ -174,25 +176,62 @@ internal static class LocalApiMessages
         };
     }
 
-    /// <summary>Заменяет управляющие символы (и переключатели направления текста) пробелом, обрезает до max символов с «…».</summary>
+    /// <summary>Больше в цепочке родителей не бывает (хук шлёт до 12): защищает UI-поток от тысяч GetProcessById.</summary>
+    public const int MaxPids = 16;
+
+    /// <summary>Откуда пришёл хук: hwnd консоли и не больше MaxPids положительных pid; мусор отбрасывается.</summary>
+    public static (long Hwnd, int[]? Pids) ToClaudeOrigin(JsonElement msg)
+    {
+        if (msg.ValueKind != JsonValueKind.Object) return (0, null);
+        long hwnd = msg.TryGetProperty("hwnd", out var h) && h.ValueKind == JsonValueKind.Number && h.TryGetInt64(out var hv)
+            ? hv : 0;
+        int[]? pids = null;
+        if (msg.TryGetProperty("pids", out var p) && p.ValueKind == JsonValueKind.Array)
+        {
+            var list = new List<int>(MaxPids);
+            foreach (var x in p.EnumerateArray())
+            {
+                if (list.Count == MaxPids) break;
+                if (x.ValueKind == JsonValueKind.Number && x.TryGetInt32(out var pid) && pid > 0) list.Add(pid);
+            }
+            pids = list.ToArray();
+        }
+        return (hwnd, pids);
+    }
+
+    /// <summary>
+    /// Заменяет пробелом управляющие символы, невидимые символы форматирования (категория Cf: переключатели
+    /// направления текста, zero-width, BOM) и разделители строк U+2028/2029; обрезает до max символов с «…».
+    /// Исключение — ZWJ между эмодзи: без него семейные и профессиональные эмодзи распадаются.
+    /// </summary>
     internal static string Clean(string? s, int max, bool keepNewLines)
     {
         if (string.IsNullOrEmpty(s)) return "";
         var sb = new StringBuilder(Math.Min(s.Length, max + 1));
-        foreach (var c in s)
+        for (int i = 0; i < s.Length; i++)
         {
+            var c = s[i];
             if (c == '\n' && keepNewLines) sb.Append(c);
-            else if (char.IsControl(c) || IsBidiControl(c)) sb.Append(' ');
+            else if (c == ZeroWidthJoiner && IsEmojiJoin(s, i)) sb.Append(c);
+            else if (IsHidden(c)) sb.Append(' ');
             else sb.Append(c);
         }
         return HookEvent.Truncate(sb.ToString().Trim(), max, "…");
     }
 
-    private static bool IsBidiControl(char c) =>
-        c is '؜' or '‎' or '‏' or (>= '‪' and <= '‮') or (>= '⁦' and <= '⁩');
+    private const char ZeroWidthJoiner = (char)0x200D, VariationSelector16 = (char)0xFE0F;
+
+    private static bool IsHidden(char c) => char.IsControl(c) || CharUnicodeInfo.GetUnicodeCategory(c) is
+        UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
+
+    /// <summary>ZWJ внутри эмодзи-последовательности: слева эмодзи (суррогатная пара или U+FE0F), справа эмодзи.</summary>
+    private static bool IsEmojiJoin(string s, int i) =>
+        i > 0 && i + 1 < s.Length
+        && (char.IsLowSurrogate(s[i - 1]) || s[i - 1] == VariationSelector16)
+        && (char.IsHighSurrogate(s[i + 1]) || s[i + 1] is >= (char)0x2600 and <= (char)0x27BF);
 }
 
-/// <summary>Клиентская сторона: короткий запуск exe, отправка одной строки, выход.</summary>
+/// <summary>Клиентская сторона: короткий запуск exe, отправка одной строки, выход (сам клиент — Core/ApiClient).</summary>
 internal static class LocalApiClient
 {
     /// <summary>Хук Claude Code. Всегда возвращает 0, чтобы никогда не мешать работе Claude.</summary>
@@ -201,7 +240,7 @@ internal static class LocalApiClient
         try
         {
             var ev = HookEvent.Slim(ReadStdinJson());
-            Send(new JsonObject { ["type"] = "claude", ["event"] = ev }.ToJsonString());
+            ApiClient.Send(new JsonObject { ["type"] = "claude", ["event"] = ev }.ToJsonString());
         }
         catch
         {
@@ -210,35 +249,8 @@ internal static class LocalApiClient
         return 0;
     }
 
-    public static int SendNotify(string[] args)
-    {
-        if (args.Length < 2) return 1;
-        try
-        {
-            Send(new JsonObject
-            {
-                ["type"] = "notify",
-                ["title"] = args[1],
-                ["body"] = args.Length > 2 ? args[2] : null,
-                ["app"] = args.Length > 3 ? args[3] : null,
-            }.ToJsonString());
-            return 0;
-        }
-        catch
-        {
-            return 2;
-        }
-    }
+    public static int SendNotify(string[] args) => ApiClient.Notify(args);
 
-    private static void Send(string json)
-    {
-        // CurrentUserOnly: подключаемся только к каналу, созданному тем же пользователем (не к подменённому)
-        using var client = new NamedPipeClientStream(".", LocalApiServer.PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
-        client.Connect(500);
-        var bytes = Encoding.UTF8.GetBytes(json);
-        client.Write(bytes, 0, bytes.Length);
-        client.Flush();
-    }
     /// <summary>stdin как UTF-8 (Claude Code пишет UTF-8; Console.In читал бы в OEM-кодировке), без BOM.</summary>
     private static JsonNode? ReadStdinJson()
     {

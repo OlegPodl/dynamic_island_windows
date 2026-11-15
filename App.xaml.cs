@@ -115,11 +115,8 @@ public partial class App : Application
             var type = msg.TryGetProperty("type", out var t) ? t.GetString() : null;
             if (type == "claude" && msg.TryGetProperty("event", out var ev))
             {
-                long hwnd = msg.TryGetProperty("hwnd", out var h) && h.ValueKind == System.Text.Json.JsonValueKind.Number ? h.GetInt64() : 0;
-                int[]? pids = null;
-                if (msg.TryGetProperty("pids", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.Array)
-                    pids = p.EnumerateArray().Where(x => x.ValueKind == System.Text.Json.JsonValueKind.Number)
-                        .Select(x => x.GetInt32()).ToArray();
+                // hwnd и не больше 16 pid — в LocalApiMessages (покрыто тестами)
+                var (hwnd, pids) = LocalApiMessages.ToClaudeOrigin(msg);
                 _claude?.HandleHook(ev, hwnd, pids);
             }
             else if (type == "notify")

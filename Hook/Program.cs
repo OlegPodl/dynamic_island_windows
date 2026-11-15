@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -15,27 +14,15 @@ namespace DynamicIsland.Hook;
 /// </summary>
 internal static class Program
 {
-    private const string PipeName = "DynamicIsland.Api";
-
     private static int Main(string[] args)
     {
+        // notify: коды выхода те же, что у DynamicIsland.exe notify (ApiClient.Notify)
+        if (args.Length > 0 && args[0].Equals("notify", StringComparison.OrdinalIgnoreCase))
+            return ApiClient.Notify(args);
+
         try
         {
-            if (args.Length > 0 && args[0].Equals("notify", StringComparison.OrdinalIgnoreCase))
-            {
-                if (args.Length < 2) return 1;
-                Send(new JsonObject
-                {
-                    ["type"] = "notify",
-                    ["title"] = args[1],
-                    ["body"] = args.Length > 2 ? args[2] : null,
-                    ["app"] = args.Length > 3 ? args[3] : null,
-                }.ToJsonString());
-                return 0;
-            }
-
-            var ev = HookEvent.Slim(ReadStdinJson());
-            var msg = new JsonObject { ["type"] = "claude", ["event"] = ev };
+            var msg = new JsonObject { ["type"] = "claude", ["event"] = HookEvent.Slim(ReadStdinJson()) };
             // Откуда пришёл хук: по этому пилюля найдёт окно терминала с Claude
             try
             {
@@ -46,24 +33,15 @@ internal static class Program
                 msg["pids"] = pids;
             }
             catch { }
-            Send(msg.ToJsonString());
+            ApiClient.Send(msg.ToJsonString());
         }
         catch
         {
-            // пилюля не запущена — ничего страшного, Claude мешать нельзя
+            // Claude мешать нельзя: хук всегда завершается с 0
         }
         return 0;
     }
 
-    private static void Send(string json)
-    {
-        // CurrentUserOnly: подключаемся только к каналу, созданному тем же пользователем (не к подменённому)
-        using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
-        client.Connect(300);
-        var bytes = Encoding.UTF8.GetBytes(json);
-        client.Write(bytes, 0, bytes.Length);
-        client.Flush();
-    }
     /// <summary>stdin как UTF-8 (Claude Code пишет UTF-8; Console.In читал бы в OEM-кодировке), без BOM.</summary>
     private static JsonNode? ReadStdinJson()
     {
