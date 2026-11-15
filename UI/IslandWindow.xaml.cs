@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -522,6 +523,7 @@ public partial class IslandWindow : Window
         }
         MediaArtist.Visibility = string.IsNullOrEmpty(m?.Artist) ? Visibility.Collapsed : Visibility.Visible;
         PlayPauseButton.Content = m is { IsPlaying: true } ? "" : "";
+        AutomationProperties.SetName(PlayPauseButton, m is { IsPlaying: true } ? "Пауза" : "Воспроизвести");
         PrevButton.IsEnabled = m?.CanPrevious ?? false;
         NextButton.IsEnabled = m?.CanNext ?? false;
         PlayPauseButton.IsEnabled = m?.CanPlayPause ?? false;
@@ -611,9 +613,12 @@ public partial class IslandWindow : Window
         var appId = m.AppId;
         var key = m.Key;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        buttons.Children.Add(MakeButton(style, "\uE892", m.CanPrevious, () => _mediaService?.PreviousAsync(key)));
-        buttons.Children.Add(MakeButton(style, m.IsPlaying ? "\uE769" : "\uE768", m.CanPlayPause, () => _mediaService?.TogglePlayPauseAsync(key)));
-        buttons.Children.Add(MakeButton(style, "\uE893", m.CanNext, () => _mediaService?.NextAsync(key)));
+        buttons.Children.Add(MakeButton(style, "\uE892", "MediaRowPrev", "\u041F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439 \u0442\u0440\u0435\u043A",
+            m.CanPrevious, () => _mediaService?.PreviousAsync(key)));
+        buttons.Children.Add(MakeButton(style, m.IsPlaying ? "\uE769" : "\uE768", "MediaRowPlayPause",
+            m.IsPlaying ? "\u041F\u0430\u0443\u0437\u0430" : "\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438", m.CanPlayPause, () => _mediaService?.TogglePlayPauseAsync(key)));
+        buttons.Children.Add(MakeButton(style, "\uE893", "MediaRowNext", "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0442\u0440\u0435\u043A",
+            m.CanNext, () => _mediaService?.NextAsync(key)));
         Grid.SetColumn(buttons, 2);
         row.Children.Add(buttons);
 
@@ -627,9 +632,13 @@ public partial class IslandWindow : Window
         return row;
     }
 
-    private static Button MakeButton(Style style, string glyph, bool enabled, Func<System.Threading.Tasks.Task?> action)
+    private static Button MakeButton(Style style, string glyph, string automationId, string name, bool enabled,
+                                     Func<System.Threading.Tasks.Task?> action)
     {
         var b = new Button { Style = style, Content = glyph, IsEnabled = enabled };
+        // Экранный диктор и UI Automation находят кнопку по имени, а не по глифу
+        AutomationProperties.SetAutomationId(b, automationId);
+        AutomationProperties.SetName(b, name);
         b.Click += async (_, _) =>
         {
             try

@@ -150,7 +150,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal">
                     <!-- Кружок Claude: клик открывает окно, где он работает -->
-                    <Button x:Name="ClaudeHoverButton" Style="{StaticResource IslandButton}" Width="26" Height="26"
+                    <Button AutomationProperties.AutomationId="ClaudeHoverButton" AutomationProperties.Name="Открыть Claude" x:Name="ClaudeHoverButton" Style="{StaticResource IslandButton}" Width="26" Height="26"
                             Margin="-10,0,2,0" Visibility="Collapsed" Click="Claude_Click" ToolTip="Открыть Claude">
                         <Ellipse x:Name="ClaudeDotHover" Width="10" Height="10" />
                     </Button>
@@ -160,10 +160,10 @@
                 <TextBlock x:Name="DateText" Grid.Column="1" FontSize="13" Opacity="0.7"
                            VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
-                <Button x:Name="HoverAudioButton" Style="{StaticResource IslandButton}" Click="Audio_Click" ToolTip="Аудиовыход">
+                <Button AutomationProperties.AutomationId="HoverAudioButton" AutomationProperties.Name="Аудиовыход" x:Name="HoverAudioButton" Style="{StaticResource IslandButton}" Click="Audio_Click" ToolTip="Аудиовыход">
                     <TextBlock x:Name="HoverAudioGlyph" Text="&#xE7F5;" />
                 </Button>
-                <Button x:Name="HoverBellButton" Style="{StaticResource IslandButton}"
+                <Button AutomationProperties.AutomationId="HoverBellButton" AutomationProperties.Name="Уведомления" x:Name="HoverBellButton" Style="{StaticResource IslandButton}"
                         Click="Bell_Click" ToolTip="Уведомления">
                     <Grid>
                         <TextBlock Text="&#xEA8F;" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -189,7 +189,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Бургер: виден, только если источников больше одного -->
-                <Button x:Name="MediaMenuButton" Style="{StaticResource IslandButton}" Content="&#xE700;"
+                <Button AutomationProperties.AutomationId="MediaMenuButton" AutomationProperties.Name="Другие источники" x:Name="MediaMenuButton" Style="{StaticResource IslandButton}" Content="&#xE700;"
                         Margin="0,0,6,0" Visibility="Collapsed" Click="MediaMenu_Click"
                         ToolTip="Другие источники" />
 
@@ -212,21 +212,21 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="PrevButton" Style="{StaticResource IslandButton}" Content="&#xE892;" Click="Prev_Click" />
-                    <Button x:Name="PlayPauseButton" Style="{StaticResource IslandButton}" Content="&#xE768;" FontSize="20" Width="40" Height="40" Click="PlayPause_Click" />
-                    <Button x:Name="NextButton" Style="{StaticResource IslandButton}" Content="&#xE893;" Click="Next_Click" />
+                    <Button AutomationProperties.AutomationId="PrevButton" AutomationProperties.Name="Предыдущий трек" x:Name="PrevButton" Style="{StaticResource IslandButton}" Content="&#xE892;" Click="Prev_Click" />
+                    <Button AutomationProperties.AutomationId="PlayPauseButton" AutomationProperties.Name="Воспроизвести" x:Name="PlayPauseButton" Style="{StaticResource IslandButton}" Content="&#xE768;" FontSize="20" Width="40" Height="40" Click="PlayPause_Click" />
+                    <Button AutomationProperties.AutomationId="NextButton" AutomationProperties.Name="Следующий трек" x:Name="NextButton" Style="{StaticResource IslandButton}" Content="&#xE893;" Click="Next_Click" />
                 </StackPanel>
 
                 <!-- Кружок Claude и колокольчик со списком уведомлений -->
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="6,0,0,0">
-                <Button x:Name="ClaudeMediaButton" Style="{StaticResource IslandButton}" Width="26"
+                <Button AutomationProperties.AutomationId="ClaudeMediaButton" AutomationProperties.Name="Открыть Claude" x:Name="ClaudeMediaButton" Style="{StaticResource IslandButton}" Width="26"
                         Visibility="Collapsed" Click="Claude_Click" ToolTip="Открыть Claude">
                     <Ellipse x:Name="ClaudeDotPlayer" Width="10" Height="10" />
                 </Button>
-<Button x:Name="MediaAudioButton" Style="{StaticResource IslandButton}" Click="Audio_Click" ToolTip="Аудиовыход">
+<Button AutomationProperties.AutomationId="MediaAudioButton" AutomationProperties.Name="Аудиовыход" x:Name="MediaAudioButton" Style="{StaticResource IslandButton}" Click="Audio_Click" ToolTip="Аудиовыход">
                     <TextBlock x:Name="MediaAudioGlyph" Text="&#xE7F5;" />
                 </Button>
-                <Button x:Name="MediaBellButton" Style="{StaticResource IslandButton}"
+                <Button AutomationProperties.AutomationId="MediaBellButton" AutomationProperties.Name="Уведомления" x:Name="MediaBellButton" Style="{StaticResource IslandButton}"
                         Click="Bell_Click" ToolTip="Уведомления">
                     <Grid>
                         <TextBlock Text="&#xEA8F;" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -248,7 +248,7 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
+                    <Button AutomationProperties.AutomationId="MediaListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
                             ToolTip="Назад" Margin="-8,0,2,0" />
                     <TextBlock Text="Источники" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </StackPanel>
@@ -264,11 +264,11 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
+                    <Button AutomationProperties.AutomationId="AudioListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
                             ToolTip="Назад" Margin="-8,0,2,0" />
                     <TextBlock Text="Аудиовыход" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </StackPanel>
-                <Button Style="{StaticResource IslandButton}" Content="&#xE713;" HorizontalAlignment="Right"
+                <Button AutomationProperties.AutomationId="SoundSettingsButton" AutomationProperties.Name="Параметры звука" Style="{StaticResource IslandButton}" Content="&#xE713;" HorizontalAlignment="Right"
                         Click="SoundSettings_Click" ToolTip="Параметры звука" />
                 <StackPanel x:Name="AudioListPanel" Grid.Row="1" VerticalAlignment="Top" />
             </Grid>
@@ -280,11 +280,11 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
+                    <Button AutomationProperties.AutomationId="NotifListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
                             ToolTip="Назад" Margin="-8,0,2,0" />
                     <TextBlock Text="Уведомления" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </StackPanel>
-                <Button x:Name="ClearNotifsButton" Style="{StaticResource IslandButton}" Content="&#xE74D;"
+                <Button AutomationProperties.AutomationId="ClearNotifsButton" AutomationProperties.Name="Очистить все уведомления" x:Name="ClearNotifsButton" Style="{StaticResource IslandButton}" Content="&#xE74D;"
                         HorizontalAlignment="Right" Click="ClearNotifs_Click" ToolTip="Очистить все" />
                 <StackPanel x:Name="NotifListPanel" Grid.Row="1" VerticalAlignment="Top" />
             </Grid>
