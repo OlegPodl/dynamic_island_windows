@@ -42,6 +42,12 @@ internal sealed class GlobalHotkey : IDisposable
         Error = null;
         _desired = gesture;
         if (gesture == null) return true;
+        // Стендовая копия не занимает сочетание ни при старте, ни из окна настроек, ни после Resume
+        if (BlockReason(BenchMode.IsOn) is { } reason)
+        {
+            Error = reason;
+            return false;
+        }
         if (!gesture.IsValid)
         {
             Error = "Сочетание не подходит: нужна клавиша и хотя бы Ctrl, Alt или Win";
@@ -63,6 +69,10 @@ internal sealed class GlobalHotkey : IDisposable
         Log.Write($"hotkey: {gesture} registered");
         return true;
     }
+
+    /// <summary>Почему регистрировать нельзя; null — можно.</summary>
+    internal static string? BlockReason(bool bench) =>
+        bench ? $"стендовый режим ({BenchMode.Variable}=1), сочетание не регистрируется" : null;
 
     /// <summary>Временно снять (пока в настройках ловим новое сочетание, иначе Windows не отдаст его окну).</summary>
     public void Suspend() => Unregister();

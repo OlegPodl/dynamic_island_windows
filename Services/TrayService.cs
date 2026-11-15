@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using DynamicIsland.Core;
 using Forms = System.Windows.Forms;
 
 namespace DynamicIsland.Services;
@@ -25,7 +26,8 @@ internal sealed class TrayService : IDisposable
         _icon = new Forms.NotifyIcon
         {
             Icon = CreateIcon(),
-            Text = "Dynamic Island",
+            // Стендовый режим виден в подсказке значка: иначе забытая переменная молча отключит хоткей и автозапуск
+            Text = BenchMode.IsOn ? "Dynamic Island — стендовый режим" : "Dynamic Island",
             ContextMenuStrip = menu,
             Visible = true,
         };

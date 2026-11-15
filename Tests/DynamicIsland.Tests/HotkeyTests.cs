@@ -140,3 +140,18 @@ public class BenchSettingsPathTests
         Assert.EndsWith("settings.json", owner);
     }
 }
+
+public class BenchHotkeyBlockTests
+{
+    [Fact]
+    public void Bench_BlocksRegistration_WithVisibleReason()
+    {
+        var reason = DynamicIsland.Services.GlobalHotkey.BlockReason(bench: true);
+        Assert.NotNull(reason);
+        Assert.Contains(BenchMode.Variable, reason);
+    }
+
+    [Fact]
+    public void Normal_DoesNotBlock() =>
+        Assert.Null(DynamicIsland.Services.GlobalHotkey.BlockReason(bench: false));
+}

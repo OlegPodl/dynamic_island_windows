@@ -84,9 +84,9 @@ public partial class App : Application
         Pill.Changed += hidden => _island?.SetUserHidden(hidden);
         _hotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _hotkey.Pressed += TogglePill;
-        // Стендовая копия не занимает сочетание: иначе оно отберётся у пилюли владельца
-        if (!BenchMode.IsOn) _hotkey.Set(HotkeyGesture.Parse(Settings.ToggleHotkey));
-        else Log.Write("hotkey: bench mode, not registered");
+        // В стендовом режиме Set сам откажет и запишет причину (её покажут настройки)
+        _hotkey.Set(HotkeyGesture.Parse(Settings.ToggleHotkey));
+        if (BenchMode.IsOn) Log.Write("hotkey: bench mode, not registered");
 
         _tray = new TrayService(this);
     }

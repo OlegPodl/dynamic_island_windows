@@ -239,7 +239,9 @@ public partial class SettingsWindow : Window
         HotkeyOffButton.Visibility = saved != null ? Visibility.Visible : Visibility.Collapsed;
         HotkeyResetButton.Visibility = saved == HotkeyGesture.Default ? Visibility.Collapsed : Visibility.Visible;
 
-        if (saved == null)
+        if (BenchMode.IsOn)
+            ShowStatus($"Стендовый режим ({BenchMode.Variable}=1): сочетание и автозапуск отключены, настройки — во временной папке", error: true);
+        else if (saved == null)
             ShowStatus("Сочетание выключено — скрыть пилюлю можно из меню значка в трее", error: false);
         else if (App.HotkeyError is { } err)
             ShowStatus($"Не работает: {err}. Выберите другое сочетание", error: true);
