@@ -50,4 +50,27 @@ public class Tv24aTests
         Assert.False(TimelineGuard.IsSeekAllowed(P(canSeek: false), TimeSpan.FromSeconds(10)));
         Assert.False(TimelineGuard.IsSeekAllowed(null, TimeSpan.FromSeconds(10)));
     }
+
+    [Fact]
+    public void Build_AbsurdValues_AreRefused_AndNeverThrowInUiMath()
+    {
+        Assert.Null(MediaTimeline_Build(TimeSpan.MinValue, TimeSpan.MaxValue, TimeSpan.Zero));
+        Assert.Null(MediaTimeline_Build(TimeSpan.FromSeconds(-1), TimeSpan.FromMinutes(4), TimeSpan.Zero));
+        Assert.Null(MediaTimeline_Build(TimeSpan.Zero, TimeSpan.FromHours(25), TimeSpan.Zero));
+        Assert.Null(MediaTimeline_Build(TimeSpan.Zero, TimeSpan.FromMinutes(4), TimeSpan.MaxValue));
+        Assert.Null(MediaTimeline_Build(TimeSpan.Zero, TimeSpan.FromMinutes(4), TimeSpan.MinValue));
+        Assert.Null(MediaTimeline_Build(TimeSpan.Zero, TimeSpan.FromMinutes(4), TimeSpan.FromHours(3)));
+    }
+
+    [Fact]
+    public void Build_NormalAndSlightOvershoot_Kept_AndUiMathWorks()
+    {
+        var p = MediaTimeline_Build(TimeSpan.Zero, TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(4) + TimeSpan.FromMinutes(30));
+        Assert.NotNull(p);
+        _ = p!.PositionAt(DateTimeOffset.UtcNow);
+        _ = p.FractionAt(DateTimeOffset.UtcNow);
+    }
+
+    private static TrackProgress? MediaTimeline_Build(TimeSpan s, TimeSpan e, TimeSpan pos) =>
+        TimelineGuard.Build(s, e, pos, T0, true, true);
 }
