@@ -303,8 +303,6 @@ public sealed class NotificationService : IDisposable
         });
     }
 
-    private static string? NullIfEmpty(string s) => s.Length == 0 ? null : s;
-
     private async Task<NotificationEntry> ToEntryAsync(UserNotification n)
     {
         string appName = "", appId = "";
@@ -330,16 +328,14 @@ public sealed class NotificationService : IDisposable
             texts = new List<string>();
         }
 
+        var shown = NotificationText.Build(appName, texts);
         return new NotificationEntry
         {
             Id = n.Id,
             AppId = appId,
-            // Текст пишет приложение-отправитель: та же очистка, что у API (bidi, zero-width, U+2028, длина) — L4
-            AppName = LocalApiMessages.Clean(appName, LocalApiMessages.MaxAppLength, keepNewLines: false),
-            Title = LocalApiMessages.Clean(texts.Count > 0 ? texts[0] : appName, LocalApiMessages.MaxTitleLength, keepNewLines: false),
-            Body = texts.Count > 1
-                ? NullIfEmpty(LocalApiMessages.Clean(string.Join(" ", texts.Skip(1)), LocalApiMessages.MaxBodyLength, keepNewLines: true))
-                : null,
+            AppName = shown.AppName,
+            Title = shown.Title,
+            Body = shown.Body,
             Icon = await GetLogoAsync(n, appId),
             Time = n.CreationTime,
         };
@@ -434,4 +430,21 @@ internal static class NotificationPolling
     /// <summary>Страховка нашла то, что должно было прийти событием.</summary>
     public static bool IsMissedEvent(bool fromTimer, bool eventWorks, int freshCount, int oldCount, int newCount) =>
         fromTimer && eventWorks && (freshCount > 0 || oldCount != newCount);
+}
+
+/// <summary>
+/// Что показать из системного уведомления (чистая логика — покрыта тестами). Текст пишет приложение-отправитель,
+/// поэтому та же очистка, что у API: bidi, zero-width, U+2028, обрезка по длине (L4).
+/// </summary>
+internal static class NotificationText
+{
+    public static (string AppName, string Title, string? Body) Build(string appName, IReadOnlyList<string> texts)
+    {
+        var app = LocalApiMessages.Clean(appName, LocalApiMessages.MaxAppLength, keepNewLines: false);
+        var title = LocalApiMessages.Clean(texts.Count > 0 ? texts[0] : appName, LocalApiMessages.MaxTitleLength, keepNewLines: false);
+        string? body = texts.Count > 1
+            ? LocalApiMessages.Clean(string.Join(" ", texts.Skip(1)), LocalApiMessages.MaxBodyLength, keepNewLines: true)
+            : null;
+        return (app, title, string.IsNullOrEmpty(body) ? null : body);
+    }
 }

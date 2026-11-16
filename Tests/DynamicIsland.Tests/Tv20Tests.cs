@@ -195,3 +195,27 @@ public class NativeSearchPathTests
         Assert.Equal(System.Runtime.InteropServices.DllImportSearchPath.System32, attr!.Paths);
     }
 }
+
+public class NotificationTextTests
+{
+    [Fact]
+    public void AllFields_AreCleaned()
+    {
+        const char rlo = (char)0x202E, zwsp = (char)0x200B, lineSep = (char)0x2028;
+        var (app, title, body) = NotificationText.Build("Tele" + rlo + "gram",
+            new[] { "Иван" + zwsp, "строка1" + lineSep + "строка2", "ещё" });
+        Assert.Equal("Tele gram", app);
+        Assert.Equal("Иван", title);
+        Assert.Equal("строка1 строка2 ещё", body);
+    }
+
+    [Fact]
+    public void Lengths_AreLimited_EmptyBodyIsNull()
+    {
+        var (app, title, body) = NotificationText.Build(new string('a', 500), new[] { new string('t', 5000), ((char)0x200B).ToString() });
+        Assert.Equal(LocalApiMessages.MaxAppLength, app.Length);
+        Assert.Equal(LocalApiMessages.MaxTitleLength, title.Length);
+        Assert.Null(body);
+        Assert.Equal("App", NotificationText.Build("App", System.Array.Empty<string>()).Title);
+    }
+}
