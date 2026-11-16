@@ -57,6 +57,8 @@ public partial class App : Application
         if (Settings.AutoStart)
             AutoStartService.Sync(true); // обновит путь, если exe переместили
 
+        Queue.Suppress = () => Settings.QuietDuringFullscreen && Interop.FullscreenState.IsBusy();
+
         _island = new IslandWindow(Queue);
         _island.ApplySettings(Settings);
 

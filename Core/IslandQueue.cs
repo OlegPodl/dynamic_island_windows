@@ -16,7 +16,7 @@ public sealed class IslandQueue
     /// <summary>Дубль, пришедший вскоре после того, как предыдущий уже забрали на показ, тоже отбрасывается.</summary>
     public static readonly TimeSpan DefaultDuplicateWindow = TimeSpan.FromSeconds(5);
 
-    private readonly Queue<IslandItem> _items = new();
+    private readonly List<IslandItem> _items = new();
     private readonly object _lock = new();
     private readonly int _capacity;
     private readonly TimeSpan _duplicateWindow;
@@ -24,6 +24,12 @@ public sealed class IslandQueue
     private IslandItem? _last;
     private DateTime _lastAt;
     private bool _lastInQueue;
+
+    /// <summary>
+    /// «Не беспокоить»: если вернёт true, элемент ниже High отбрасывается при добавлении.
+    /// Спрашивается только в момент прихода уведомления — никакого опроса в простое.
+    /// </summary>
+    public Func<bool>? Suppress { get; set; }
 
     /// <summary>Вызывается в потоке того, кто добавил элемент.</summary>
     public event Action? ItemAdded;
@@ -48,6 +54,8 @@ public sealed class IslandQueue
     {
         lock (_lock)
         {
+            if (item.Priority < IslandPriority.High && Suppress?.Invoke() == true)
+                return false;
             var now = _now();
             if (_last != null && SameContent(_last, item)
                 && (_lastInQueue || now - _lastAt < _duplicateWindow))
@@ -55,9 +63,14 @@ public sealed class IslandQueue
 
             while (_items.Count >= _capacity)
             {
-                if (ReferenceEquals(_items.Dequeue(), _last)) _lastInQueue = false;
+                // Выбрасываем самое старое из самых неважных
+                int drop = 0;
+                for (int i = 1; i < _items.Count; i++)
+                    if (_items[i].Priority < _items[drop].Priority) drop = i;
+                if (ReferenceEquals(_items[drop], _last)) _lastInQueue = false;
+                _items.RemoveAt(drop);
             }
-            _items.Enqueue(item);
+            _items.Add(item);
             _last = item;
             _lastAt = now;
             _lastInQueue = true;
@@ -70,7 +83,14 @@ public sealed class IslandQueue
     {
         lock (_lock)
         {
-            if (!_items.TryDequeue(out item)) return false;
+            item = null;
+            if (_items.Count == 0) return false;
+            // Первый из самых важных: внутри одной важности порядок прихода сохраняется
+            int best = 0;
+            for (int i = 1; i < _items.Count; i++)
+                if (_items[i].Priority > _items[best].Priority) best = i;
+            item = _items[best];
+            _items.RemoveAt(best);
             if (ReferenceEquals(item, _last)) _lastInQueue = false;
             return true;
         }

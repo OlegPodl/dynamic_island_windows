@@ -525,6 +525,7 @@ public partial class IslandWindow : Window
                 Glyph = "",
                 OnClick = () => AppLauncher.Open(appId, title),
                 Duration = TrackNotificationDuration,
+                Priority = IslandPriority.Low,
             });
             return; // очередь сама переключит состояние
         }

@@ -20,6 +20,9 @@ public sealed class AppSettings
     /// <summary>Показывать уведомления других приложений.</summary>
     public bool ShowSystemNotifications { get; set; } = true;
 
+    /// <summary>Не показывать уведомления, пока открыто полноэкранное приложение (игра, видео, презентация). Статус Claude это не касается.</summary>
+    public bool QuietDuringFullscreen { get; set; } = true;
+
     /// <summary>Цвет текста пилюли, например "#FFFFFF".</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 
