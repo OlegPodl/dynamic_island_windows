@@ -294,7 +294,7 @@ public partial class IslandWindow : Window
         _claudeState = state;
         foreach (var (dot, _) in ClaudeDots())
         {
-            dot.Visibility = state == ClaudeState.None ? Visibility.Collapsed : Visibility.Visible;
+            dot.Visibility = AnimationPolicy.ClaudeDotVisible(state) ? Visibility.Visible : Visibility.Collapsed;
             dot.Fill = state switch
             {
                 ClaudeState.Waiting => ClaudeBlue,
@@ -315,7 +315,7 @@ public partial class IslandWindow : Window
 
     private static DoubleAnimation MakeClaudeBlink()
     {
-        var blink = new DoubleAnimation(1, 0.2, TimeSpan.FromMilliseconds(700))
+        var blink = new DoubleAnimation(1, AnimationPolicy.ClaudeBlinkMinOpacity, TimeSpan.FromMilliseconds(700))
         {
             AutoReverse = true,
             RepeatBehavior = RepeatBehavior.Forever,
@@ -335,9 +335,8 @@ public partial class IslandWindow : Window
     private void UpdateClaudeBlink()
     {
         Ellipse? target = null;
-        if (_claudeState == ClaudeState.Working && !Dormant)
-            foreach (var (dot, layer) in ClaudeDots())
-                if (layer == _currentLayer) target = dot;
+        foreach (var (dot, layer) in ClaudeDots())
+            if (AnimationPolicy.ClaudeDotBlinks(_claudeState, layer == _currentLayer, Dormant)) target = dot;
 
         if (target == _blinkingDot) return;
         if (_blinkingDot != null)
@@ -1164,9 +1163,9 @@ public partial class IslandWindow : Window
     /// <summary>Включает постоянные анимации и опрос загрузки только для видимого слоя и включённого экрана.</summary>
     private void RefreshAnimations()
     {
-        bool media = _currentLayer == CompactMediaLayer && !Dormant;
+        bool media = AnimationPolicy.MarqueeRuns(_currentLayer == CompactMediaLayer, Dormant);
         SetEqualizer(media && IsMusicPlaying);
-        SetMarquee(media);
+        SetMarquee(media); // остановка (сон, скрытие, другой слой) возвращает строку в начало
         UpdateLoadTimer();
         UpdateClaudeBlink();
     }
@@ -1213,7 +1212,6 @@ public partial class IslandWindow : Window
     private bool _marqueeRunning;
     private const double MarqueeSpeed = 30;     // пикселей в секунду
     private const double MarqueeGap = 40;       // как у MarqueeText2.Margin
-    private const int MarqueeCycles = 1; // один проход: название прочитано целиком, дальше строка стоит
 
     /// <summary>Бегущая строка в свёрнутом плеере. Крутится, только пока видна и текст не влезает.</summary>
     private void SetMarquee(bool run)
@@ -1221,7 +1219,7 @@ public partial class IslandWindow : Window
         if (run == _marqueeRunning) return;
         _marqueeRunning = run;
         MarqueeShift.BeginAnimation(TranslateTransform.XProperty, null);
-        MarqueeShift.X = 0;
+        MarqueeShift.X = AnimationPolicy.MarqueeStoppedOffset; // всегда в начало, а не где застала пауза
         MarqueeText2.Visibility = Visibility.Collapsed;
         MarqueeHost.OpacityMask = null;
         if (!run) return;
@@ -1247,12 +1245,11 @@ public partial class IslandWindow : Window
         double distance = textWidth + MarqueeGap;
         var scroll = TimeSpan.FromSeconds(distance / MarqueeSpeed);
         var pause = TimeSpan.FromSeconds(1.5);
-        // Не бесконечно: каждый кадр перерисовывает всё прозрачное окно (~1,5 мс CPU). Один проход — и стоим
-        // в начале строки до смены трека или следующего сворачивания пилюли.
+        // Постоянно, пока виден свёрнутый плеер (решение владельца). Кадров не чаще 30 в секунду:
+        // каждый кадр перерисовывает всё прозрачное окно (~1,5 мс CPU).
         var anim = new DoubleAnimationUsingKeyFrames
         {
-            RepeatBehavior = new RepeatBehavior(MarqueeCycles),
-            FillBehavior = FillBehavior.Stop, // по окончании X возвращается к 0 — это тот же кадр, что и -distance
+            RepeatBehavior = RepeatBehavior.Forever, // решение владельца (TV-21): крутится постоянно, пока видна
         };
         anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
         anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(pause)));

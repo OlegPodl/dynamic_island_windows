@@ -132,8 +132,9 @@
                     </StackPanel>
                 </Canvas>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Ellipse x:Name="ClaudeDotMedia" Width="8" Height="8" VerticalAlignment="Center"
-                             Margin="0,0,10,0" Visibility="Collapsed" />
+                    <!-- Кружок Claude отделён от полосок и обведён: белый «закончил» иначе читается как ещё одна полоска -->
+                    <Ellipse x:Name="ClaudeDotMedia" Width="9" Height="9" VerticalAlignment="Center"
+                             Margin="0,0,12,0" Visibility="Collapsed" Stroke="#B3000000" StrokeThickness="1.5" />
                     <Rectangle x:Name="Eq1" Style="{StaticResource EqBar}"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.35" /></Rectangle.RenderTransform></Rectangle>
                     <Rectangle x:Name="Eq2" Style="{StaticResource EqBar}"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.35" /></Rectangle.RenderTransform></Rectangle>
                     <Rectangle x:Name="Eq3" Style="{StaticResource EqBar}"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.35" /></Rectangle.RenderTransform></Rectangle>
