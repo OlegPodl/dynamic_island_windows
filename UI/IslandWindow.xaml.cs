@@ -557,6 +557,7 @@ public partial class IslandWindow : Window
         NextButton.IsEnabled = m?.CanNext ?? false;
         PlayPauseButton.IsEnabled = m?.CanPlayPause ?? false;
         MediaMenuButton.Visibility = HasSeveralSources ? Visibility.Visible : Visibility.Collapsed;
+        UpdateProgress();
     }
 
     private bool HasSeveralSources => (_mediaService?.Sessions.Count ?? 0) > 1;
@@ -706,6 +707,7 @@ public partial class IslandWindow : Window
         // Есть уведомления — справа счётчик, нет — загрузка ПК
         CompactLoad.Visibility = count > 0 ? Visibility.Collapsed : Visibility.Visible;
         UpdateLoadTimer();
+        UpdateProgress();
         HoverBellCount.Text = text;
         HoverBellBadge.Visibility = visibility;
         MediaBellCount.Text = text;
@@ -1168,6 +1170,7 @@ public partial class IslandWindow : Window
         SetEqualizer(media && IsMusicPlaying);
         SetMarquee(media); // остановка (сон, скрытие, другой слой) возвращает строку в начало
         UpdateLoadTimer();
+        UpdateProgress();
         UpdateClaudeBlink();
     }
 
@@ -1209,6 +1212,110 @@ public partial class IslandWindow : Window
     }
 
     private static readonly TimeSpan EqualizerRunTime = TimeSpan.FromSeconds(10);
+
+
+    // ---------- полоса прогресса трека (TV-24) ----------
+
+    // Таймер идёт только пока трек играет, раскрытый плеер виден и пилюля не спит; в остальных видах его нет
+    private DispatcherTimer? _progressTimer;
+    private bool _progressDragging;
+    private double _progressFraction;      // доля под курсором при перетаскивании
+    private (TimeSpan Position, DateTimeOffset At)? _progressSeek; // цель перемотки: следующий снимок может прийти со старой позицией
+
+    private void UpdateProgress()
+    {
+        var p = _media?.Progress;
+        bool show = p is { HasDuration: true };
+        MediaProgress.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        MediaProgress.Cursor = p is { CanSeek: true } ? Cursors.Hand : Cursors.Arrow;
+        bool tick = show && TrackProgress.ShouldTick(p!.IsPlaying, _currentLayer == MediaLayer, Dormant) && !_progressDragging;
+        if (tick)
+        {
+            _progressTimer ??= MakeProgressTimer();
+            if (!_progressTimer.IsEnabled) _progressTimer.Start();
+        }
+        else _progressTimer?.Stop();
+        RenderProgress();
+    }
+
+    private DispatcherTimer MakeProgressTimer()
+    {
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        t.Tick += (_, _) => RenderProgress();
+        return t;
+    }
+
+    private void RenderProgress()
+    {
+        var p = _media?.Progress;
+        if (p is not { HasDuration: true } || MediaProgress.Visibility != Visibility.Visible) return;
+        double f = _progressDragging ? _progressFraction : SeekAwareFraction(p);
+        MediaProgressFill.Width = Math.Max(0, f * MediaProgressTrack.ActualWidth);
+        var shown = TimeSpan.FromSeconds(p.Duration.TotalSeconds * f);
+        MediaElapsed.Text = TrackProgress.Format(shown);
+        MediaTotal.Text = TrackProgress.Format(p.Duration);
+    }
+
+    /// <summary>Первые секунды после перемотки показываем цель + ход часов: снимок, пришедший сразу, ещё может нести старую позицию.</summary>
+    private double SeekAwareFraction(TrackProgress p)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (_progressSeek is { } s && now - s.At >= TrackProgress.SeekHold) _progressSeek = null;
+        return p.DisplayFraction(now, _progressSeek?.Position, _progressSeek?.At ?? now);
+    }
+
+    private void ProgressTrack_SizeChanged(object sender, SizeChangedEventArgs e) => RenderProgress();
+
+    private double FractionAtMouse(MouseEventArgs e)
+    {
+        double w = MediaProgressTrack.ActualWidth;
+        return w <= 0 ? 0 : Math.Clamp(e.GetPosition(MediaProgressTrack).X / w, 0, 1);
+    }
+
+    private void Progress_Down(object sender, MouseButtonEventArgs e)
+    {
+        if (_media?.Progress is not { HasDuration: true, CanSeek: true }) return;
+        _progressDragging = true;
+        _progressFraction = FractionAtMouse(e);
+        MediaProgress.CaptureMouse();
+        _progressTimer?.Stop();
+        RenderProgress();
+        e.Handled = true;
+    }
+
+    private void Progress_Move(object sender, MouseEventArgs e)
+    {
+        if (!_progressDragging) return;
+        _progressFraction = FractionAtMouse(e);
+        RenderProgress();
+    }
+
+    private async void Progress_Up(object sender, MouseButtonEventArgs e)
+    {
+        if (!_progressDragging) return;
+        _progressFraction = FractionAtMouse(e);
+        _progressDragging = false;
+        MediaProgress.ReleaseMouseCapture();
+        e.Handled = true;
+        var p = _media?.Progress;
+        if (p == null || _mediaService == null) { UpdateProgress(); return; }
+        _progressSeek = (TimeSpan.FromSeconds(p.Duration.TotalSeconds * _progressFraction), DateTimeOffset.UtcNow); // показываем цель сразу
+        RenderProgress();
+        bool ok = false;
+        try { ok = await _mediaService.SeekAsync(_media?.Key, p.SeekTarget(_progressFraction)); }
+        catch (Exception ex) { Log.Write($"seek: {ex.Message}"); }
+        Log.Write($"seek: {_progressFraction:F2} -> {(ok ? "ok" : "refused")}");
+        if (!ok) _progressSeek = null; // источник отказал — возвращаем как было
+        UpdateProgress();
+    }
+
+    // Потеря захвата без отпускания кнопки (окно потеряло фокус): перетаскивание отменено
+    private void Progress_Lost(object sender, MouseEventArgs e)
+    {
+        if (!_progressDragging) return;
+        _progressDragging = false;
+        UpdateProgress();
+    }
 
     private bool _marqueeRunning;
     private const double MarqueeSpeed = 30;     // пикселей в секунду

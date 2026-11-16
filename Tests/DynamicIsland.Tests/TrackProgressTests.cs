@@ -64,3 +64,27 @@ public class TrackProgressTests
     public void Format_MinutesAndHours(int seconds, string expected) =>
         Assert.Equal(expected, TrackProgress.Format(TimeSpan.FromSeconds(seconds)));
 }
+
+/// <summary>TV-24: после перемотки показываем цель, а не пришедший следом снимок со старой позицией.</summary>
+public class TrackProgressSeekTests
+{
+    private static readonly DateTimeOffset T0 = new(2026, 11, 17, 12, 0, 0, TimeSpan.Zero);
+    private static TrackProgress Playing(int pos = 12) =>
+        new(TimeSpan.Zero, TimeSpan.FromSeconds(100), TimeSpan.FromSeconds(pos), T0, true, true);
+
+    [Fact]
+    public void JustAfterSeek_ShowsTarget_NotStaleSnapshot() =>
+        Assert.Equal(0.5, Playing(12).DisplayFraction(T0.AddSeconds(1), TimeSpan.FromSeconds(49), T0), 3); // 49 + 1 с хода
+
+    [Fact]
+    public void AfterHold_FallsBackToSnapshot() =>
+        Assert.Equal(0.2, Playing(12).DisplayFraction(T0.AddSeconds(8), TimeSpan.FromSeconds(49), T0.AddSeconds(-1) - TrackProgress.SeekHold), 3);
+
+    [Fact]
+    public void NoSeek_UsesSnapshot() =>
+        Assert.Equal(0.17, Playing(12).DisplayFraction(T0.AddSeconds(5), null, T0), 3);
+
+    [Fact]
+    public void Paused_TargetStands() =>
+        Assert.Equal(0.49, (Playing() with { IsPlaying = false }).DisplayFraction(T0.AddSeconds(2), TimeSpan.FromSeconds(49), T0), 3);
+}

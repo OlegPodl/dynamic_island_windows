@@ -36,7 +36,7 @@ public sealed class LocalApiServer : IDisposable
     private readonly string _pipeName;
     private readonly TimeSpan _readTimeout;
 
-    public LocalApiServer() : this(PipeName, DefaultReadTimeout) { }
+    public LocalApiServer() : this(BenchMode.Scoped(PipeName), DefaultReadTimeout) { }
 
     /// <summary>Для тестов: своё имя канала, чтобы не мешать запущенной пилюле.</summary>
     internal LocalApiServer(string pipeName, TimeSpan readTimeout)

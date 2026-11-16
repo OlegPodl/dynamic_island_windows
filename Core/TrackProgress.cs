@@ -8,6 +8,9 @@ namespace DynamicIsland.Core;
 /// </summary>
 public sealed record TrackProgress(TimeSpan Start, TimeSpan End, TimeSpan Position, DateTimeOffset UpdatedAt, bool IsPlaying, bool CanSeek)
 {
+    /// <summary>Сколько после перемотки держим показанную цель, пока не придёт снимок с новой позицией.</summary>
+    public static readonly TimeSpan SeekHold = TimeSpan.FromSeconds(3);
+
     public static readonly TrackProgress None = new(TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, DateTimeOffset.MinValue, false, false);
 
     public TimeSpan Duration => End > Start ? End - Start : TimeSpan.Zero;
@@ -28,6 +31,17 @@ public sealed record TrackProgress(TimeSpan Start, TimeSpan End, TimeSpan Positi
     /// <summary>Доля пройденного, 0..1.</summary>
     public double FractionAt(DateTimeOffset now) =>
         HasDuration ? Math.Clamp(PositionAt(now).TotalSeconds / Duration.TotalSeconds, 0, 1) : 0;
+
+    /// <summary>Доля для показа: в первые <see cref="SeekHold"/> после перемотки — цель + ход часов, дальше — по снимку.</summary>
+    public double DisplayFraction(DateTimeOffset now, TimeSpan? seekTarget, DateTimeOffset seekAt)
+    {
+        if (seekTarget is { } t && HasDuration && now >= seekAt && now - seekAt < SeekHold)
+        {
+            var pos = t + (IsPlaying ? now - seekAt : TimeSpan.Zero);
+            return Math.Clamp(pos.TotalSeconds / Duration.TotalSeconds, 0, 1);
+        }
+        return FractionAt(now);
+    }
 
     /// <summary>Куда перематывать при клике/перетаскивании на доле fraction (абсолютная позиция по часам трека).</summary>
     public TimeSpan SeekTarget(double fraction) =>

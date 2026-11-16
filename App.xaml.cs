@@ -52,7 +52,7 @@ public partial class App : Application
             args.SetObserved();
         };
 
-        _mutex = new Mutex(true, @"Local\DynamicIsland.SingleInstance", out _ownsMutex);
+        _mutex = new Mutex(true, BenchMode.Scoped(@"Local\DynamicIsland.SingleInstance"), out _ownsMutex);
         if (!_ownsMutex)
         {
             Shutdown();

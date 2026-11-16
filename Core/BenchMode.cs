@@ -13,6 +13,9 @@ public static class BenchMode
 
     public static bool IsOn => IsOnIn(Environment.GetEnvironmentVariable);
 
+    /// <summary>Стендовая копия живёт рядом с пилюлей владельца: свои имена мьютекса и канала.</summary>
+    public static string Scoped(string name) => IsOn ? name + ".Bench" : name;
+
     /// <summary>Для тестов: источник переменных окружения подставляется.</summary>
     public static bool IsOnIn(Func<string, string?> env)
     {
