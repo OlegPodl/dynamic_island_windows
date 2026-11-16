@@ -1,0 +1,45 @@
+using System;
+
+namespace DynamicIsland.Core;
+
+/// <summary>
+/// Позиция в треке для полосы прогресса (TV-24). Чистая математика без ввода-вывода: система отдаёт позицию
+/// редко (при смене состояния), между событиями её дорисовываем по часам — таймера в сервисе нет.
+/// </summary>
+public sealed record TrackProgress(TimeSpan Start, TimeSpan End, TimeSpan Position, DateTimeOffset UpdatedAt, bool IsPlaying, bool CanSeek)
+{
+    public static readonly TrackProgress None = new(TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, DateTimeOffset.MinValue, false, false);
+
+    public TimeSpan Duration => End > Start ? End - Start : TimeSpan.Zero;
+
+    /// <summary>Полоса показывается, только если длина известна (у прямых эфиров её нет).</summary>
+    public bool HasDuration => Duration > TimeSpan.Zero;
+
+    /// <summary>Позиция «сейчас»: пока играет — прибавляем время с последнего обновления; всегда внутри трека.</summary>
+    public TimeSpan PositionAt(DateTimeOffset now)
+    {
+        var pos = Position;
+        if (IsPlaying && now > UpdatedAt) pos += now - UpdatedAt;
+        if (pos < Start) pos = Start;
+        if (pos > End) pos = End;
+        return pos - Start;
+    }
+
+    /// <summary>Доля пройденного, 0..1.</summary>
+    public double FractionAt(DateTimeOffset now) =>
+        HasDuration ? Math.Clamp(PositionAt(now).TotalSeconds / Duration.TotalSeconds, 0, 1) : 0;
+
+    /// <summary>Куда перематывать при клике/перетаскивании на доле fraction (абсолютная позиция по часам трека).</summary>
+    public TimeSpan SeekTarget(double fraction) =>
+        Start + TimeSpan.FromSeconds(Duration.TotalSeconds * Math.Clamp(double.IsNaN(fraction) ? 0 : fraction, 0, 1));
+
+    /// <summary>Полоса двигается сама только пока трек играет, плеер раскрыт и виден, пилюля не спит.</summary>
+    public static bool ShouldTick(bool isPlaying, bool playerVisible, bool dormant) => isPlaying && playerVisible && !dormant;
+
+    /// <summary>«3:07» или «1:02:03».</summary>
+    public static string Format(TimeSpan t)
+    {
+        if (t < TimeSpan.Zero) t = TimeSpan.Zero;
+        return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
+    }
+}
