@@ -29,6 +29,9 @@ public sealed class MediaSnapshot
     public bool CanNext { get; init; }
     public bool CanPlayPause { get; init; }
 
+    /// <summary>Позиция в треке; null — длина неизвестна (прямой эфир) или источник её не отдаёт.</summary>
+    public TrackProgress? Progress { get; init; }
+
     public string TrackKey => $"{Key}|{Title}|{Artist}";
 }
 
@@ -89,6 +92,29 @@ public sealed class MediaService : IDisposable
     public Task TogglePlayPauseAsync(string? key = null) => Run(key, s => s.TryTogglePlayPauseAsync());
     public Task NextAsync(string? key = null) => Run(key, s => s.TrySkipNextAsync());
     public Task PreviousAsync(string? key = null) => Run(key, s => s.TrySkipPreviousAsync());
+
+    /// <summary>
+    /// Перемотка на абсолютную позицию по часам трека. Принимает только Start..End и только если источник разрешает
+    /// перемотку: чужое приложение не получит позицию вне трека. false — не перематывали.
+    /// </summary>
+    public async Task<bool> SeekAsync(string? key, TimeSpan absolutePosition)
+    {
+        key ??= Current?.Key;
+        if (key == null || !_sessionsByKey.TryGetValue(key, out var session)) return false;
+        var progress = Sessions.FirstOrDefault(x => x.Key == key)?.Progress;
+        if (!TimelineGuard.IsSeekAllowed(progress, absolutePosition)) return false;
+        try
+        {
+            bool ok = await session.TryChangePlaybackPositionAsync(absolutePosition.Ticks);
+            if (ok) QueueRefresh(); // свежая позиция вместо старой экстраполяции
+            return ok;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            return false;
+        }
+    }
 
     private async Task Run(string? key, Func<GlobalSystemMediaTransportControlsSession, IAsyncOperation<bool>> command)
     {
@@ -234,6 +260,10 @@ public sealed class MediaService : IDisposable
             }
 
             var controls = info?.Controls;
+            bool playing = info?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            var tl = session.GetTimelineProperties();
+            var progress = tl == null ? null : TimelineGuard.Build(tl.StartTime, tl.EndTime, tl.Position, tl.LastUpdatedTime,
+                playing, controls?.IsPlaybackPositionEnabled ?? false);
             return new RawMedia(
                 sessionKey,
                 appId,
@@ -241,10 +271,11 @@ public sealed class MediaService : IDisposable
                 title,
                 artist,
                 cover.Bytes,
-                info?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
+                playing,
                 controls?.IsPreviousEnabled ?? false,
                 controls?.IsNextEnabled ?? false,
-                controls?.IsPlayPauseToggleEnabled ?? controls?.IsPlayEnabled ?? false);
+                controls?.IsPlayPauseToggleEnabled ?? controls?.IsPlayEnabled ?? false,
+                progress);
         }
         catch
         {
@@ -296,7 +327,7 @@ public sealed class MediaService : IDisposable
     }
 
     private sealed record RawMedia(string Key, string AppId, string AppName, string Title, string Artist, byte[]? Cover,
-        bool IsPlaying, bool CanPrevious, bool CanNext, bool CanPlayPause)
+        bool IsPlaying, bool CanPrevious, bool CanNext, bool CanPlayPause, TrackProgress? Progress)
     {
         public string TrackKey => $"{Key}|{Title}|{Artist}";
     }
@@ -317,6 +348,7 @@ public sealed class MediaService : IDisposable
                 CanPrevious = r.CanPrevious,
                 CanNext = r.CanNext,
                 CanPlayPause = r.CanPlayPause,
+                Progress = r.Progress,
             }).ToList();
 
             foreach (var gone in _coverImages.Keys.Where(k => raws.All(r => r.Key != k)).ToList())
