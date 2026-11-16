@@ -65,3 +65,35 @@ public class CoverAccentTests
         Assert.True(a.HiB > a.HiR);
     }
 }
+
+public class CoverAccentDominantTests
+{
+    [Fact]
+    public void BlueBackgroundWithOrangeSpot_PicksTheLargerHue_NotGrayAverage()
+    {
+        var buf = new byte[256 * 4];
+        for (int i = 0; i < 256; i++)
+        {
+            bool orange = i < 64; // четверть — оранжевое пятно, остальное синее
+            buf[i * 4] = (byte)(orange ? 0 : 200); buf[i * 4 + 1] = (byte)(orange ? 165 : 90); buf[i * 4 + 2] = (byte)(orange ? 255 : 40); buf[i * 4 + 3] = 255;
+        }
+        var a = CoverAccent.Compute(buf);
+        Assert.NotNull(a);
+        Assert.True(a!.Value.HiB > a.Value.HiR);
+    }
+}
+
+public class CoverAccentHighlightTests
+{
+    [Fact]
+    public void LightHue_AccentNotLightenedBeyondNeed()
+    {
+        // жёлто-зелёный и так достаточно яркий на фоне: акцент остаётся на базовой светлоте, а не белеет
+        var (r, g, b) = CoverAccent.FromHsl(90 / 360.0, 0.9, 0.5);
+        var buf = new byte[256 * 4];
+        for (int i = 0; i < 256; i++) { buf[i * 4] = b; buf[i * 4 + 1] = g; buf[i * 4 + 2] = r; buf[i * 4 + 3] = 255; }
+        var a = CoverAccent.Compute(buf)!.Value;
+        var (_, _, l) = CoverAccent.ToHsl(a.HiR / 255.0, a.HiG / 255.0, a.HiB / 255.0);
+        Assert.InRange(l, CoverAccent.HighlightLightness - 0.02, CoverAccent.HighlightLightness + 0.02);
+    }
+}

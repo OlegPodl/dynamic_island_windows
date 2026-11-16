@@ -9,7 +9,7 @@ public readonly record struct CoverAccent(byte BgR, byte BgG, byte BgB, byte HiR
     public const int SampleSize = 16;
 
     /// <summary>Яркость фона: достаточно тёмная, чтобы белый текст читался (контраст ≥ 7:1 при любом оттенке).</summary>
-    public const double BackgroundLightness = 0.16;
+    public const double BackgroundLightness = 0.22;
     public const double HighlightLightness = 0.68;
 
     /// <summary>
@@ -18,7 +18,10 @@ public readonly record struct CoverAccent(byte BgR, byte BgG, byte BgB, byte HiR
     /// </summary>
     public static CoverAccent? Compute(ReadOnlySpan<byte> bgra)
     {
-        double wr = 0, wg = 0, wb = 0, wsum = 0;
+        // Доминирующий оттенок, а не среднее: синий фон с оранжевым пятном в среднем дал бы серый
+        const int Bins = 12;
+        Span<double> bw = stackalloc double[Bins], br_ = stackalloc double[Bins], bg_ = stackalloc double[Bins], bb_ = stackalloc double[Bins];
+        double wsum = 0;
         for (int i = 0; i + 3 < bgra.Length; i += 4)
         {
             if (bgra[i + 3] < 128) continue; // прозрачные пиксели
@@ -27,11 +30,14 @@ public readonly record struct CoverAccent(byte BgR, byte BgG, byte BgB, byte HiR
             if (max < 40 || min > 225) continue;
             double sat = (max - min) / (double)max;
             double w = sat * sat * (max / 255.0);
-            wr += r * w; wg += g * w; wb += b * w; wsum += w;
+            int bin = Math.Min(Bins - 1, (int)(ToHsl(r / 255.0, g / 255.0, b / 255.0).H * Bins));
+            bw[bin] += w; br_[bin] += r * w; bg_[bin] += g * w; bb_[bin] += b * w; wsum += w;
         }
         if (wsum < 0.5) return null; // меньше, чем у пары по-настоящему цветных пикселей
 
-        var (h, s, _) = ToHsl(wr / wsum / 255, wg / wsum / 255, wb / wsum / 255);
+        int best = 0;
+        for (int k = 1; k < Bins; k++) if (bw[k] > bw[best]) best = k;
+        var (h, s, _) = ToHsl(br_[best] / bw[best] / 255, bg_[best] / bw[best] / 255, bb_[best] / bw[best] / 255);
         if (s < 0.12) return null;
         var (br, bg, bb) = FromHsl(h, Math.Min(s, 0.6), BackgroundLightness);
         var bgLum = Luminance(br, bg, bb);
