@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace DynamicIsland.Core;
+
+/// <summary>Одна разрешённая команда быстрого запуска. Path — уже проверенный абсолютный путь к .exe.</summary>
+public sealed record LaunchCommand(string Id, string Title, string ExePath, IReadOnlyList<string> Args);
+
+/// <summary>
+/// Список команд для быстрого запуска (TV-28) из commands.json рядом с settings.json.
+/// Запускается только запись из списка и только по id: произвольной строки приложение не принимает.
+/// Все проверки здесь — чистая логика (диск и ярлыки подставляются), покрыта тестами.
+/// Честная граница: файл правит сам пользователь, и любой процесс того же пользователя может его
+/// переписать — но тогда он и без нас может запустить что угодно. Мы лишь не даём из файла сделать
+/// больше, чем «запустить этот .exe с этими аргументами»: никаких оболочек, UNC, ярлыков с аргументами.
+/// </summary>
+public static class CommandList
+{
+    public const int MaxFileBytes = 64 * 1024;
+    public const int MaxCommands = 50;
+    public const int MaxTitleLength = 60;
+    public const int MaxArgs = 16;
+    public const int MaxArgLength = 512;
+
+    private static readonly Regex IdPattern = new("^[a-z0-9_-]{1,32}$", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Разбор файла. Битый JSON или не массив — пусто. Плохие записи пропускаются (по одной), хорошие остаются.
+    /// </summary>
+    /// <param name="resolveLink">Целевой .exe ярлыка .lnk; null — не удалось. Аргументы ярлыка не используются.</param>
+    /// <param name="fileExists">Есть ли такой файл.</param>
+    /// <param name="onRejected">id (или «#n») и причина — для журнала.</param>
+    public static IReadOnlyList<LaunchCommand> Parse(string json, Func<string, string?> resolveLink,
+        Func<string, bool> fileExists, Action<string, string>? onRejected = null)
+    {
+        var result = new List<LaunchCommand>();
+        if (json == null || json.Length > MaxFileBytes) { onRejected?.Invoke("#file", "too big"); return result; }
+
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 8 }); }
+        catch (JsonException) { onRejected?.Invoke("#file", "bad json"); return result; }
+
+        using (doc)
+        {
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) { onRejected?.Invoke("#file", "not an array"); return result; }
+
+            int n = 0;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var el in doc.RootElement.EnumerateArray())
+            {
+                n++;
+                if (result.Count >= MaxCommands) { onRejected?.Invoke($"#{n}", "limit reached"); break; }
+                var (cmd, why) = ParseOne(el, resolveLink, fileExists);
+                string label = cmd?.Id ?? $"#{n}";
+                if (cmd == null) { onRejected?.Invoke(label, why!); continue; }
+                if (!seen.Add(cmd.Id)) { onRejected?.Invoke(label, "duplicate id"); continue; }
+                result.Add(cmd);
+            }
+        }
+        return result;
+    }
+
+    private static (LaunchCommand?, string?) ParseOne(JsonElement el, Func<string, string?> resolveLink, Func<string, bool> fileExists)
+    {
+        if (el.ValueKind != JsonValueKind.Object) return (null, "not an object");
+
+        string? id = Str(el, "id"), title = Str(el, "title"), path = Str(el, "path");
+        if (id == null || !IdPattern.IsMatch(id)) return (null, "bad id");
+        if (string.IsNullOrWhiteSpace(title) || title.Length > MaxTitleLength || HasControl(title)) return (null, "bad title");
+        if (path == null) return (null, "no path");
+
+        var args = new List<string>();
+        if (el.TryGetProperty("args", out var a))
+        {
+            if (a.ValueKind != JsonValueKind.Array) return (null, "args not an array");
+            foreach (var x in a.EnumerateArray())
+            {
+                if (x.ValueKind != JsonValueKind.String) return (null, "arg not a string");
+                var s = x.GetString()!;
+                if (args.Count >= MaxArgs || s.Length > MaxArgLength || HasControl(s)) return (null, "bad args");
+                args.Add(s);
+            }
+        }
+
+        var full = NormalizeLocalPath(path);
+        if (full == null) return (null, "path must be absolute local");
+
+        // Ярлык раскрываем в целевой .exe и проверяем уже цель: Process.Start без оболочки .lnk не запустит
+        if (full.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!fileExists(full)) return (null, "file not found");
+            var target = resolveLink(full);
+            full = target == null ? null : NormalizeLocalPath(target);
+            if (full == null) return (null, "link target unusable");
+        }
+
+        if (!full.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return (null, "only .exe");
+        if (!fileExists(full)) return (null, "file not found");
+
+        return (new LaunchCommand(id, title.Trim(), full, args), null);
+    }
+
+    /// <summary>Абсолютный локальный путь с диском. UNC, \\?\, \\.\, потоки (:), «..» и относительные пути — null.</summary>
+    internal static string? NormalizeLocalPath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || path.Length > 260 || HasControl(path)) return null;
+        if (path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal)) return null;
+        if (!Path.IsPathFullyQualified(path)) return null;
+        // после «C:» двоеточий быть не должно (альтернативные потоки файла)
+        if (path.IndexOf(':', 2) >= 0) return null;
+        if (path.Split('\\', '/').Any(p => p == "..")) return null;
+        try { return Path.GetFullPath(path); }
+        catch { return null; }
+    }
+
+    private static string? Str(JsonElement el, string name) =>
+        el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static bool HasControl(string s) => s.Any(char.IsControl);
+}
