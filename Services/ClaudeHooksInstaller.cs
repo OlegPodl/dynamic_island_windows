@@ -30,13 +30,53 @@ internal static class ClaudeHooksInstaller
 
     private static readonly string[] Events = { "UserPromptSubmit", "PostToolUse", "Notification", "Stop", "SessionEnd" };
 
+    /// <summary>В settings.json уже есть чужой statusLine — не перезаписан.</summary>
+    public const int HasOtherStatusLine = 3;
+
     /// <param name="settingsPath">Путь к settings.json; по умолчанию %USERPROFILE%\.claude\settings.json.</param>
     /// <param name="command">Команда хука; по умолчанию — быстрый клиент рядом с exe.</param>
     public static int Install(string? settingsPath = null, string? command = null)
     {
+        string? cmd;
+        try { cmd = command ?? DefaultCommand(); }
+        catch (Exception ex)
+        {
+            Log.Write($"claude hooks install failed: {ex.Message}");
+            Console.Error.WriteLine($"Не удалось прописать хуки: {ex.Message}");
+            return Failed;
+        }
+        return Apply(settingsPath, root => Merge(root, cmd, out var error) ? (Ok, null) : (InvalidSettings, error),
+            $"claude hooks installed: {cmd}");
+    }
+
+    /// <summary>
+    /// Прописывает statusLine, который отправляет пилюле лимит подписки. Только если своего statusLine у пользователя нет
+    /// (или он уже наш — тогда обновляется путь). Чужой не трогаем: возвращается HasOtherStatusLine.
+    /// </summary>
+    public static int InstallStatusLine(string? settingsPath = null, string? command = null)
+    {
+        string cmd;
+        try { cmd = command ?? DefaultStatusLineCommand(); }
+        catch (Exception ex)
+        {
+            Log.Write($"claude statusLine install failed: {ex.Message}");
+            Console.Error.WriteLine($"Не удалось прописать statusLine: {ex.Message}");
+            return Failed;
+        }
+        return Apply(settingsPath, root => MergeStatusLine(root, cmd), $"claude statusLine installed: {cmd}");
+    }
+
+    private static string DefaultStatusLineCommand()
+    {
+        var hookExe = Path.Combine(AppContext.BaseDirectory, "DynamicIsland.Hook.exe");
+        var exe = File.Exists(hookExe) ? hookExe : Environment.ProcessPath ?? throw new InvalidOperationException("no process path");
+        return QuotePath(exe) + " statusline";
+    }
+
+    private static int Apply(string? settingsPath, Func<JsonObject, (int Code, string? Error)> mutate, string okLog)
+    {
         try
         {
-            command ??= DefaultCommand();
             var path = settingsPath ?? Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json");
 
@@ -65,15 +105,16 @@ internal static class ClaudeHooksInstaller
                     }
                     catch (JsonException ex)
                     {
-                        return Refuse(path, $"не удалось разобрать JSON ({ex.Message})");
+                        return Refuse(path, $"не удалось разобрать JSON ({ex.Message})", InvalidSettings);
                     }
                     if (parsed is not JsonObject obj)
-                        return Refuse(path, "ожидался JSON-объект");
+                        return Refuse(path, "ожидался JSON-объект", InvalidSettings);
                     root = obj;
                 }
 
-                if (!Merge(root, command, out var error))
-                    return Refuse(path, error!);
+                var (code, error) = mutate(root);
+                if (code != Ok)
+                    return Refuse(path, error!, code);
 
                 // Резервная копия — только первая (исходный файл пользователя), дальше не перетираем
                 var backup = path + BackupSuffix;
@@ -82,28 +123,49 @@ internal static class ClaudeHooksInstaller
 
                 if (WriteAtomic(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), original))
                 {
-                    Log.Write($"claude hooks installed into {path}: {command}");
+                    Log.Write($"{okLog} -> {path}");
                     return Ok;
                 }
-                Log.Write($"claude hooks: {path} changed while merging, retry {attempt}");
+                Log.Write($"claude settings: {path} changed while merging, retry {attempt}");
             }
-            Log.Write($"claude hooks: {path} keeps changing, gave up after {MaxMergeAttempts} attempts");
+            Log.Write($"claude settings: {path} keeps changing, gave up after {MaxMergeAttempts} attempts");
             Console.Error.WriteLine($"{path} всё время меняется (Claude Code пишет в него?) — попробуйте ещё раз");
             return Failed;
         }
         catch (Exception ex)
         {
-            Log.Write($"claude hooks install failed: {ex.Message}");
-            Console.Error.WriteLine($"Не удалось прописать хуки: {ex.Message}");
+            Log.Write($"claude settings write failed: {ex.Message}");
+            Console.Error.WriteLine($"Не удалось записать настройки Claude: {ex.Message}");
             return Failed;
         }
     }
 
-    private static int Refuse(string path, string reason)
+    /// <summary>statusLine: нет — пишем; наш — заменяем (путь мог смениться); чужой или неожиданной формы — отказ.</summary>
+    internal static (int Code, string? Error) MergeStatusLine(JsonObject root, string command)
     {
-        Log.Write($"claude hooks: {path}: {reason}; file left untouched");
+        var existing = root["statusLine"];
+        if (existing != null && !IsOurStatusLine(existing))
+            return (HasOtherStatusLine, "уже есть свой statusLine; добавьте в его скрипт вызов DynamicIsland.Hook.exe statusline");
+        root["statusLine"] = new JsonObject { ["type"] = "command", ["command"] = command };
+        return (Ok, null);
+    }
+
+    internal static bool IsOurStatusLine(JsonNode? node)
+    {
+        if (node is not JsonObject h || (string?)h["type"] is not "command") return false;
+        if (h["command"] is not JsonValue v || !v.TryGetValue<string>(out var cmd)) return false;
+        return OurStatusLine.IsMatch(cmd);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex OurStatusLine = new(
+        @"\A""[^""]*[/\\](DynamicIsland\.Hook\.exe|DynamicIsland\.exe)"" statusline\z",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private static int Refuse(string path, string reason, int code)
+    {
+        Log.Write($"claude settings: {path}: {reason}; file left untouched");
         Console.Error.WriteLine($"{path}: {reason}; файл не изменён");
-        return InvalidSettings;
+        return code;
     }
 
     private static string DefaultCommand()

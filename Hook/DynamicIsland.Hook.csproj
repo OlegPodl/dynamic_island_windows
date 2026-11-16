@@ -22,6 +22,8 @@
     <Compile Include="..\Core\HookEvent.cs" Link="HookEvent.cs" />
     <Compile Include="..\Core\ApiClient.cs" Link="ApiClient.cs" />
     <Compile Include="..\Core\Log.cs" Link="Log.cs" />
+    <Compile Include="..\Core\UsageLimits.cs" Link="UsageLimits.cs" />
+    <Compile Include="..\Core\StatusLineCommand.cs" Link="StatusLineCommand.cs" />
     <Compile Include="..\Core\NativeSearchPath.cs" Link="NativeSearchPath.cs" />
   </ItemGroup>
 

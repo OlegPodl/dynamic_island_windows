@@ -9,6 +9,7 @@ namespace DynamicIsland.Hook;
 
 /// <summary>
 ///   DynamicIsland.Hook.exe                    — хук Claude Code (JSON события в stdin)
+///   DynamicIsland.Hook.exe statusline         — строка статуса Claude Code (JSON сессии в stdin)
 ///   DynamicIsland.Hook.exe notify "Заголовок" ["Текст"] ["Приложение"]
 /// Всегда завершается быстро; если пилюля не запущена, просто выходит.
 /// </summary>
@@ -19,6 +20,10 @@ internal static class Program
         // notify: коды выхода те же, что у DynamicIsland.exe notify (ApiClient.Notify)
         if (args.Length > 0 && args[0].Equals("notify", StringComparison.OrdinalIgnoreCase))
             return ApiClient.Notify(args);
+
+        // statusline: строка статуса Claude Code, заодно отправляет пилюле лимит подписки (TV-29)
+        if (args.Length > 0 && args[0].Equals("statusline", StringComparison.OrdinalIgnoreCase))
+            return StatusLineCommand.Run();
 
         try
         {

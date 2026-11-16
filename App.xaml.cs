@@ -30,6 +30,12 @@ public partial class App : Application
     /// <summary>Общая очередь: сюда будут писать все источники (медиа, уведомления, Claude).</summary>
     public static IslandQueue Queue { get; } = new();
 
+    /// <summary>Последний лимит подписки Claude от statusLine; null — данных нет (сессия Claude Code не работает). Окна, которые уже сбросились, UI отбрасывает через Fresh(now).</summary>
+    public static UsageSnapshot? Usage { get; private set; }
+
+    /// <summary>Пришёл новый лимит. Вызывается НЕ в UI-потоке: в UI переходить через Dispatcher.</summary>
+    public static event Action<UsageSnapshot?>? UsageChanged;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -149,6 +155,12 @@ public partial class App : Application
                 // hwnd и не больше 16 pid — в LocalApiMessages (покрыто тестами)
                 var (hwnd, pids) = LocalApiMessages.ToClaudeOrigin(msg);
                 _claude?.HandleHook(ev, hwnd, pids);
+            }
+            else if (type == "usage")
+            {
+                // Лимит подписки от «statusline»; рамки проверяются здесь заново — канал открыт любому процессу пользователя
+                Usage = UsageLimits.FromMessage(msg, DateTimeOffset.UtcNow);
+                UsageChanged?.Invoke(Usage);
             }
             else if (type == "notify")
             {

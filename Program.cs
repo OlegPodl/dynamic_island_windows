@@ -24,6 +24,8 @@ public static class Program
                     return LocalApiClient.SendClaudeHook();
                 case "notify":
                     return LocalApiClient.SendNotify(args);
+                case "statusline":
+                    return Core.StatusLineCommand.Run();
                 case "install-claude-hooks":
                     return ClaudeHooksInstaller.Install();
             }
