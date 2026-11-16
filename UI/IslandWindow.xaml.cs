@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using DynamicIsland.Core;
@@ -539,6 +540,7 @@ public partial class IslandWindow : Window
     {
         var m = _media;
         CompactCoverBrush.ImageSource = m?.Cover;
+        ApplyCoverAccent(m?.Cover);
         MediaCoverBrush.ImageSource = m?.Cover;
         MediaApp.Text = m?.AppName ?? "";
         MediaTitle.Text = string.IsNullOrEmpty(m?.Title) ? "Нет названия" : m!.Title;
@@ -1315,6 +1317,46 @@ public partial class IslandWindow : Window
         if (!_progressDragging) return;
         _progressDragging = false;
         UpdateProgress();
+    }
+
+    // ---------- цвет пилюли от обложки (TV-25) ----------
+    // Считается один раз на смену обложки (уменьшенная копия 16×16), кисти заморожены, анимации нет.
+
+    private ImageSource? _accentFor;
+    private Brush? _pillDefaultBackground;
+
+    private void ApplyCoverAccent(ImageSource? cover)
+    {
+        if (ReferenceEquals(cover, _accentFor) && (cover != null || _pillDefaultBackground == null)) return;
+        _accentFor = cover;
+        _pillDefaultBackground ??= Pill.Background;
+        CoverAccent? accent = null;
+        try { if (cover is BitmapSource src) accent = CoverAccent.Compute(SamplePixels(src)); }
+        catch (Exception ex) { Log.Write($"accent: {ex.Message}"); }
+
+        if (accent is { } a)
+        {
+            var hi = Frozen(Color.FromRgb(a.HiR, a.HiG, a.HiB));
+            Pill.Background = Frozen(Color.FromArgb(0xEB, a.BgR, a.BgG, a.BgB));
+            foreach (var bar in new[] { Eq1, Eq2, Eq3, Eq4 }) bar.Fill = hi;
+            MediaProgressFill.Background = hi;
+        }
+        else
+        {
+            Pill.Background = _pillDefaultBackground;
+            foreach (var bar in new[] { Eq1, Eq2, Eq3, Eq4 }) bar.ClearValue(System.Windows.Shapes.Shape.FillProperty);
+            MediaProgressFill.Background = Brushes.White;
+        }
+    }
+
+    private static byte[] SamplePixels(BitmapSource src)
+    {
+        int n = CoverAccent.SampleSize;
+        var scaled = new TransformedBitmap(src, new ScaleTransform(n / (double)src.PixelWidth, n / (double)src.PixelHeight));
+        var conv = new FormatConvertedBitmap(scaled, PixelFormats.Bgra32, null, 0);
+        var buf = new byte[conv.PixelWidth * conv.PixelHeight * 4];
+        conv.CopyPixels(buf, conv.PixelWidth * 4, 0);
+        return buf;
     }
 
     private bool _marqueeRunning;
