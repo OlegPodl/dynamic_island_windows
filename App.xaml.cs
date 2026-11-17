@@ -20,6 +20,7 @@ public partial class App : Application
     private AudioOutputService? _audio;
     private SystemHudService? _hud;
     private PowerAlertsService? _powerAlerts;
+    private BtBatteryService? _btBattery;
     private ClipboardHistoryService? _clipboard;
     private IslandWindow? _island;
     private SettingsWindow? _settingsWindow;
@@ -33,6 +34,9 @@ public partial class App : Application
 
     /// <summary>История буфера обмена (TV-41). Copy(id) звать ТОЛЬКО из клика пользователя по записи.</summary>
     public ClipboardHistoryService? ClipHistory => _clipboard;
+
+    /// <summary>Подключённые Bluetooth-устройства и их заряд (TV-42): Devices, Changed (UI-поток).</summary>
+    public BtBatteryService? BtBattery => _btBattery;
 
     /// <summary>Скрыта ли пилюля (горячая клавиша, трей).</summary>
     public PillVisibility Pill { get; } = new();
@@ -106,6 +110,8 @@ public partial class App : Application
         _hud = new SystemHudService(Dispatcher);
         _hud.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _powerAlerts = new PowerAlertsService(Queue, () => Settings.ShowPowerAlerts, Dispatcher);
+        _btBattery = new BtBatteryService(Queue, () => Settings.ShowPowerAlerts, Dispatcher);
+        _btBattery.Start();
         _powerAlerts.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _clipboard = new ClipboardHistoryService(Dispatcher, Settings.ClipboardHistorySize);
         _clipboard.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.ClipboardHistoryEnabled);
@@ -215,6 +221,7 @@ public partial class App : Application
         _hotkey?.Dispose();
         _hud?.Dispose();
         _powerAlerts?.Dispose();
+        _btBattery?.Dispose();
         _clipboard?.Dispose();
         _tray?.Dispose();
         _media?.Dispose();
