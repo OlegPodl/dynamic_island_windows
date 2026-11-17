@@ -50,6 +50,7 @@ public partial class SettingsWindow : Window
         SystemNotifBox.IsChecked = settings.ShowSystemNotifications;
         QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
         PowerAlertsBox.IsChecked = settings.ShowPowerAlerts;
+        GamepadBox.IsChecked = settings.GamepadBatteryEnabled;
         ClipboardBox.IsChecked = settings.ClipboardHistoryEnabled;
         ClipSizeSlider.Value = Math.Clamp(settings.ClipboardHistorySize, 5, 50);
         ClipSizeValue.Text = ((int)ClipSizeSlider.Value).ToString();
@@ -119,6 +120,12 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.ShowPowerAlerts = PowerAlertsBox.IsChecked == true; // сервис читает настройку при каждом событии
+    }
+
+    private void Gamepad_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.GamepadBatteryEnabled = GamepadBox.IsChecked == true; // сервис читает настройку при каждом опросе
     }
 
     // Выключение истории очищает её (SetEnabled(false)): хранить то, что больше не ведём, незачем
