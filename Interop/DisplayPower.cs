@@ -39,10 +39,11 @@ internal static class DisplayPower
     {
         if (msg != WM_POWERBROADCAST || wParam.ToInt32() != PBT_POWERSETTINGCHANGE || lParam == IntPtr.Zero)
             return null;
-        // Читаем поля по отдельности и проверяем длину: честное сообщение не заставит читать за его пределы.
-        // От мусорного адреса в чужом SendMessage это не спасает, но так может и просто убить процесс тот же пользователь.
-        if (Marshal.PtrToStructure<Guid>(lParam) != GUID_CONSOLE_DISPLAY_STATE) return null;
-        if (Marshal.ReadInt32(lParam, DataLengthOffset) < sizeof(int)) return null;
-        return Marshal.ReadInt32(lParam, DataOffset) != 0; // 0 — выключен, 1 — включён, 2 — затемнён
+        // Сообщение может прислать и чужой процесс с мусорным lParam — читаем безопасно (SafeMemory), не падаем
+        var buf = new byte[DataOffset + sizeof(int)];
+        if (!SafeMemory.TryRead(lParam, buf)) return null;
+        if (new Guid(buf.AsSpan(0, 16)) != GUID_CONSOLE_DISPLAY_STATE) return null;
+        if (BitConverter.ToInt32(buf, DataLengthOffset) < sizeof(int)) return null;
+        return BitConverter.ToInt32(buf, DataOffset) != 0; // 0 — выключен, 1 — включён, 2 — затемнён
     }
 }
