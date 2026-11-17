@@ -76,6 +76,17 @@ public class Tv30uiTests
     }
 
     [Fact]
+    public void Startup_StillRepositionsAfterHwndCreated()
+    {
+        // Регрессия 1329283: Reposition() в OnSourceInitialized был заменён вызовом RelayoutPip, и окно не получало HWND-размер/topmost
+        var cs = Src("UI", "IslandWindow.xaml.cs");
+        int a = cs.IndexOf("private void OnSourceInitialized", StringComparison.Ordinal);
+        int b = cs.IndexOf("private IntPtr WndProc", StringComparison.Ordinal);
+        Assert.True(a > 0 && b > a);
+        Assert.Contains("Reposition();", cs.Substring(a, b - a));
+    }
+
+    [Fact]
     public void App_AttachesWatcher_AndHostHasNoPollingTimer()
     {
         Assert.Contains("_island.AttachPip(new PipWatcher());", Src("App.xaml.cs"));

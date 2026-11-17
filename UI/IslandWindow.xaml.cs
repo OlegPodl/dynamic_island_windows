@@ -142,7 +142,7 @@ public partial class IslandWindow : Window
         if (_powerNotify == IntPtr.Zero)
             Log.Write($"display power notify not registered (err {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}): no pause when screen is off");
 
-        if (_pipHost != null) RelayoutPip();
+        Reposition();
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
