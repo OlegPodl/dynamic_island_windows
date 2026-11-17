@@ -20,6 +20,7 @@ public partial class App : Application
     private AudioOutputService? _audio;
     private SystemHudService? _hud;
     private PowerAlertsService? _powerAlerts;
+    private ClipboardHistoryService? _clipboard;
     private IslandWindow? _island;
     private SettingsWindow? _settingsWindow;
     private GlobalHotkey? _hotkey;
@@ -29,6 +30,9 @@ public partial class App : Application
 
     /// <summary>HUD громкости/микрофона/яркости (TV-39): подписывайтесь на Shown, приходит в UI-потоке.</summary>
     public SystemHudService? Hud => _hud;
+
+    /// <summary>История буфера обмена (TV-41). Copy(id) звать ТОЛЬКО из клика пользователя по записи.</summary>
+    public ClipboardHistoryService? ClipHistory => _clipboard;
 
     /// <summary>Скрыта ли пилюля (горячая клавиша, трей).</summary>
     public PillVisibility Pill { get; } = new();
@@ -103,6 +107,8 @@ public partial class App : Application
         _hud.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _powerAlerts = new PowerAlertsService(Queue, () => Settings.ShowPowerAlerts, Dispatcher);
         _powerAlerts.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
+        _clipboard = new ClipboardHistoryService(Dispatcher, Settings.ClipboardHistorySize);
+        _clipboard.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.ClipboardHistoryEnabled);
         _hotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _hotkey.Pressed += TogglePill;
         // В стендовом режиме Set сам откажет и запишет причину (её покажут настройки)
@@ -207,6 +213,7 @@ public partial class App : Application
         _hotkey?.Dispose();
         _hud?.Dispose();
         _powerAlerts?.Dispose();
+        _clipboard?.Dispose();
         _tray?.Dispose();
         _media?.Dispose();
         _audio?.Dispose();

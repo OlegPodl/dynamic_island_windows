@@ -26,6 +26,12 @@ public sealed class AppSettings
     /// <summary>Сообщения о зарядке, низком заряде и подключении Bluetooth-наушников (TV-40).</summary>
     public bool ShowPowerAlerts { get; set; } = true;
 
+    /// <summary>История буфера обмена в пилюле (TV-41): только текст, только в памяти. Выключено — буфер не читается вообще.</summary>
+    public bool ClipboardHistoryEnabled { get; set; } = true;
+
+    /// <summary>Сколько последних копий помнить (1..50).</summary>
+    public int ClipboardHistorySize { get; set; } = 10;
+
     /// <summary>Цвет текста пилюли, например "#FFFFFF".</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 
