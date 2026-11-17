@@ -19,6 +19,8 @@ public class Tv43uiTests
         Assert.Contains("x:Name=\"GamepadBox\"", x);
         Assert.Contains("Checked=\"Gamepad_Changed\"", x);
         Assert.Contains("AutomationProperties.Name=\"Заряд геймпада\"", x);
+        Assert.Contains("расширенный режим до переподключения", x);   // подпись честная: чтение переключает режим DS4
+        Assert.DoesNotContain("ничего не пишем", x);
         var s = Src("UI", "SettingsWindow.xaml.cs");
         Assert.Contains("GamepadBox.IsChecked = settings.GamepadBatteryEnabled", s);       // читаем в окно
         Assert.Contains("_settings.GamepadBatteryEnabled = GamepadBox.IsChecked == true", s); // пишем из окна

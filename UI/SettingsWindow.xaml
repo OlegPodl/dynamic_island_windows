@@ -374,7 +374,7 @@
                           AutomationProperties.Name="Заряд геймпада" />
                 <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                     <TextBlock Text="Заряд геймпада" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Показывать заряд DualShock 4 рядом с наушниками; читаем только заряд, на геймпад ничего не пишем" Style="{StaticResource Caption}" />
+                    <TextBlock Text="Показывать заряд DualShock 4. Чтобы прочитать заряд, геймпад переводится в расширенный режим до переподключения; в некоторых играх без Steam или DS4Windows он может не работать" Style="{StaticResource Caption}" />
                 </StackPanel>
             </DockPanel>
         </Border>
