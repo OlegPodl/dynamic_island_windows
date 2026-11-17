@@ -158,8 +158,12 @@
                     <TextBlock x:Name="ClockText" FontSize="28" FontWeight="SemiBold"
                                VerticalAlignment="Center" />
                 </StackPanel>
-                <TextBlock x:Name="DateText" Grid.Column="1" FontSize="13" Opacity="0.7"
-                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0">
+                    <TextBlock x:Name="DateText" FontSize="13" Opacity="0.7" HorizontalAlignment="Right" />
+                    <!-- Лимит подписки Claude (TV-29ui): виден только когда есть свежие данные, «нет данных» не рисуем как 0% -->
+                    <TextBlock x:Name="UsageText" FontSize="11" Opacity="0.6" HorizontalAlignment="Right" Visibility="Collapsed"
+                               AutomationProperties.Name="Лимит подписки Claude" />
+                </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                 <Button AutomationProperties.AutomationId="HoverAudioButton" AutomationProperties.Name="Аудиовыход" x:Name="HoverAudioButton" Style="{StaticResource IslandButton}" Click="Audio_Click" ToolTip="Аудиовыход">
                     <TextBlock x:Name="HoverAudioGlyph" Text="&#xE7F5;" />

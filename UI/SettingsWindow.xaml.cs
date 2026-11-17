@@ -117,6 +117,25 @@ public partial class SettingsWindow : Window
         _settings.QuietDuringFullscreen = QuietFullscreenBox.IsChecked == true;
     }
 
+    // ---------- лимит подписки (TV-29ui) ----------
+    // statusLine в settings.json Claude Code прописывается ТОЛЬКО по этой кнопке (решение владельца): ни при старте, ни из API.
+
+    private void StatusLine_Click(object sender, RoutedEventArgs e)
+    {
+        int code;
+        try { code = ClaudeHooksInstaller.InstallStatusLine(); }
+        catch (Exception ex) { Log.Write($"statusLine install failed: {ex.Message}"); code = ClaudeHooksInstaller.Failed; }
+        StatusLineHint.Text = StatusLineMessage(code);
+    }
+
+    internal static string StatusLineMessage(int code) => code switch
+    {
+        ClaudeHooksInstaller.Ok => "Готово. Лимит появится в пилюле после следующего ответа Claude Code",
+        ClaudeHooksInstaller.HasOtherStatusLine => "В Claude Code уже настроена своя строка статуса — не трогаем",
+        ClaudeHooksInstaller.InvalidSettings => "settings.json Claude Code не разобрать — оставлен как есть",
+        _ => "Не удалось записать настройки Claude Code — подробности в журнале",
+    };
+
     // ---------- быстрый запуск (TV-28ui) ----------
     // Run вызывается ТОЛЬКО отсюда, из клика по кнопке команды: ни LocalApi, ни уведомления, ни хуки его не зовут.
     // Тикающих таймеров нет — список читается при открытии окна и по кнопке «Обновить».

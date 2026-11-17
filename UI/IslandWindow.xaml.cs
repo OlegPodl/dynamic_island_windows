@@ -117,6 +117,7 @@ public partial class IslandWindow : Window
 
         SourceInitialized += OnSourceInitialized;
         Closed += OnClosed;
+        App.UsageChanged += OnUsageChanged;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;
     }
@@ -210,6 +211,7 @@ public partial class IslandWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        App.UsageChanged -= OnUsageChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         DisplayPower.Unregister(_powerNotify);
@@ -1071,7 +1073,27 @@ public partial class IslandWindow : Window
         var now = DateTime.Now;
         ClockText.Text = now.ToString("HH:mm", CultureInfo.CurrentCulture);
         DateText.Text = now.ToString("ddd, d MMMM", CultureInfo.CurrentCulture);
+        UpdateUsage();
     }
+
+    /// <summary>
+    /// Лимит подписки Claude в раскрытой пилюле. Без своих таймеров: обновляется вместе с часами (они и так тикают при наведении)
+    /// и по событию UsageChanged. Нет свежих данных (null или окно сбросилось) — строка скрыта, а не «0%».
+    /// </summary>
+    private void UpdateUsage()
+    {
+        try
+        {
+            var u = App.Usage?.Fresh(DateTimeOffset.UtcNow);
+            if (u == null) { UsageText.Visibility = Visibility.Collapsed; return; }
+            var text = UsageLimits.FormatLine(u);
+            if (UsageText.Text != text) UsageText.Text = text;
+            UsageText.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex) { Log.Write($"usage ui failed: {ex.Message}"); }
+    }
+
+    private void OnUsageChanged(UsageSnapshot? _) => Dispatcher.BeginInvoke(new Action(UpdateUsage));
 
     // ---------- анимации ----------
 
