@@ -165,6 +165,7 @@
                                AutomationProperties.Name="Лимит подписки Claude" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Button AutomationProperties.AutomationId="HoverPlayerButton" AutomationProperties.Name="К плееру" x:Name="HoverPlayerButton" Style="{StaticResource IslandButton}" Content="&#xE768;" Visibility="Collapsed" Click="ToPlayer_Click" ToolTip="К плееру" />
                 <Button AutomationProperties.AutomationId="HoverAudioButton" AutomationProperties.Name="Аудиовыход" x:Name="HoverAudioButton" Style="{StaticResource IslandButton}" Click="Audio_Click" ToolTip="Аудиовыход">
                     <TextBlock x:Name="HoverAudioGlyph" Text="&#xE7F5;" />
                 </Button>
@@ -245,6 +246,7 @@
                         Visibility="Collapsed" Click="Claude_Click" ToolTip="Открыть Claude">
                     <Ellipse x:Name="ClaudeDotPlayer" Width="10" Height="10" />
                 </Button>
+                <Button AutomationProperties.AutomationId="MediaHomeButton" AutomationProperties.Name="На главный экран" x:Name="MediaHomeButton" Style="{StaticResource IslandButton}" Content="&#xE80F;" Click="Home_Click" ToolTip="На главный экран: часы, дата, лимит" />
 <Button AutomationProperties.AutomationId="MediaAudioButton" AutomationProperties.Name="Аудиовыход" x:Name="MediaAudioButton" Style="{StaticResource IslandButton}" Click="Audio_Click" ToolTip="Аудиовыход">
                     <TextBlock x:Name="MediaAudioGlyph" Text="&#xE7F5;" />
                 </Button>

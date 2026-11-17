@@ -945,6 +945,7 @@ public partial class IslandWindow : Window
     {
         _state = IslandState.Compact;
         _screens.Reset();
+        _homeOverMedia = false; // новое раскрытие — снова плеер
         _clockTimer.Stop();
         if (IsMusicPlaying)
         {
@@ -985,20 +986,35 @@ public partial class IslandWindow : Window
                 return;
         }
 
-        // Главный экран: плеер, если есть медиа, иначе часы
-        if (_media != null)
+        // Главный экран: плеер, если есть медиа и не выбран «домой», иначе часы/дата/лимит
+        bool hasMedia = _media != null;
+        double extra = hasMedia ? MainScreen.SwitchButtonExtraWidth : 0; // место под кнопку перехода плеер <-> главный
+        if (MainScreen.ShowPlayer(hasMedia, _homeOverMedia))
         {
             _clockTimer.Stop();
             ShowLayer(MediaLayer);
-            AnimateTo(HasSeveralSources ? new Size(MediaSize.Width + MediaMenuExtraWidth, MediaSize.Height) : MediaSize);
+            AnimateTo(new Size(MediaSize.Width + extra + (HasSeveralSources ? MediaMenuExtraWidth : 0), MediaSize.Height));
         }
         else
         {
             UpdateClock();
             _clockTimer.Start();
+            HoverPlayerButton.Visibility = hasMedia ? Visibility.Visible : Visibility.Collapsed;
             ShowLayer(HoverLayer);
-            AnimateTo(HoverSize);
+            AnimateTo(new Size(HoverSize.Width + extra, HoverSize.Height));
         }
+    }
+
+    /// <summary>Выбор «главный экран вместо плеера» живёт, пока пилюля раскрыта; новое раскрытие — снова плеер.</summary>
+    private bool _homeOverMedia;
+
+    private void Home_Click(object sender, RoutedEventArgs e) => SwitchMain(true);
+    private void ToPlayer_Click(object sender, RoutedEventArgs e) => SwitchMain(false);
+
+    private void SwitchMain(bool home)
+    {
+        try { _homeOverMedia = home; GoHover(); }
+        catch (Exception ex) { Log.Write($"switch main failed: {ex.Message}"); }
     }
 
     /// <summary>«Назад» на вложенном экране: на предыдущий экран, в конце — на главный.</summary>
