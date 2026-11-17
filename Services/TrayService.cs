@@ -17,11 +17,13 @@ internal sealed class TrayService : IDisposable
         app.Pill.Changed += _ => toggle.Text = app.Pill.MenuText;
         // Сочетание справа от пункта; читаем при открытии меню — без подписок и таймеров
         menu.Opening += (_, _) => toggle.ShortcutKeyDisplayString = app.CurrentHotkey?.ToString() ?? "";
+        toggle.Tag = "";
         menu.Items.Add(toggle);
-        menu.Items.Add("Настройки", null, (_, _) => app.OpenSettings());
-        menu.Items.Add("Тестовое уведомление", null, (_, _) => app.ShowTestNotification());
+        menu.Items.Add("Настройки", null, (_, _) => app.OpenSettings()).Tag = "";
+        menu.Items.Add("Тестовое уведомление", null, (_, _) => app.ShowTestNotification()).Tag = "";
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Выход", null, (_, _) => app.ExitApp());
+        menu.Items.Add("Выход", null, (_, _) => app.ExitApp()).Tag = "";
+        TrayMenuStyle.Apply(menu);
 
         _icon = new Forms.NotifyIcon
         {
