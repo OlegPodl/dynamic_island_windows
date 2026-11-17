@@ -21,10 +21,11 @@ internal static class PipReturn
         {
             if (!GetWindowRect(pip, out var r)) return false;
             GetCursorPos(out var cur);
-            // Спрятанное за экраном окно подводим под курсор: без наведения кнопки в дереве нет
-            if (PipWindow.IsParked(r.left, r.top))
+            // Firefox отдаёт кнопку и без наведения, окно за экраном можно не трогать
+            var btn = FindButton(pip);
+            // Chrome: без наведения кнопки в дереве нет — спрятанное окно подводим под курсор
+            if (btn == null && PipWindow.IsParked(r.left, r.top))
                 SetWindowPos(pip, IntPtr.Zero, cur.x - (r.right - r.left) / 2, cur.y - (r.bottom - r.top) / 2, 0, 0, 0x0001 | 0x0004 | 0x0010);
-            AutomationElement? btn = null;
             for (int i = 0; i < 15 && btn == null; i++)
             {
                 SetCursorPos(cur.x + (i % 2 == 0 ? 1 : 0), cur.y); // шевельнуть мышь, чтобы PiP показал органы управления
@@ -46,7 +47,7 @@ internal static class PipReturn
     {
         var root = AutomationElement.FromHandle(pip);
         foreach (AutomationElement e in root.FindAll(TreeScope.Descendants, Condition.TrueCondition))
-            if (PipWindow.IsBackToTabButton(e.Current.ClassName)) return e;
+            if (PipWindow.IsBackToTabButton(e.Current.ClassName, e.Current.AutomationId)) return e;
         return null;
     }
 

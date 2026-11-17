@@ -36,6 +36,8 @@ public class Tv34Tests
         Assert.True(PipWindow.IsBackToTabButton("OverlayWindowBackToTabButton"));
         Assert.False(PipWindow.IsBackToTabButton("CloseImageButton"));
         Assert.False(PipWindow.IsBackToTabButton(null));
+        Assert.True(PipWindow.IsBackToTabButton("control-item control-button", "unpip")); // Firefox
+        Assert.False(PipWindow.IsBackToTabButton("control-item control-button", "close"));
     }
 
     [Fact] // wiring: прятать — именно за экран, а не SW_HIDE (миниатюра у скрытого окна пустая — замер Chrome)

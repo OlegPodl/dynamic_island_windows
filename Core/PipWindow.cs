@@ -70,6 +70,8 @@ internal static class PipWindow
         return (Math.Max(workL, workR - w - Margin), Math.Max(workT, workB - h - Margin));
     }
 
-    /// <summary>Кнопка «Вернуться на вкладку» в UI Automation PiP Chrome/Edge (ClassName).</summary>
-    public static bool IsBackToTabButton(string? className) => className == "OverlayWindowBackToTabButton";
+    /// <summary>Кнопка «Вернуться на вкладку» в UI Automation PiP: Chrome/Edge — ClassName OverlayWindowBackToTabButton,
+    /// Firefox — AutomationId unpip (замер на живых окнах).</summary>
+    public static bool IsBackToTabButton(string? className, string? automationId = null) =>
+        className == "OverlayWindowBackToTabButton" || automationId == "unpip";
 }
