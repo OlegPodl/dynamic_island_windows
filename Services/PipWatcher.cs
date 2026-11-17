@@ -45,6 +45,7 @@ internal sealed class PipWatcher : IDisposable
 
     public void Stop()
     {
+        if (IsHidden) Show(); // не оставляем чужое окно за экраном, если пилюля закрылась
         if (_lifeHook != IntPtr.Zero) { Native.UnhookWinEvent(_lifeHook); _lifeHook = IntPtr.Zero; }
         Drop();
     }
@@ -58,6 +59,43 @@ internal sealed class PipWatcher : IDisposable
         if (h == IntPtr.Zero || !GetWindowRect(h, out _)) return false; // окно уже закрыто
         Native.ActivateWindow(h);
         return true;
+    }
+
+    /// <summary>PiP сейчас уведён за экран нашим Hide().</summary>
+    public bool IsHidden { get; private set; }
+    private (int X, int Y)? _saved;
+
+    /// <summary>Спрятать настоящее окно PiP (TV-34): уводим за экран, окно остаётся живым для миниатюры, звук идёт.</summary>
+    public bool Hide()
+    {
+        var h = Source;
+        if (h == IntPtr.Zero || IsHidden || !GetWindowRect(h, out var r)) return false;
+        _saved = (r.left, r.top);
+        IsHidden = SetWindowPos(h, IntPtr.Zero, PipWindow.ParkCoord, PipWindow.ParkCoord, 0, 0, SWP_MOVE_ONLY);
+        return IsHidden;
+    }
+
+    /// <summary>Вернуть окно на прежнее место (или в угол экрана, если места уже нет). Без активации.</summary>
+    public bool Show()
+    {
+        var h = Source;
+        IsHidden = false;
+        if (h == IntPtr.Zero || !GetWindowRect(h, out var r)) { _saved = null; return false; }
+        var work = new RECT();
+        if (!SystemParametersInfo(SPI_GETWORKAREA, 0, ref work, 0)) work = new RECT { right = 1920, bottom = 1080 };
+        var (x, y) = PipWindow.RestorePoint(_saved, r.right - r.left, r.bottom - r.top, work.left, work.top, work.right, work.bottom);
+        _saved = null;
+        return SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, SWP_MOVE_ONLY);
+    }
+
+    /// <summary>Вернуть видео во вкладку браузера и закрыть PiP (кнопка «Вернуться на вкладку»; запасной путь —
+    /// передний план окна браузера). Вызывать из действия пользователя. PiP при этом закрывается, Source сбросится событием.</summary>
+    public System.Threading.Tasks.Task<bool> ReturnToTabAsync()
+    {
+        var h = Source;
+        if (h == IntPtr.Zero) return System.Threading.Tasks.Task.FromResult(false);
+        IsHidden = false; _saved = null; // окно будет подведено под курсор и закрыто — прежнее место неважно
+        return System.Threading.Tasks.Task.Run(() => PipReturn.ToTab(h));
     }
 
     private void OnLife(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
@@ -87,6 +125,8 @@ internal sealed class PipWatcher : IDisposable
         Drop(raise: false);
         Source = hwnd;
         SourceSize = QuerySize(hwnd);
+        // Окно нашли уже за экраном (пилюля упала, пока оно было спрятано) — вернуть, иначе пользователь его потеряет
+        if (GetWindowRect(hwnd, out var rr) && PipWindow.IsParked(rr.left, rr.top)) { IsHidden = true; _saved = null; Show(); }
         GetWindowThreadProcessId(hwnd, out uint pid);
         _moveHook = Native.SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero,
             _moveProc, pid, 0, Native.WINEVENT_OUTOFCONTEXT);
@@ -99,6 +139,7 @@ internal sealed class PipWatcher : IDisposable
         if (Source == IntPtr.Zero) return;
         Source = IntPtr.Zero;
         SourceSize = (0, 0);
+        IsHidden = false; _saved = null; // окно закрыто — прятать больше нечего
         if (raise) Changed?.Invoke();
     }
 
@@ -126,6 +167,10 @@ internal sealed class PipWatcher : IDisposable
         GetClientRect(hwnd, out var r) ? (r.right - r.left, r.bottom - r.top) : (0, 0);
 
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int left, top, right, bottom; }
+    private const uint SWP_MOVE_ONLY = 0x0001 | 0x0004 | 0x0010; // NOSIZE | NOZORDER | NOACTIVATE
+    private const uint SPI_GETWORKAREA = 0x0030;
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] private static extern bool SystemParametersInfo(uint action, uint param, ref RECT r, uint ini);
     private delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc p, IntPtr l);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);

@@ -49,4 +49,27 @@ internal static class PipWindow
         int w = Math.Max(1, (int)Math.Round((double)maxHeight * srcW / srcH));
         return (w, maxHeight);
     }
+
+    // ---- TV-34: спрятать настоящее PiP-окно, оставив его живым для DWM-миниатюры ----
+    // Замер на живом Chrome: уход окна за экран оставляет миниатюру живой и звук идёт; SW_HIDE делает миниатюру пустой,
+    // DWMWA_CLOAK для чужого окна отклоняется (0x80070005), minimize/alpha=0 хуже.
+    internal const int ParkCoord = -32000;
+
+    /// <summary>Окно стоит там, куда мы его уводили (или куда уводит сам Windows свёрнутые окна).</summary>
+    public static bool IsParked(int left, int top) => left <= -30000 && top <= -30000;
+
+    /// <summary>Куда вернуть окно: прежнее место, если оно ещё на экране; иначе правый нижний угол рабочей области.
+    /// Нужно, когда монитор отключили, пока окно было спрятано, или пилюля упала и окно нашли уже за экраном.</summary>
+    public static (int X, int Y) RestorePoint((int X, int Y)? saved, int w, int h, int workL, int workT, int workR, int workB)
+    {
+        const int Margin = 16, MinVisible = 40;
+        if (saved is { } s
+            && s.X + w > workL + MinVisible && s.X < workR - MinVisible
+            && s.Y + h > workT + MinVisible && s.Y < workB - MinVisible)
+            return s;
+        return (Math.Max(workL, workR - w - Margin), Math.Max(workT, workB - h - Margin));
+    }
+
+    /// <summary>Кнопка «Вернуться на вкладку» в UI Automation PiP Chrome/Edge (ClassName).</summary>
+    public static bool IsBackToTabButton(string? className) => className == "OverlayWindowBackToTabButton";
 }
