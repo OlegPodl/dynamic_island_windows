@@ -18,12 +18,16 @@ public partial class App : Application
     private LocalApiServer? _api;
     private ClaudeStatusService? _claude;
     private AudioOutputService? _audio;
+    private SystemHudService? _hud;
     private IslandWindow? _island;
     private SettingsWindow? _settingsWindow;
     private GlobalHotkey? _hotkey;
 
     /// <summary>Таймер Pomodoro: пока не запущен, ни потоков, ни таймеров не держит.</summary>
     public PomodoroTimer Pomodoro { get; } = new();
+
+    /// <summary>HUD громкости/микрофона/яркости (TV-39): подписывайтесь на Shown, приходит в UI-потоке.</summary>
+    public SystemHudService? Hud => _hud;
 
     /// <summary>Скрыта ли пилюля (горячая клавиша, трей).</summary>
     public PillVisibility Pill { get; } = new();
@@ -94,6 +98,8 @@ public partial class App : Application
 
         // Скрыть/показать: горячая клавиша через WM_HOTKEY в окно пилюли (без хуков клавиатуры)
         Pill.Changed += hidden => _island?.SetUserHidden(hidden);
+        _hud = new SystemHudService(Dispatcher);
+        _hud.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _hotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _hotkey.Pressed += TogglePill;
         // В стендовом режиме Set сам откажет и запишет причину (её покажут настройки)
@@ -196,6 +202,7 @@ public partial class App : Application
     {
         Pomodoro.Dispose();
         _hotkey?.Dispose();
+        _hud?.Dispose();
         _tray?.Dispose();
         _media?.Dispose();
         _audio?.Dispose();
