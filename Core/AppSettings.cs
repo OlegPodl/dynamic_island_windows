@@ -23,6 +23,9 @@ public sealed class AppSettings
     /// <summary>Не показывать уведомления, пока открыто полноэкранное приложение (игра, видео, презентация). Статус Claude это не касается.</summary>
     public bool QuietDuringFullscreen { get; set; } = true;
 
+    /// <summary>Сообщения о зарядке, низком заряде и подключении Bluetooth-наушников (TV-40).</summary>
+    public bool ShowPowerAlerts { get; set; } = true;
+
     /// <summary>Цвет текста пилюли, например "#FFFFFF".</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 

@@ -19,6 +19,7 @@ public partial class App : Application
     private ClaudeStatusService? _claude;
     private AudioOutputService? _audio;
     private SystemHudService? _hud;
+    private PowerAlertsService? _powerAlerts;
     private IslandWindow? _island;
     private SettingsWindow? _settingsWindow;
     private GlobalHotkey? _hotkey;
@@ -100,6 +101,8 @@ public partial class App : Application
         Pill.Changed += hidden => _island?.SetUserHidden(hidden);
         _hud = new SystemHudService(Dispatcher);
         _hud.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
+        _powerAlerts = new PowerAlertsService(Queue, () => Settings.ShowPowerAlerts, Dispatcher);
+        _powerAlerts.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _hotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _hotkey.Pressed += TogglePill;
         // В стендовом режиме Set сам откажет и запишет причину (её покажут настройки)
@@ -203,6 +206,7 @@ public partial class App : Application
         Pomodoro.Dispose();
         _hotkey?.Dispose();
         _hud?.Dispose();
+        _powerAlerts?.Dispose();
         _tray?.Dispose();
         _media?.Dispose();
         _audio?.Dispose();

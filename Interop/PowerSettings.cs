@@ -10,7 +10,7 @@ namespace DynamicIsland.Interop;
 internal static class PowerSettings
 {
     public static readonly Guid MonitorBrightness = new("8FFEE2C6-2D01-46BE-ADB9-398ADDC5B4FF"); // GUID_VIDEO_CURRENT_MONITOR_BRIGHTNESS, 0..100
-    public static readonly Guid BatteryPercent = new("A7AD8041-B45A-40B0-A1D6-45F2FEF6A38E");     // GUID_BATTERY_PERCENTAGE_REMAINING, 0..100
+    public static readonly Guid BatteryPercent = new("A7AD8041-B45A-4CAE-87A3-EECBB468A9E1");     // GUID_BATTERY_PERCENTAGE_REMAINING, 0..100
     public static readonly Guid AcDcSource = new("5D3E9A59-E9D5-4B00-A6BD-FF34FF516548");         // GUID_ACDC_POWER_SOURCE: 0 сеть, 1 батарея, 2 ИБП
 
     private const int WM_POWERBROADCAST = 0x0218, PBT_POWERSETTINGCHANGE = 0x8013;
@@ -39,5 +39,13 @@ internal static class PowerSettings
         setting = Marshal.PtrToStructure<Guid>(lParam);
         value = Marshal.ReadInt32(lParam, DataOffset);
         return true;
+    }
+
+    /// <summary>Что значит присланное значение: процент заряда или источник питания (true — от сети/ИБП, false — от батареи).</summary>
+    public static (int? Percent, bool? OnAc) Interpret(Guid setting, int value)
+    {
+        if (setting == BatteryPercent) return (Math.Clamp(value, 0, 100), null);
+        if (setting == AcDcSource) return (null, value != 1);
+        return (null, null);
     }
 }
