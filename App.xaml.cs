@@ -22,6 +22,9 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private GlobalHotkey? _hotkey;
 
+    /// <summary>Таймер Pomodoro: пока не запущен, ни потоков, ни таймеров не держит.</summary>
+    public PomodoroTimer Pomodoro { get; } = new();
+
     /// <summary>Скрыта ли пилюля (горячая клавиша, трей).</summary>
     public PillVisibility Pill { get; } = new();
 
@@ -95,6 +98,17 @@ public partial class App : Application
         // В стендовом режиме Set сам откажет и запишет причину (её покажут настройки)
         _hotkey.Set(HotkeyGesture.Parse(Settings.ToggleHotkey));
         if (BenchMode.IsOn) Log.Write("hotkey: bench mode, not registered");
+
+        // Окончание фазы приходит из потока таймера — в UI только через Dispatcher, ошибка не должна ронять пилюлю
+        Pomodoro.Completed += phase => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            try
+            {
+                var (title, body) = PomodoroView.CompletedText(phase);
+                Queue.Enqueue(new IslandItem { AppName = "Pomodoro", Title = title, Body = body, Glyph = "" });
+            }
+            catch (Exception ex) { Log.Write($"pomodoro completed failed: {ex.Message}"); }
+        }));
 
         _tray = new TrayService(this);
     }
@@ -179,6 +193,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        Pomodoro.Dispose();
         _hotkey?.Dispose();
         _tray?.Dispose();
         _media?.Dispose();

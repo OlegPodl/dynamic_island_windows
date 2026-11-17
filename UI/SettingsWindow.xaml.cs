@@ -15,6 +15,7 @@ public partial class SettingsWindow : Window
     private readonly Action _apply;
     private readonly bool _ready;
     private bool _light;
+    private readonly System.Windows.Threading.DispatcherTimer _pomoTick = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _capturing; // ждём новое сочетание клавиш
 
     private static App App => (App)Application.Current;
@@ -34,6 +35,8 @@ public partial class SettingsWindow : Window
         Closed += (_, _) =>
         {
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+            _pomoTick.Stop();
+            App.Pomodoro.Changed -= OnPomodoroChanged;
             if (_capturing) App.ResumeHotkey();
         };
         Deactivated += (_, _) => { if (_capturing) EndCapture(); };
@@ -46,6 +49,11 @@ public partial class SettingsWindow : Window
         QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
         BuildColorSwatches();
         ColorBox.Text = settings.TextColor;
+
+        // Перерисовка раз в секунду только пока окно открыто и таймер идёт; Changed приходит из любого потока
+        _pomoTick.Tick += (_, _) => UpdatePomodoro();
+        App.Pomodoro.Changed += OnPomodoroChanged;
+        UpdatePomodoro();
 
         _ready = true;
         UpdateLabels();
@@ -104,6 +112,38 @@ public partial class SettingsWindow : Window
         if (!_ready) return;
         _settings.QuietDuringFullscreen = QuietFullscreenBox.IsChecked == true;
     }
+
+    // ---------- Pomodoro ----------
+
+    private void OnPomodoroChanged() => Dispatcher.BeginInvoke(new Action(UpdatePomodoro));
+
+    private void UpdatePomodoro()
+    {
+        try
+        {
+            var t = App.Pomodoro;
+            var state = t.State;
+            PomodoroText.Text = $"{PomodoroView.StateText(state, t.Phase)} · {PomodoroView.FormatRemaining(t.Remaining)}";
+            PomodoroMainButton.Content = PomodoroView.MainButtonText(state);
+            PomodoroResetButton.IsEnabled = state != PomodoroState.Idle;
+            if (state == PomodoroState.Running) { if (!_pomoTick.IsEnabled) _pomoTick.Start(); }
+            else _pomoTick.Stop();
+        }
+        catch (Exception ex) { Log.Write($"pomodoro ui failed: {ex.Message}"); }
+    }
+
+    private void PomodoroMain_Click(object sender, RoutedEventArgs e)
+    {
+        var t = App.Pomodoro;
+        switch (t.State)
+        {
+            case PomodoroState.Running: t.Pause(); break;
+            case PomodoroState.Paused: t.Resume(); break;
+            default: t.Start(); break;
+        }
+    }
+
+    private void PomodoroReset_Click(object sender, RoutedEventArgs e) => App.Pomodoro.Cancel();
 
     private void Test_Click(object sender, RoutedEventArgs e) => App.ShowTestNotification();
 
