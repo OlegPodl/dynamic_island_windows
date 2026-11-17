@@ -76,6 +76,7 @@ public partial class App : Application
 
         _audio = new AudioOutputService(Dispatcher);
         _island.AttachAudio(_audio);
+        _island.AttachPip(new PipWatcher());
 
         _island.Show();
         _ = _media.StartAsync();

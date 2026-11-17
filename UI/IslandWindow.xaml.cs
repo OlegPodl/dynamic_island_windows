@@ -142,7 +142,7 @@ public partial class IslandWindow : Window
         if (_powerNotify == IntPtr.Zero)
             Log.Write($"display power notify not registered (err {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}): no pause when screen is off");
 
-        Reposition();
+        if (_pipHost != null) RelayoutPip();
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -207,11 +207,13 @@ public partial class IslandWindow : Window
         Log.Write(Dormant ? "dormant: animations paused" : "awake: animations resumed");
         if (!Dormant) UpdateCompactClock(); // за время сна минута могла смениться не раз
         RefreshAnimations();
+        OnPipChanged(); // PiP прячем, пока пилюлю никто не видит
     }
 
     private void OnClosed(object? sender, EventArgs e)
     {
         App.UsageChanged -= OnUsageChanged;
+        DisposePip();
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         DisplayPower.Unregister(_powerNotify);
@@ -245,6 +247,7 @@ public partial class IslandWindow : Window
         _topOffset = s.TopOffset;
         _defaultDuration = TimeSpan.FromSeconds(Math.Clamp(s.NotificationSeconds, 2, 30));
         Reposition();
+        if (_pipHost != null) RelayoutPip();
     }
 
     private static SolidColorBrush MakeTextBrush(string? hex)
@@ -1157,8 +1160,11 @@ public partial class IslandWindow : Window
     }
 
     /// <summary>Скругление растёт вместе с высотой: пилюля в компакте, «карточка» в раскрытом виде.</summary>
-    private void Pill_SizeChanged(object sender, SizeChangedEventArgs e) =>
+    private void Pill_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
         Pill.CornerRadius = new CornerRadius(Math.Min(e.NewSize.Height / 2, 24));
+        if (_pipHost != null) RelayoutPip();
+    }
 
     private void ShowLayer(UIElement target)
     {
@@ -1369,6 +1375,7 @@ public partial class IslandWindow : Window
             foreach (var bar in new[] { Eq1, Eq2, Eq3, Eq4 }) bar.ClearValue(System.Windows.Shapes.Shape.FillProperty);
             MediaProgressFill.Background = Brushes.White;
         }
+        if (_pipHost != null) RelayoutPip(); // рамка миниатюры в цвет пилюли
     }
 
     private static byte[] SamplePixels(BitmapSource src)
