@@ -16,7 +16,8 @@ internal static class PipWindow
 
     /// <summary>Классы окон браузеров: Chromium (Chrome, Edge, Яндекс, Opera) и Firefox.</summary>
     internal static bool IsBrowserClass(string? cls) =>
-        cls != null && (cls.StartsWith("Chrome_WidgetWin_", StringComparison.Ordinal) || cls == "MozillaWindowClass");
+        cls != null && (cls.StartsWith("Chrome_WidgetWin_", StringComparison.Ordinal) || cls == "MozillaWindowClass"
+            || cls == "MozillaDialogClass"); // PiP Firefox живёт в диалоговом окне
 
     /// <summary>Окно PiP: класс браузера и заголовок ровно «Picture in picture» (регистр не важен).
     /// Точное сравнение, не «содержит»: вкладка с таким словом в названии PiP не считается.</summary>

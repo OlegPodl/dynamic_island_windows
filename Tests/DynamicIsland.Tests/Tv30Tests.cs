@@ -11,6 +11,8 @@ public class Tv30Tests
     [InlineData("Chrome_WidgetWin_1", "Картинка в картинке")]
     [InlineData("Chrome_WidgetWin_1", "  PICTURE IN PICTURE ")]
     [InlineData("MozillaWindowClass", "Picture-in-Picture")]
+    [InlineData("MozillaDialogClass", "Картинка в картинке")]
+    [InlineData("MozillaDialogClass", "Picture-in-Picture")]
     public void PipWindows_AreRecognised(string cls, string title) => Assert.True(PipWindow.IsPip(cls, title));
 
     [Theory]
