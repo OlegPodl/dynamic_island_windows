@@ -368,6 +368,21 @@
         </Border>
 
         <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock Text="&#xE756;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                    <Button Content="Обновить" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                            Click="CommandsReload_Click" AutomationProperties.Name="Перечитать список команд" />
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="Быстрый запуск" Style="{StaticResource RowTitle}" />
+                        <TextBlock x:Name="CommandsHint" Style="{StaticResource Caption}" />
+                    </StackPanel>
+                </DockPanel>
+                <WrapPanel x:Name="CommandsPanel" Margin="0,8,0,0" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
             <DockPanel>
                 <TextBlock Text="&#xE7E7;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <Button Content="Показать" Style="{StaticResource FluentButton}" DockPanel.Dock="Right" Click="Test_Click"

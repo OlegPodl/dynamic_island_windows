@@ -57,6 +57,8 @@ public partial class SettingsWindow : Window
         App.Pomodoro.Changed += OnPomodoroChanged;
         UpdatePomodoro();
 
+        BuildCommands();
+
         _ready = true;
         UpdateLabels();
         UpdateHotkeyView();
@@ -113,6 +115,40 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.QuietDuringFullscreen = QuietFullscreenBox.IsChecked == true;
+    }
+
+    // ---------- быстрый запуск (TV-28ui) ----------
+    // Run вызывается ТОЛЬКО отсюда, из клика по кнопке команды: ни LocalApi, ни уведомления, ни хуки его не зовут.
+    // Тикающих таймеров нет — список читается при открытии окна и по кнопке «Обновить».
+
+    private void BuildCommands()
+    {
+        CommandsPanel.Children.Clear();
+        var list = CommandLauncher.Load();
+        CommandsHint.Text = list.Count == 0
+            ? "Список пуст: добавьте команды в commands.json рядом с settings.json"
+            : "Нажмите на команду, чтобы запустить";
+        foreach (var c in list)
+        {
+            var b = new Button
+            {
+                Content = c.Title,
+                Tag = c.Id,
+                Style = (Style)FindResource("FluentButton"),
+                Margin = new Thickness(0, 0, 8, 8),
+            };
+            System.Windows.Automation.AutomationProperties.SetName(b, "Запустить: " + c.Title);
+            b.Click += CommandButton_Click;
+            CommandsPanel.Children.Add(b);
+        }
+    }
+
+    private void CommandsReload_Click(object sender, RoutedEventArgs e) => BuildCommands();
+
+    private void CommandButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string id } && !CommandLauncher.Run(id))
+            CommandsHint.Text = "Не удалось запустить — подробности в журнале";
     }
 
     // ---------- Pomodoro ----------
