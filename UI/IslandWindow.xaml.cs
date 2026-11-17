@@ -1005,6 +1005,7 @@ public partial class IslandWindow : Window
         else
         {
             UpdateClock();
+            UpdateBt(); // строка заряда: при показе главного экрана и по событию сервиса, не на каждом тике часов
             _clockTimer.Start();
             HoverPlayerButton.Visibility = hasMedia ? Visibility.Visible : Visibility.Collapsed;
             ShowLayer(HoverLayer);
@@ -1103,7 +1104,6 @@ public partial class IslandWindow : Window
         ClockText.Text = now.ToString("HH:mm", CultureInfo.CurrentCulture);
         DateText.Text = now.ToString("ddd, d MMMM", CultureInfo.CurrentCulture);
         UpdateUsage();
-        UpdateBt();
     }
 
     /// <summary>

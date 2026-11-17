@@ -46,7 +46,11 @@ public class Tv42uiTests
         Assert.DoesNotContain("DispatcherTimer", s);
         Assert.Contains("bt.Changed += OnBtChanged", s);
         Assert.Contains("catch (Exception ex)", s);
-        Assert.Contains("UpdateBt();", Src("UI", "IslandWindow.xaml.cs"));
+        var w = Src("UI", "IslandWindow.xaml.cs");
+        Assert.Contains("UpdateBt();", w);
+        // не на каждом тике часов: UpdateClock (он тикает раз в секунду) строку не трогает
+        var clock = w.Substring(w.IndexOf("private void UpdateClock()"), 400);
+        Assert.DoesNotContain("UpdateBt", clock);
         Assert.Contains("_island.AttachBt(_btBattery)", Src("App.xaml.cs"));
     }
 }
