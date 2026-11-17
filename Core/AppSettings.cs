@@ -32,6 +32,9 @@ public sealed class AppSettings
     /// <summary>Сколько последних копий помнить (1..50).</summary>
     public int ClipboardHistorySize { get; set; } = 10;
 
+    /// <summary>Показывать заряд геймпада DualShock 4 (TV-43): раз в 5 минут читаем HID-отчёт. Выключено — геймпад не трогаем совсем.</summary>
+    public bool GamepadBatteryEnabled { get; set; } = true;
+
     /// <summary>Цвет текста пилюли, например "#FFFFFF".</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 

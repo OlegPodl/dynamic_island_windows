@@ -110,7 +110,7 @@ public partial class App : Application
         _hud = new SystemHudService(Dispatcher);
         _hud.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _powerAlerts = new PowerAlertsService(Queue, () => Settings.ShowPowerAlerts, Dispatcher);
-        _btBattery = new BtBatteryService(Queue, () => Settings.ShowPowerAlerts, Dispatcher);
+        _btBattery = new BtBatteryService(Queue, () => Settings.ShowPowerAlerts, Dispatcher, () => Settings.GamepadBatteryEnabled);
         _btBattery.Start();
         _powerAlerts.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _clipboard = new ClipboardHistoryService(Dispatcher, Settings.ClipboardHistorySize);

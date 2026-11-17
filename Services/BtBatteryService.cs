@@ -26,11 +26,13 @@ public sealed class BtBatteryService : IDisposable
     private readonly Dictionary<string, string> _addressById = new(StringComparer.OrdinalIgnoreCase);
     private DeviceWatcher? _connections;
     private PnpObjectWatcher? _battery;
+    private readonly Ds4BatteryPoller _ds4;
     private volatile bool _disposed;
 
-    public BtBatteryService(IslandQueue queue, Func<bool> isEnabled, Dispatcher dispatcher)
+    public BtBatteryService(IslandQueue queue, Func<bool> isEnabled, Dispatcher dispatcher, Func<bool>? gamepadEnabled = null)
     {
         _queue = queue; _isEnabled = isEnabled; _dispatcher = dispatcher;
+        _ds4 = new Ds4BatteryPoller(dispatcher, ReportPercent, gamepadEnabled ?? (() => true));
     }
 
     /// <summary>Подключённые сейчас устройства и их заряд (null — неизвестен).</summary>
@@ -92,6 +94,7 @@ public sealed class BtBatteryService : IDisposable
             var percent = _book.Connect(addr, name);
             Post(() =>
             {
+                if (Ds4Battery.LooksLikeDs4(name)) _ds4.Track(addr);
                 if (fresh && audio && _isEnabled())
                 {
                     var (title, body) = BtBatteryBook.ConnectedText(name, percent);
@@ -112,7 +115,7 @@ public sealed class BtBatteryService : IDisposable
             lock (_gate) { _addressById.Remove(id, out addr); }
             if (addr == null) return;
             _book.Disconnect(addr);
-            Post(() => Changed?.Invoke());
+            Post(() => { _ds4.Untrack(addr); Changed?.Invoke(); });
         }
         catch (Exception ex) { Log.Write($"bluetooth removed failed: {ex.Message}"); }
     }
@@ -142,6 +145,7 @@ public sealed class BtBatteryService : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _ds4.Dispose();
         try { if (_battery != null && (_battery.Status == DeviceWatcherStatus.Started || _battery.Status == DeviceWatcherStatus.EnumerationCompleted)) _battery.Stop(); } catch { }
         try { if (_connections != null && (_connections.Status == DeviceWatcherStatus.Started || _connections.Status == DeviceWatcherStatus.EnumerationCompleted)) _connections.Stop(); } catch { }
     }
