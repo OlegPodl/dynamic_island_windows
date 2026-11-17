@@ -340,6 +340,12 @@
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="NotifBody" FontSize="12" Opacity="0.8"
                                TextTrimming="CharacterEllipsis" />
+                    <Grid x:Name="HudBar" Height="4" Margin="0,6,0,0" Visibility="Collapsed">
+                        <Border Background="#33FFFFFF" CornerRadius="2" />
+                        <Border x:Name="HudFill" Background="White" CornerRadius="2" RenderTransformOrigin="0,0.5">
+                            <Border.RenderTransform><ScaleTransform x:Name="HudScale" ScaleX="0" /></Border.RenderTransform>
+                        </Border>
+                    </Grid>
                 </StackPanel>
             </Grid>
         </Grid>

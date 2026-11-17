@@ -186,6 +186,7 @@ public partial class IslandWindow : Window
         {
             _hovered = false;
             _current = null;
+            ResetHud();
             _notifTimer.Stop();
             _collapseTimer.Stop();
             _clockTimer.Stop();
@@ -1045,6 +1046,7 @@ public partial class IslandWindow : Window
         if (_userHidden || !_queue.TryDequeue(out var item))
             return false;
 
+        ResetHud();
         Log.Write($"show '{item.AppName}': {item.Title}");
         bool wasShowingNotification = _state == IslandState.Notification;
         _current = item;
@@ -1079,6 +1081,7 @@ public partial class IslandWindow : Window
         _collapseTimer.Stop();
         _pendingFinish = false;
         _current = null;
+        ResetHud();
 
         if (ShowNext())
             return;
