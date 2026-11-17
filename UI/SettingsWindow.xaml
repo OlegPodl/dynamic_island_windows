@@ -342,6 +342,19 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE740;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                <CheckBox x:Name="QuietFullscreenBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                          Checked="QuietFullscreen_Changed" Unchecked="QuietFullscreen_Changed"
+                          AutomationProperties.Name="Тихо при полноэкранном режиме" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Тихо при полноэкранном" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="Не показывать уведомления поверх игр и видео на весь экран" Style="{StaticResource Caption}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE7E7;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <Button Content="Показать" Style="{StaticResource FluentButton}" DockPanel.Dock="Right" Click="Test_Click"
                         AutomationProperties.Name="Показать тестовое уведомление" />

@@ -43,6 +43,7 @@ public partial class SettingsWindow : Window
         DurationSlider.Value = settings.NotificationSeconds;
         AutoStartBox.IsChecked = settings.AutoStart;
         SystemNotifBox.IsChecked = settings.ShowSystemNotifications;
+        QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
         BuildColorSwatches();
         ColorBox.Text = settings.TextColor;
 
@@ -96,6 +97,12 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.ShowSystemNotifications = SystemNotifBox.IsChecked == true;
+    }
+
+    private void QuietFullscreen_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.QuietDuringFullscreen = QuietFullscreenBox.IsChecked == true;
     }
 
     private void Test_Click(object sender, RoutedEventArgs e) => App.ShowTestNotification();
