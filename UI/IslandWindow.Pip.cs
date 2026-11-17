@@ -13,6 +13,7 @@ public partial class IslandWindow
     private PipWatcher? _pip;
     private PipHostWindow? _pipHost;
     private IntPtr _pipHostSource;
+    private IntPtr _pipHandled; // окно, к которому Hide() уже применяли: после «показать PiP» повторно не прячем
     private Brush? _pipBrushFor, _pipBrush;
 
     internal void AttachPip(PipWatcher pip)
@@ -32,16 +33,25 @@ public partial class IslandWindow
     private void UpdatePip()
     {
         var src = _pip?.Source ?? IntPtr.Zero;
+        if (src == IntPtr.Zero) _pipHandled = IntPtr.Zero;
         bool want = src != IntPtr.Zero && !Dormant;
+        if (want && _pip != null && src != _pipHandled)
+        {
+            _pipHandled = src;
+            _pip.Hide(); // TV-34: настоящее окно за экран, видео — миниатюрой в пилюле
+        }
+        want &= _pip != null && _pip.IsHidden;
         if (!want)
         {
+            // пилюлю никто не видит, а окно спрятано нами — вернуть, иначе пользователь его потеряет
+            if (src != IntPtr.Zero && _pip != null && _pip.IsHidden) _pip.Show();
             ClosePipHost();
             return;
         }
 
         if (_pipHost == null || _pipHost.IsClosing)
         {
-            _pipHost = new PipHostWindow(() => _pip?.Activate());
+            _pipHost = new PipHostWindow(PipShowClicked, PipReturnClicked);
             _pipHostSource = IntPtr.Zero;
         }
         if (_pipHostSource != src)
@@ -53,6 +63,26 @@ public partial class IslandWindow
             return;
         }
         if (!RelayoutPip()) ClosePipHost();
+    }
+
+    /// <summary>Кнопка «показать PiP»: окно на место, миниатюра и кнопки уходят.</summary>
+    private void PipShowClicked()
+    {
+        _pip?.Show();
+        ClosePipHost();
+    }
+
+    /// <summary>Кнопка «во вкладку»: только из клика. Не вышло — мягко показываем окно, чтобы видео не пропало.</summary>
+    private async void PipReturnClicked()
+    {
+        try
+        {
+            var pip = _pip;
+            if (pip == null) return;
+            bool ok = await pip.ReturnToTabAsync();
+            if (!ok) PipShowClicked();
+        }
+        catch (Exception ex) { Log.Write($"pip return failed: {ex.Message}"); }
     }
 
     private void ClosePipHost()
@@ -74,7 +104,7 @@ public partial class IslandWindow
             var layout = PipLayout.Compute(sw, sh,
                 (int)Math.Round(Pill.ActualWidth * dpi),
                 (int)Math.Round((_topOffset + Pill.ActualHeight) * dpi),
-                (int)Math.Round(SystemParameters.PrimaryScreenWidth * dpi), dpi);
+                (int)Math.Round(SystemParameters.PrimaryScreenWidth * dpi), dpi, PipLayout.StripDip);
             if (layout is not { } l) return false;
             _pipHost.Layout(l.Host, l.Thumb, OpaqueLike(Pill.Background));
             return true;

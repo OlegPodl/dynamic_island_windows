@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -22,16 +23,18 @@ internal sealed class PipHostWindow : Window
 
     private readonly PipThumbnail _thumb = new();
     private readonly DispatcherTimer _fade = new() { Interval = TimeSpan.FromMilliseconds(16) };
-    private readonly Action _onClick;
+    private readonly Action _onShow, _onReturn;
+    private readonly Button _showBtn, _returnBtn;
     private IntPtr _hwnd;
     private int _step;
     private bool _fadeIn;
     private bool _closing;
     private PxRect _thumbRect;
 
-    public PipHostWindow(Action onClick)
+    public PipHostWindow(Action onShow, Action onReturn)
     {
-        _onClick = onClick;
+        _onShow = onShow;
+        _onReturn = onReturn;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = false;
@@ -41,8 +44,44 @@ internal sealed class PipHostWindow : Window
         Cursor = Cursors.Hand;
         Focusable = false;
         Title = "Dynamic Island PiP";
-        MouseLeftButtonUp += (_, _) => { try { _onClick(); } catch (Exception ex) { Log.Write($"pip click failed: {ex.Message}"); } };
+        MouseLeftButtonUp += (_, e) => { if (e.OriginalSource is not DependencyObject d || !IsInButton(d)) Run(_onShow, "show"); };
+        _showBtn = MakeButton("", "Показать PiP", "PipShowButton", () => Run(_onShow, "show"));
+        _returnBtn = MakeButton("", "Вернуть видео во вкладку", "PipReturnButton", () => Run(_onReturn, "return"));
+        var strip = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Bottom, Height = PipLayout.StripDip, Margin = new Thickness(0, 0, 0, 2),
+        };
+        strip.Children.Add(_showBtn);
+        strip.Children.Add(_returnBtn);
+        Content = strip;
         _fade.Tick += OnFadeTick;
+    }
+
+    private static bool IsInButton(DependencyObject d)
+    {
+        while (d != null) { if (d is Button) return true; d = VisualTreeHelper.GetParent(d); }
+        return false;
+    }
+
+    private static void Run(Action a, string what)
+    {
+        try { a(); } catch (Exception ex) { Log.Write($"pip {what} failed: {ex.Message}"); }
+    }
+
+    private Button MakeButton(string glyph, string tip, string id, Action click)
+    {
+        var b = new Button
+        {
+            Content = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 14,
+            Width = 34, Height = 26, Margin = new Thickness(4, 0, 4, 0), Padding = new Thickness(0),
+            BorderThickness = new Thickness(0), Background = Brushes.Transparent, Cursor = Cursors.Hand,
+            Focusable = false, ToolTip = tip,
+        };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(b, id);
+        System.Windows.Automation.AutomationProperties.SetName(b, tip);
+        b.Click += (_, _) => click();
+        return b;
     }
 
     public bool IsClosing => _closing;
@@ -77,6 +116,11 @@ internal sealed class PipHostWindow : Window
     {
         EnsureHandle();
         Background = background;
+        var c = background is SolidColorBrush sb ? sb.Color : Colors.Black;
+        bool darkPill = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) < 140;
+        var fg = darkPill ? Brushes.White : Brushes.Black;
+        _showBtn.Foreground = fg;
+        _returnBtn.Foreground = fg;
         _thumbRect = thumb;
         SetWindowPos(_hwnd, new IntPtr(-1) /* HWND_TOPMOST */, host.X, host.Y, host.W, host.H, 0x0010 /* NOACTIVATE */);
         _thumb.Update(thumb.X, thumb.Y, thumb.W, thumb.H, true);

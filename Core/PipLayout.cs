@@ -17,12 +17,14 @@ internal static class PipLayout
     public const int GapDip = 6;
     /// <summary>Максимальная высота хоста, чтобы вертикальный ролик не уехал на пол-экрана.</summary>
     public const int MaxHeightDip = 360;
+    /// <summary>Полоса с двумя кнопками под видео (TV-34ui).</summary>
+    public const int StripDip = 30;
 
     /// <summary>
     /// Хост по ширине пилюли (по центру экрана), сразу под ней. Thumb — прямоугольник видео внутри хоста (клиентские пиксели хоста).
     /// null — миниатюру не показываем (мусорный размер источника или пилюля нулевая).
     /// </summary>
-    public static (PxRect Host, PxRect Thumb)? Compute(int srcW, int srcH, int pillW, int pillBottom, int screenW, double dpiScale)
+    public static (PxRect Host, PxRect Thumb)? Compute(int srcW, int srcH, int pillW, int pillBottom, int screenW, double dpiScale, int stripDip = 0)
     {
         if (pillW <= 0 || screenW <= 0 || dpiScale <= 0) return null;
         int inset = (int)Math.Round(InsetDip * dpiScale);
@@ -32,7 +34,7 @@ internal static class PipLayout
         var (w, h) = PipWindow.FitWidth(srcW, srcH, innerW, maxH);
         if (w <= 0 || h <= 0) return null;
 
-        int hostW = w + 2 * inset, hostH = h + 2 * inset;
+        int hostW = w + 2 * inset, hostH = h + 2 * inset + (int)Math.Round(Math.Max(0, stripDip) * dpiScale);
         int x = (screenW - hostW) / 2;
         var host = new PxRect(x, pillBottom + gap, hostW, hostH);
         return (host, new PxRect(inset, inset, w, h));
