@@ -355,6 +355,38 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE83F;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                <CheckBox x:Name="PowerAlertsBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                          Checked="PowerAlerts_Changed" Unchecked="PowerAlerts_Changed"
+                          AutomationProperties.Name="Питание и наушники" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Питание и наушники" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="Зарядка, низкий заряд батареи, подключение Bluetooth-наушников" Style="{StaticResource Caption}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <TextBlock Text="&#xE77F;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                <CheckBox x:Name="ClipboardBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                          Checked="Clipboard_Changed" Unchecked="Clipboard_Changed"
+                          AutomationProperties.Name="История буфера обмена" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="История буфера обмена" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="Только текст, только в памяти; пароли из менеджеров паролей не запоминаются" Style="{StaticResource Caption}" />
+                    <DockPanel Margin="0,8,0,0">
+                        <TextBlock x:Name="ClipSizeValue" Style="{StaticResource Value}" DockPanel.Dock="Right" />
+                        <Slider x:Name="ClipSizeSlider" Style="{StaticResource FluentSlider}" Minimum="5" Maximum="50"
+                                TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="ClipSize_Changed"
+                                AutomationProperties.Name="Сколько записей помнить" />
+                    </DockPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <Button x:Name="PomodoroResetButton" Content="Сброс" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
                         Margin="8,0,0,0" Click="PomodoroReset_Click" AutomationProperties.Name="Сбросить таймер Pomodoro" />

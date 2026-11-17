@@ -109,6 +109,7 @@ public partial class App : Application
         _powerAlerts.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _clipboard = new ClipboardHistoryService(Dispatcher, Settings.ClipboardHistorySize);
         _clipboard.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.ClipboardHistoryEnabled);
+        _island.AttachClip(_clipboard);
         _island.AttachHud(_hud);
         _hotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _hotkey.Pressed += TogglePill;

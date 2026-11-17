@@ -166,6 +166,7 @@
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                 <Button AutomationProperties.AutomationId="HoverPlayerButton" AutomationProperties.Name="К плееру" x:Name="HoverPlayerButton" Style="{StaticResource IslandButton}" Content="&#xE768;" Visibility="Collapsed" Click="ToPlayer_Click" ToolTip="К плееру" />
+                <Button AutomationProperties.AutomationId="HoverClipButton" AutomationProperties.Name="Буфер обмена" x:Name="HoverClipButton" Style="{StaticResource IslandButton}" Content="&#xE77F;" Visibility="Collapsed" Click="Clip_Click" ToolTip="Буфер обмена" />
                 <Button AutomationProperties.AutomationId="HoverAudioButton" AutomationProperties.Name="Аудиовыход" x:Name="HoverAudioButton" Style="{StaticResource IslandButton}" Click="Audio_Click" ToolTip="Аудиовыход">
                     <TextBlock x:Name="HoverAudioGlyph" Text="&#xE7F5;" />
                 </Button>
@@ -247,6 +248,7 @@
                     <Ellipse x:Name="ClaudeDotPlayer" Width="10" Height="10" />
                 </Button>
                 <Button AutomationProperties.AutomationId="MediaHomeButton" AutomationProperties.Name="На главный экран" x:Name="MediaHomeButton" Style="{StaticResource IslandButton}" Content="&#xE80F;" Click="Home_Click" ToolTip="На главный экран: часы, дата, лимит" />
+<Button AutomationProperties.AutomationId="MediaClipButton" AutomationProperties.Name="Буфер обмена" x:Name="MediaClipButton" Style="{StaticResource IslandButton}" Content="&#xE77F;" Visibility="Collapsed" Click="Clip_Click" ToolTip="Буфер обмена" />
 <Button AutomationProperties.AutomationId="MediaAudioButton" AutomationProperties.Name="Аудиовыход" x:Name="MediaAudioButton" Style="{StaticResource IslandButton}" Click="Audio_Click" ToolTip="Аудиовыход">
                     <TextBlock x:Name="MediaAudioGlyph" Text="&#xE7F5;" />
                 </Button>
@@ -280,6 +282,23 @@
             </Grid>
 
             <!-- Список уведомлений (по колокольчику): строки создаются в коде -->
+            <!-- История буфера обмена: строки создаются в коде -->
+            <Grid x:Name="ClipListLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="16,8,12,8"
+                  Background="Transparent">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button AutomationProperties.AutomationId="ClipListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
+                            ToolTip="Назад" Margin="-8,0,2,0" />
+                    <TextBlock Text="Буфер обмена" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button AutomationProperties.AutomationId="ClipClearButton" AutomationProperties.Name="Очистить историю" Style="{StaticResource IslandButton}" Content="&#xE74D;" HorizontalAlignment="Right"
+                        Click="ClipClear_Click" ToolTip="Очистить историю" />
+                <StackPanel x:Name="ClipListPanel" Grid.Row="1" VerticalAlignment="Top" />
+            </Grid>
+
             <!-- Список аудиовыходов -->
             <Grid x:Name="AudioListLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="16,8,12,8"
                   Background="Transparent">

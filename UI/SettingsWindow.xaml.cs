@@ -49,6 +49,10 @@ public partial class SettingsWindow : Window
         AutoStartBox.IsChecked = settings.AutoStart;
         SystemNotifBox.IsChecked = settings.ShowSystemNotifications;
         QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
+        PowerAlertsBox.IsChecked = settings.ShowPowerAlerts;
+        ClipboardBox.IsChecked = settings.ClipboardHistoryEnabled;
+        ClipSizeSlider.Value = Math.Clamp(settings.ClipboardHistorySize, 5, 50);
+        ClipSizeValue.Text = ((int)ClipSizeSlider.Value).ToString();
         BuildColorSwatches();
         ColorBox.Text = settings.TextColor;
 
@@ -109,6 +113,30 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.ShowSystemNotifications = SystemNotifBox.IsChecked == true;
+    }
+
+    private void PowerAlerts_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.ShowPowerAlerts = PowerAlertsBox.IsChecked == true; // сервис читает настройку при каждом событии
+    }
+
+    // Выключение истории очищает её (SetEnabled(false)): хранить то, что больше не ведём, незачем
+    private void Clipboard_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.ClipboardHistoryEnabled = ClipboardBox.IsChecked == true;
+        try { ((App)Application.Current).ClipHistory?.SetEnabled(_settings.ClipboardHistoryEnabled); }
+        catch (Exception ex) { Log.Write($"clipboard toggle failed: {ex.GetType().Name}"); }
+    }
+
+    private void ClipSize_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_ready) return;
+        _settings.ClipboardHistorySize = (int)Math.Round(ClipSizeSlider.Value);
+        ClipSizeValue.Text = _settings.ClipboardHistorySize.ToString();
+        try { ((App)Application.Current).ClipHistory?.Resize(_settings.ClipboardHistorySize); }
+        catch (Exception ex) { Log.Write($"clipboard resize failed: {ex.GetType().Name}"); }
     }
 
     private void QuietFullscreen_Changed(object sender, RoutedEventArgs e)

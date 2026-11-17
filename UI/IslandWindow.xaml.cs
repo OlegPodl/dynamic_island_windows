@@ -969,6 +969,11 @@ public partial class IslandWindow : Window
 
         switch (_screens.Current)
         {
+            case IslandScreen.ClipList:
+                _clockTimer.Stop();
+                ShowLayer(ClipListLayer);
+                AnimateTo(new Size(NotifListWidth, 16 + ListHeaderHeight + _clipRows * ClipRowHeight));
+                return;
             case IslandScreen.AudioList:
                 _clockTimer.Stop();
                 ShowLayer(AudioListLayer);
@@ -989,7 +994,8 @@ public partial class IslandWindow : Window
 
         // Главный экран: плеер, если есть медиа и не выбран «домой», иначе часы/дата/лимит
         bool hasMedia = _media != null;
-        double extra = hasMedia ? MainScreen.SwitchButtonExtraWidth : 0; // место под кнопку перехода плеер <-> главный
+        UpdateClipButtons();
+        double extra = (hasMedia ? MainScreen.SwitchButtonExtraWidth : 0) + (ClipAvailable ? ClipButtonExtraWidth : 0); // место под кнопки перехода плеер <-> главный и буфера
         if (MainScreen.ShowPlayer(hasMedia, _homeOverMedia))
         {
             _clockTimer.Stop();
@@ -1028,6 +1034,7 @@ public partial class IslandWindow : Window
             {
                 case IslandScreen.NotifList: _ = RefreshNotifListAsync(); break; // сам вызовет GoHover
                 case IslandScreen.AudioList: _ = RefreshAudioListAsync(); break;
+                case IslandScreen.ClipList: RefreshClipList(); break;
                 default: GoHover(); break;
             }
         }
@@ -1188,13 +1195,13 @@ public partial class IslandWindow : Window
     private void ShowLayer(UIElement target)
     {
         _currentLayer = target;
-        foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HoverLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, NotifLayer })
+        foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HoverLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, ClipListLayer, NotifLayer })
         {
             bool on = layer == target;
             // Кликабельные элементы есть у раскрытых видов; в свёрнутом и в уведомлении клик ловит сама пилюля
             layer.IsHitTestVisible = on && (layer == HoverLayer || layer == MediaLayer
                                             || layer == MediaListLayer || layer == NotifListLayer
-                                            || layer == AudioListLayer);
+                                            || layer == AudioListLayer || layer == ClipListLayer);
             if (on)
             {
                 layer.Visibility = Visibility.Visible;

@@ -9,6 +9,7 @@ public enum IslandScreen
     MediaList,
     NotifList,
     AudioList,
+    ClipList,
 }
 
 /// <summary>
