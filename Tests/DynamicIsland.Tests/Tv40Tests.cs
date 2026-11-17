@@ -127,6 +127,13 @@ public class Tv40Tests
         Assert.Equal(new Guid("5D3E9A59-E9D5-4B00-A6BD-FF34FF516548"), PowerSettings.AcDcSource);
     }
 
+    [Fact] // чужой процесс может прислать WM_POWERBROADCAST с мусорным lParam: не падаем, а отказываем
+    public void PowerSettings_GarbagePointer_IsRejectedNotCrashed()
+    {
+        Assert.False(PowerSettings.TryParse(0x0218, new IntPtr(0x8013), new IntPtr(0x10), out _, out _));
+        Assert.False(PowerSettings.TryParse(0x0218, new IntPtr(0x8013), new IntPtr(unchecked((long)0xDEAD_BEEF_0000)), out _, out _));
+    }
+
     [Fact]
     public void Setting_ShowPowerAlerts_DefaultsOn() => Assert.True(new AppSettings().ShowPowerAlerts);
 }

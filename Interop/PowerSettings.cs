@@ -30,16 +30,25 @@ internal static class PowerSettings
         if (handle != IntPtr.Zero) UnregisterPowerSettingNotification(handle);
     }
 
-    /// <summary>Разбирает WM_POWERBROADCAST с настройкой, значение которой — DWORD. false — не наше сообщение.</summary>
+    /// <summary>Разбирает WM_POWERBROADCAST с настройкой, значение которой — DWORD. false — не наше сообщение.
+    /// Сообщение может прислать и чужой процесс с мусорным lParam: читаем через ReadProcessMemory (на плохом адресе он
+    /// вернёт false, а не уронит пилюлю AccessViolation).</summary>
     public static bool TryParse(int msg, IntPtr wParam, IntPtr lParam, out Guid setting, out int value)
     {
         setting = Guid.Empty; value = 0;
-        if (msg != WM_POWERBROADCAST || wParam.ToInt32() != PBT_POWERSETTINGCHANGE || lParam == IntPtr.Zero) return false;
-        if (Marshal.ReadInt32(lParam, DataLengthOffset) < sizeof(int)) return false; // длину проверяем до чтения значения
-        setting = Marshal.PtrToStructure<Guid>(lParam);
-        value = Marshal.ReadInt32(lParam, DataOffset);
+        if (msg != WM_POWERBROADCAST || wParam.ToInt64() != PBT_POWERSETTINGCHANGE || lParam == IntPtr.Zero) return false;
+        var buf = new byte[DataOffset + sizeof(int)];
+        if (!ReadProcessMemory(GetCurrentProcess(), lParam, buf, buf.Length, out var read) || (long)read != buf.Length) return false;
+        if (BitConverter.ToInt32(buf, DataLengthOffset) < sizeof(int)) return false; // длину проверяем до значения
+        setting = new Guid(buf.AsSpan(0, 16));
+        value = BitConverter.ToInt32(buf, DataOffset);
         return true;
     }
+
+    [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ReadProcessMemory(IntPtr process, IntPtr address, byte[] buffer, int size, out UIntPtr read);
 
     /// <summary>Что значит присланное значение: процент заряда или источник питания (true — от сети/ИБП, false — от батареи).</summary>
     public static (int? Percent, bool? OnAc) Interpret(Guid setting, int value)
