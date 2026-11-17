@@ -16,6 +16,7 @@ public partial class SettingsWindow : Window
     private readonly bool _ready;
     private bool _light;
     private readonly System.Windows.Threading.DispatcherTimer _pomoTick = new() { Interval = TimeSpan.FromSeconds(1) };
+    private bool _closed; // отложенный Changed после закрытия не должен заново запустить тик
     private bool _capturing; // ждём новое сочетание клавиш
 
     private static App App => (App)Application.Current;
@@ -35,6 +36,7 @@ public partial class SettingsWindow : Window
         Closed += (_, _) =>
         {
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+            _closed = true;
             _pomoTick.Stop();
             App.Pomodoro.Changed -= OnPomodoroChanged;
             if (_capturing) App.ResumeHotkey();
@@ -119,6 +121,7 @@ public partial class SettingsWindow : Window
 
     private void UpdatePomodoro()
     {
+        if (_closed) return;
         try
         {
             var t = App.Pomodoro;

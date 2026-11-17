@@ -51,6 +51,8 @@ public class Tv27uiTests
     {
         var cs = Src(Path.Combine("UI", "SettingsWindow.xaml.cs"));
         Assert.Contains("else _pomoTick.Stop();", cs);
+        Assert.Contains("_closed = true;", cs);
+        Assert.Contains("if (_closed) return;", cs);
         Assert.Contains("App.Pomodoro.Changed -= OnPomodoroChanged;", cs);
         Assert.Contains("Dispatcher.BeginInvoke(new Action(UpdatePomodoro))", cs);
         Assert.Contains("catch (Exception ex) { Log.Write($\"pomodoro ui failed", cs);
