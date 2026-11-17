@@ -52,7 +52,11 @@ public sealed class SystemHudService : IDisposable
 
     private void Publish(HudKind kind, int percent, bool muted)
     {
-        if (_disposed || !_filter.Accept(kind, percent, muted, out var ev)) return;
+        // Яркость: первое сообщение приходит сразу при регистрации (начальное значение) — молча в baseline, HUD не показываем
+        bool show = kind == HudKind.Brightness
+            ? _filter.AcceptAfterBaseline(kind, percent, muted, out var ev)
+            : _filter.Accept(kind, percent, muted, out ev);
+        if (_disposed || !show) return;
         _dispatcher.BeginInvoke(new Action(() =>
         {
             try { if (!_disposed) Shown?.Invoke(ev); }

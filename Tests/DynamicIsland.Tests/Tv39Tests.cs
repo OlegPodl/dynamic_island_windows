@@ -37,6 +37,26 @@ public class Tv39Tests
         Assert.True(f.Accept(HudKind.Volume, 31, false, out _));
     }
 
+    [Fact] // яркость: первое (начальное) значение после регистрации — молча, дальше обычная логика
+    public void Brightness_FirstValueIsSilentBaseline()
+    {
+        var f = new HudFilter();
+        Assert.False(f.AcceptAfterBaseline(HudKind.Brightness, 100, false, out _));  // старт: «100%» не показываем
+        Assert.False(f.AcceptAfterBaseline(HudKind.Brightness, 100, false, out _));  // повтор
+        Assert.True(f.AcceptAfterBaseline(HudKind.Brightness, 80, false, out var ev));
+        Assert.Equal(80, ev.Percent);
+    }
+
+    [Fact] // wiring: яркость идёт через baseline-метод, а не через обычный Accept
+    public void Service_UsesBaselineForBrightness()
+    {
+        var svc = System.IO.File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+            System.IO.Path.GetDirectoryName(Here())!, "..", "..", "Services", "SystemHudService.cs")));
+        Assert.Contains("AcceptAfterBaseline", svc);
+    }
+
+    private static string Here([System.Runtime.CompilerServices.CallerFilePath] string p = "") => p;
+
     [Fact]
     public void Kinds_AreIndependent()
     {

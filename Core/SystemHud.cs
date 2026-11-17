@@ -33,6 +33,23 @@ public sealed class HudFilter
         lock (_gate) { _percent[(int)kind] = Math.Clamp(percent, 0, 100); _muted[(int)kind] = muted; }
     }
 
+    /// <summary>Как Accept, но первое значение для этого вида запоминается молча: Windows присылает начальное значение
+    /// сразу при регистрации (яркость), а это не действие пользователя. false на первом вызове.</summary>
+    public bool AcceptAfterBaseline(HudKind kind, int percent, bool muted, out HudEvent ev)
+    {
+        percent = Math.Clamp(percent, 0, 100);
+        lock (_gate)
+        {
+            if (_percent[(int)kind] < 0)
+            {
+                _percent[(int)kind] = percent; _muted[(int)kind] = muted;
+                ev = new HudEvent(kind, percent, muted);
+                return false;
+            }
+        }
+        return Accept(kind, percent, muted, out ev);
+    }
+
     /// <summary>Нужно ли показать HUD: уровень или «без звука» изменились с прошлого раза.</summary>
     public bool Accept(HudKind kind, int percent, bool muted, out HudEvent ev)
     {
