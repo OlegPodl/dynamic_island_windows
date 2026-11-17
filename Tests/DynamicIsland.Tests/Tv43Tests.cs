@@ -86,7 +86,29 @@ public class Tv43Tests
         Assert.Contains("_timer?.Stop();", poller);
         Assert.Contains("TimeSpan.FromMinutes(5)", poller);
         Assert.Contains("Ds4Battery.LooksLikeDs4(name)", Src("Services", "BtBatteryService.cs"));
-        Assert.True(new AppSettings().GamepadBatteryEnabled);
+        Assert.False(new AppSettings().GamepadBatteryEnabled); // по умолчанию выкл: чтение меняет режим геймпада
+    }
+
+    [Theory] // размер буфера детали интерфейса: нулевой/мусорный/без ошибки 122 — пропускаем (порча кучи при гонке с отключением)
+    [InlineData(0, 122, false)]
+    [InlineData(7, 122, false)]
+    [InlineData(100, 0, false)]
+    [InlineData(100, 5, false)]
+    [InlineData(100000, 122, false)]
+    [InlineData(8, 122, true)]
+    [InlineData(300, 122, true)]
+    public void DetailSize_Guard(int req, int err, bool expected) =>
+        Assert.Equal(expected, DynamicIsland.Interop.Ds4Hid.IsValidDetailSize(req, err));
+
+    [Fact] // wiring: проверка размера стоит ДО выделения буфера; открытие только на чтение
+    public void Hid_ChecksSizeBeforeAlloc_AndOpensReadOnly()
+    {
+        var hid = Src("Interop", "Ds4Hid.cs");
+        int guard = hid.IndexOf("IsValidDetailSize(req", StringComparison.Ordinal);
+        Assert.True(guard >= 0, "проверка размера удалена");
+        Assert.True(guard < hid.IndexOf("Marshal.AllocHGlobal(req)", StringComparison.Ordinal));
+        Assert.DoesNotContain("GENERIC_WRITE", hid);
+        Assert.Contains("CreateFile(path, GENERIC_READ, SHARE_RW", hid); // первое открытие — только чтение
     }
 
     [Fact] // путь HID-интерфейса: DS4 по VID/PID в строке пути

@@ -12,7 +12,7 @@ namespace DynamicIsland.Interop;
 /// </summary>
 internal static class Ds4Hid
 {
-    private const int GENERIC_READ = unchecked((int)0x80000000), GENERIC_WRITE = 0x40000000, SHARE_RW = 3, OPEN_EXISTING = 3;
+    private const int GENERIC_READ = unchecked((int)0x80000000), AccessFallback = 0x40000000, SHARE_RW = 3, OPEN_EXISTING = 3;
     private const int FILE_FLAG_OVERLAPPED = 0x40000000;
     private const uint WAIT_OBJECT_0 = 0;
     private static readonly IntPtr InvalidHandle = new(-1);
@@ -31,6 +31,9 @@ internal static class Ds4Hid
                 var id = new DeviceInterfaceData { cb = Marshal.SizeOf<DeviceInterfaceData>() };
                 if (!SetupDiEnumDeviceInterfaces(set, IntPtr.Zero, ref g, i, ref id)) break;
                 SetupDiGetDeviceInterfaceDetail(set, ref id, IntPtr.Zero, 0, out int req, IntPtr.Zero);
+                // Ожидаемый ответ — ERROR_INSUFFICIENT_BUFFER (122) и разумный размер; иначе (устройство исчезло на лету) пропускаем:
+                // без этой проверки блок нулевого размера получал бы запись за своими границами
+                if (!IsValidDetailSize(req, Marshal.GetLastWin32Error())) continue;
                 var buf = Marshal.AllocHGlobal(req);
                 try
                 {
@@ -48,6 +51,10 @@ internal static class Ds4Hid
         return res;
     }
 
+    /// <summary>Размер буфера детали интерфейса годен: система просила буфер (ошибка 122) и размер вмещает cbSize + путь.</summary>
+    internal static bool IsValidDetailSize(int required, int lastError) =>
+        lastError == 122 && required >= 8 && required <= 4096;
+
     /// <summary>Путь принадлежит DS4: ищем VID и PID прямо в строке пути.</summary>
     internal static bool PathIsDs4(string path)
     {
@@ -61,14 +68,22 @@ internal static class Ds4Hid
     public static bool TryReadBattery(string path, int timeoutMs, out int percent, out bool charging)
     {
         percent = 0; charging = false;
-        var h = CreateFile(path, GENERIC_READ | GENERIC_WRITE, SHARE_RW, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, IntPtr.Zero);
+        var h = CreateFile(path, GENERIC_READ, SHARE_RW, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, IntPtr.Zero);
         if (h == InvalidHandle) return false;
         var ev = CreateEvent(IntPtr.Zero, true, false, null);
         var native = IntPtr.Zero;
         try
         {
             var feat = new byte[64]; feat[0] = 0x02;
-            HidD_GetFeature(h, feat, feat.Length); // переключает геймпад в расширенный режим; результат не важен
+            if (!HidD_GetFeature(h, feat, feat.Length))
+            {
+                // На части систем feature-запрос требует и права записи: повторяем один раз с ними (запись на геймпад по-прежнему не делаем)
+                CloseHandle(h);
+                h = CreateFile(path, GENERIC_READ | AccessFallback, SHARE_RW, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, IntPtr.Zero);
+                if (h == InvalidHandle) return false;
+                HidD_GetFeature(h, feat, feat.Length);
+            }
+            // переключает геймпад в расширенный режим; результат не важен
 
             var deadline = Environment.TickCount64 + timeoutMs;
             // Буфер для асинхронного чтения — в неуправляемой памяти: сборщик мусора не сдвинет его, пока ввод-вывод в полёте
@@ -103,7 +118,7 @@ internal static class Ds4Hid
     [DllImport("hid.dll")] private static extern bool HidD_GetFeature(IntPtr h, byte[] buf, int len);
     [DllImport("setupapi.dll")] private static extern IntPtr SetupDiGetClassDevs(ref Guid g, IntPtr e, IntPtr p, int flags);
     [DllImport("setupapi.dll")] private static extern bool SetupDiEnumDeviceInterfaces(IntPtr s, IntPtr d, ref Guid g, int i, ref DeviceInterfaceData id);
-    [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] private static extern bool SetupDiGetDeviceInterfaceDetail(IntPtr s, ref DeviceInterfaceData id, IntPtr detail, int size, out int req, IntPtr dd);
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool SetupDiGetDeviceInterfaceDetail(IntPtr s, ref DeviceInterfaceData id, IntPtr detail, int size, out int req, IntPtr dd);
     [DllImport("setupapi.dll")] private static extern bool SetupDiDestroyDeviceInfoList(IntPtr s);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern IntPtr CreateFile(string name, int access, int share, IntPtr sa, int disp, int flags, IntPtr t);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
