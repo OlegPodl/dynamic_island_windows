@@ -1103,6 +1103,7 @@ public partial class IslandWindow : Window
         ClockText.Text = now.ToString("HH:mm", CultureInfo.CurrentCulture);
         DateText.Text = now.ToString("ddd, d MMMM", CultureInfo.CurrentCulture);
         UpdateUsage();
+        UpdateBt();
     }
 
     /// <summary>

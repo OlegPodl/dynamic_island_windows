@@ -112,6 +112,7 @@ public partial class App : Application
         _powerAlerts = new PowerAlertsService(Queue, () => Settings.ShowPowerAlerts, Dispatcher);
         _btBattery = new BtBatteryService(Queue, () => Settings.ShowPowerAlerts, Dispatcher, () => Settings.GamepadBatteryEnabled);
         _btBattery.Start();
+        _island.AttachBt(_btBattery);
         _powerAlerts.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _clipboard = new ClipboardHistoryService(Dispatcher, Settings.ClipboardHistorySize);
         _clipboard.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.ClipboardHistoryEnabled);

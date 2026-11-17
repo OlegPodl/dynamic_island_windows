@@ -163,6 +163,10 @@
                     <!-- Лимит подписки Claude (TV-29ui): виден только когда есть свежие данные, «нет данных» не рисуем как 0% -->
                     <TextBlock x:Name="UsageText" FontSize="11" Opacity="0.6" HorizontalAlignment="Right" Visibility="Collapsed"
                                AutomationProperties.Name="Лимит подписки Claude" />
+                    <!-- Заряд Bluetooth-устройств (TV-42ui): скрыт, пока нет данных -->
+                    <TextBlock x:Name="BtText" FontSize="11" Opacity="0.6" HorizontalAlignment="Right" Visibility="Collapsed"
+                               TextTrimming="CharacterEllipsis" MaxWidth="230"
+                               AutomationProperties.Name="Заряд Bluetooth-устройств" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                 <Button AutomationProperties.AutomationId="HoverPlayerButton" AutomationProperties.Name="К плееру" x:Name="HoverPlayerButton" Style="{StaticResource IslandButton}" Content="&#xE768;" Visibility="Collapsed" Click="ToPlayer_Click" ToolTip="К плееру" />
