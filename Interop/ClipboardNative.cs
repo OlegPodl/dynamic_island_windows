@@ -28,17 +28,26 @@ internal static class ClipboardNative
         try
         {
             if (!IsClipboardFormatAvailable(CF_UNICODETEXT)) return ReadStatus.NoText;
-            bool exclude = IsClipboardFormatAvailable(RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing"));
+            bool exclude = false;
+            foreach (var name in ClipboardHistory.ExcludeFormatNames)
+                if (IsClipboardFormatAvailable(RegisterClipboardFormat(name))) { exclude = true; break; }
             int? canInclude = ReadDword(RegisterClipboardFormat("CanIncludeInClipboardHistory"));
             if (!ClipboardHistory.ShouldCapture(exclude, canInclude)) return ReadStatus.Excluded;
 
             var h = GetClipboardData(CF_UNICODETEXT);
-            if (h == IntPtr.Zero || (long)GlobalSize(h) > MaxBytes) return ReadStatus.NoText;
+            long size = h == IntPtr.Zero ? 0 : (long)GlobalSize(h);
+            if (size < sizeof(char) || size > MaxBytes) return ReadStatus.NoText;
             var p = GlobalLock(h);
             if (p == IntPtr.Zero) return ReadStatus.NoText;
-            try { text = Marshal.PtrToStringUni(p); }
+            try
+            {
+                // Читаем строго в пределах блока: чужая копия может быть без завершающего нуля
+                var chars = new char[size / sizeof(char)];
+                Marshal.Copy(p, chars, 0, chars.Length);
+                text = ClipboardHistory.TextFromBlock(chars);
+            }
             finally { GlobalUnlock(h); }
-            return text == null ? ReadStatus.NoText : ReadStatus.Text;
+            return ReadStatus.Text;
         }
         finally { CloseClipboard(); }
     }

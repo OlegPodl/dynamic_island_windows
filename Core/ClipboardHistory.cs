@@ -74,6 +74,22 @@ public sealed class ClipboardHistory
         return s.Length > max ? s[..(max - 1)] + "…" : s;
     }
 
+    /// <summary>Форматы-«метки», наличие любого из которых значит «не запоминать эту копию»: стандартная метка Windows
+    /// и метка KeePass и других менеджеров паролей.</summary>
+    public static readonly string[] ExcludeFormatNames =
+    {
+        "ExcludeClipboardContentFromMonitorProcessing",
+        "Clipboard Viewer Ignore",
+    };
+
+    /// <summary>Текст из блока памяти CF_UNICODETEXT. Блок может прийти от любой программы и быть без завершающего нуля,
+    /// поэтому длину берём из размера блока, а не ищем нуль в чужой памяти; обрезаем по первому нулю внутри блока.</summary>
+    public static string TextFromBlock(ReadOnlySpan<char> block)
+    {
+        int z = block.IndexOf('\0');
+        return (z >= 0 ? block[..z] : block).ToString();
+    }
+
     /// <summary>
     /// Можно ли запоминать содержимое. Менеджеры паролей и банки помечают копию форматами
     /// ExcludeClipboardContentFromMonitorProcessing (наличие формата) и CanIncludeInClipboardHistory (DWORD 0 = нельзя).

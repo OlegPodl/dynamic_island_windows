@@ -108,6 +108,25 @@ public class Tv41Tests
         Assert.DoesNotContain("ClipHistory", Src("App.xaml.cs").Split("HandleApiMessage")[^1]);
     }
 
+    [Fact] // блок без завершающего нуля (чужая копия): длина по размеру блока, лишнего не берём
+    public void TextFromBlock_CutsAtZero_AndWorksWithoutTerminator()
+    {
+        Assert.Equal("abc", ClipboardHistory.TextFromBlock("abc".ToCharArray()));          // нуля нет вообще
+        Assert.Equal("abc", ClipboardHistory.TextFromBlock("abc\0xyz\0".ToCharArray()));    // хвост после нуля отброшен
+        Assert.Equal("", ClipboardHistory.TextFromBlock("\0abc".ToCharArray()));
+    }
+
+    [Fact] // wiring: чтение ограничено размером блока, небезопасный PtrToStringUni(p) без длины не возвращается
+    public void Native_ReadsBoundedBlock_AndSkipsViewerIgnore()
+    {
+        var native = Src("Interop", "ClipboardNative.cs");
+        Assert.DoesNotContain("PtrToStringUni", native);
+        Assert.Contains("size / sizeof(char)", native);
+        Assert.Contains("Clipboard Viewer Ignore", string.Join("|", ClipboardHistory.ExcludeFormatNames));
+        Assert.Contains("ExcludeClipboardContentFromMonitorProcessing", string.Join("|", ClipboardHistory.ExcludeFormatNames));
+        Assert.Contains("ClipboardHistory.ExcludeFormatNames", native);
+    }
+
     [Fact]
     public void Settings_Defaults()
     {
