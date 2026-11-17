@@ -77,16 +77,17 @@ public sealed class PowerAlertTracker
 /// </summary>
 public sealed class DeviceConnectFilter
 {
+    private readonly object _gate = new(); // события DeviceWatcher приходят из разных потоков пула
     private readonly HashSet<string> _connected = new(StringComparer.OrdinalIgnoreCase);
     private bool _sealed;
 
     /// <summary>Перечисление закончено: дальше «добавлено» — настоящее подключение.</summary>
-    public void Seal() => _sealed = true;
+    public void Seal() { lock (_gate) _sealed = true; }
 
     /// <summary>Устройство появилось: true — показать «подключено».</summary>
-    public bool Added(string id) => _connected.Add(id) && _sealed;
+    public bool Added(string id) { lock (_gate) return _connected.Add(id) && _sealed; }
 
-    public void Removed(string id) => _connected.Remove(id);
+    public void Removed(string id) { lock (_gate) _connected.Remove(id); }
 
     public static (string Title, string Body, string Glyph) Text(string name) =>
         ("Наушники подключены", string.IsNullOrWhiteSpace(name) ? "Bluetooth" : name.Trim(), "");

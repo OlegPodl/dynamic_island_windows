@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Runtime.InteropServices;
 using DynamicIsland.Core;
 using DynamicIsland.Interop;
 using Xunit;
@@ -132,6 +133,32 @@ public class Tv40Tests
     {
         Assert.False(PowerSettings.TryParse(0x0218, new IntPtr(0x8013), new IntPtr(0x10), out _, out _));
         Assert.False(PowerSettings.TryParse(0x0218, new IntPtr(0x8013), new IntPtr(unchecked((long)0xDEAD_BEEF_0000)), out _, out _));
+    }
+
+    [Fact] // DisplayPower: мусорный указатель не роняет, корректное сообщение разбирается
+    public void DisplayPower_GarbagePointer_IsRejected_AndRealMessageParsed()
+    {
+        Assert.Null(DisplayPower.TryParse(0x0218, new IntPtr(0x8013), new IntPtr(0x10)));
+        var p = Make(new Guid("6FE69556-704A-47A0-8F24-C28D936FDA47"), 4, 1);
+        try { Assert.True(DisplayPower.TryParse(0x0218, new IntPtr(0x8013), p)); }
+        finally { Marshal.FreeHGlobal(p); }
+    }
+
+    [Fact] // DeviceConnectFilter зовут из потоков пула: параллельные Added/Removed не ломают HashSet
+    public void DeviceConnectFilter_IsThreadSafe()
+    {
+        var f = new DeviceConnectFilter(); f.Seal();
+        System.Threading.Tasks.Parallel.For(0, 20000, i => { f.Added("d" + (i % 50)); f.Removed("d" + ((i + 7) % 50)); });
+        Assert.True(f.Added("fresh-device"));
+    }
+
+    private static IntPtr Make(Guid g, int len, int value)
+    {
+        var p = Marshal.AllocHGlobal(24);
+        Marshal.StructureToPtr(g, p, false);
+        Marshal.WriteInt32(p, 16, len);
+        Marshal.WriteInt32(p, 20, value);
+        return p;
     }
 
     [Fact]

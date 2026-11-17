@@ -69,8 +69,8 @@ public sealed class PowerAlertsService : IDisposable
             var selector = BluetoothDevice.GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus.Connected);
             _watcher = DeviceInformation.CreateWatcher(selector);
             _watcher.Added += (_, info) => OnBtAdded(info);
-            _watcher.Removed += (_, upd) => _bt.Removed(upd.Id);
-            _watcher.EnumerationCompleted += (_, _) => _bt.Seal();
+            _watcher.Removed += (_, upd) => { try { _bt.Removed(upd.Id); } catch (Exception ex) { Log.Write($"bluetooth removed failed: {ex.Message}"); } };
+            _watcher.EnumerationCompleted += (_, _) => { try { _bt.Seal(); } catch (Exception ex) { Log.Write($"bluetooth seal failed: {ex.Message}"); } };
             _watcher.Start();
         }
         catch (Exception ex) { Log.Write($"bluetooth watcher not started: {ex.Message}"); }
