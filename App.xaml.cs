@@ -19,6 +19,7 @@ public partial class App : Application
     private ClaudeStatusService? _claude;
     private AudioOutputService? _audio;
     private SystemHudService? _hud;
+    private ScreenshotAlertsService? _shots;
     private LockKeysService? _lockKeys;
     private NetworkAlertsService? _net;
     private PowerAlertsService? _powerAlerts;
@@ -33,6 +34,7 @@ public partial class App : Application
 
     /// <summary>HUD громкости/микрофона/яркости (TV-39): подписывайтесь на Shown, приходит в UI-потоке.</summary>
     public SystemHudService? Hud => _hud;
+    public ScreenshotAlertsService? Screenshots => _shots;
     public LockKeysService? LockKeys => _lockKeys;
 
     /// <summary>История буфера обмена (TV-41). Copy(id) звать ТОЛЬКО из клика пользователя по записи.</summary>
@@ -115,6 +117,8 @@ public partial class App : Application
         _powerAlerts = new PowerAlertsService(Queue, () => Settings.ShowPowerAlerts, Dispatcher);
         _net = new NetworkAlertsService(Queue, () => Settings.ShowNetworkAlerts, Dispatcher);
         _net.Start();
+        _shots = new ScreenshotAlertsService(Queue, Dispatcher);
+        _shots.SetEnabled(Settings.ShowScreenshotAlerts);
         _btBattery = new BtBatteryService(Queue, () => Settings.ShowPowerAlerts, Dispatcher, () => Settings.GamepadBatteryEnabled);
         _btBattery.Start();
         _island.AttachBt(_btBattery);
@@ -229,6 +233,7 @@ public partial class App : Application
         Pomodoro.Dispose();
         _hotkey?.Dispose();
         _hud?.Dispose();
+        _shots?.Dispose();
         _lockKeys?.Dispose();
         _net?.Dispose();
         _powerAlerts?.Dispose();

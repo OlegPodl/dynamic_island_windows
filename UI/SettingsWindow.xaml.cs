@@ -51,6 +51,7 @@ public partial class SettingsWindow : Window
         QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
         PowerAlertsBox.IsChecked = settings.ShowPowerAlerts;
         GamepadBox.IsChecked = settings.GamepadBatteryEnabled;
+        ScreenshotBox.IsChecked = settings.ShowScreenshotAlerts;
         LockKeysBox.IsChecked = settings.LockKeysHudEnabled;
         NetworkBox.IsChecked = settings.ShowNetworkAlerts;
         ClipboardBox.IsChecked = settings.ClipboardHistoryEnabled;
@@ -136,6 +137,14 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.ShowNetworkAlerts = NetworkBox.IsChecked == true; // сервис читает настройку на лету
+    }
+
+    private void Screenshot_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.ShowScreenshotAlerts = ScreenshotBox.IsChecked == true;
+        try { ((App)Application.Current).Screenshots?.SetEnabled(_settings.ShowScreenshotAlerts); }
+        catch (Exception ex) { Log.Write($"screenshot toggle failed: {ex.GetType().Name}"); }
     }
 
     private void Gamepad_Changed(object sender, RoutedEventArgs e)
