@@ -15,6 +15,9 @@ public static class HudView
     /// <summary>Доля заполнения полосы 0..1; «без звука» — пусто.</summary>
     public static double Fill(HudEvent e) => e.Muted ? 0 : System.Math.Clamp(e.Percent, 0, 100) / 100.0;
 
+    /// <summary>TV-44ui: клик по пилюле переключает mute только на HUD громкости (не микрофон/яркость).</summary>
+    public static bool ClickTogglesMute(HudKind k) => k == HudKind.Volume;
+
     /// <summary>Сколько держим HUD после последнего события.</summary>
     public static readonly System.TimeSpan Duration = System.TimeSpan.FromMilliseconds(1500);
 }

@@ -909,6 +909,7 @@ public partial class IslandWindow : Window
 
     private void Pill_Click(object sender, MouseButtonEventArgs e)
     {
+        if (TryHudClick()) return;
         if (_state == IslandState.Notification && _current != null)
         {
             var item = _current;

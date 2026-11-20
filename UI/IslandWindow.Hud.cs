@@ -10,8 +10,23 @@ namespace DynamicIsland.UI;
 public partial class IslandWindow
 {
     private bool _hudActive;
+    private HudKind _hudKind;
+    private SystemHudService? _hudService;
 
-    internal void AttachHud(SystemHudService hud) => hud.Shown += OnHud;
+    internal void AttachHud(SystemHudService hud)
+    {
+        _hudService = hud;
+        hud.Shown += OnHud;
+    }
+
+    // TV-44ui: клик по пилюле, пока показан HUD громкости = вкл/выкл звук. HUD обновится по событию Shown (без таймеров).
+    private bool TryHudClick()
+    {
+        if (!_hudActive || _state != IslandState.Notification || !HudView.ClickTogglesMute(_hudKind) || _hudService == null) return false;
+        try { _hudService.ToggleOutputMute(); }
+        catch (Exception ex) { Log.Write($"hud mute failed: {ex.Message}"); }
+        return true;
+    }
 
     private void OnHud(HudEvent ev)
     {
@@ -27,6 +42,7 @@ public partial class IslandWindow
         // Не перебиваем уведомление и раскрытую пилюлю (наведение, плеер): HUD — только поверх свёрнутой
         if (!update && (_state != IslandState.Compact || _hovered)) return;
 
+        _hudKind = ev.Kind;
         NotifApp.Visibility = Visibility.Collapsed;
         NotifTitle.Text = HudView.Title(ev.Kind);
         NotifBody.Text = HudView.Body(ev);
