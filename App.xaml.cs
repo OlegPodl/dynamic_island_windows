@@ -19,6 +19,7 @@ public partial class App : Application
     private ClaudeStatusService? _claude;
     private AudioOutputService? _audio;
     private SystemHudService? _hud;
+    private DownloadAlertsService? _dl;
     private ScreenshotAlertsService? _shots;
     private LockKeysService? _lockKeys;
     private NetworkAlertsService? _net;
@@ -34,6 +35,7 @@ public partial class App : Application
 
     /// <summary>HUD громкости/микрофона/яркости (TV-39): подписывайтесь на Shown, приходит в UI-потоке.</summary>
     public SystemHudService? Hud => _hud;
+    public DownloadAlertsService? Downloads => _dl;
     public ScreenshotAlertsService? Screenshots => _shots;
     public LockKeysService? LockKeys => _lockKeys;
 
@@ -119,6 +121,8 @@ public partial class App : Application
         _net.Start();
         _shots = new ScreenshotAlertsService(Queue, Dispatcher);
         _shots.SetEnabled(Settings.ShowScreenshotAlerts);
+        _dl = new DownloadAlertsService(Queue, Dispatcher);
+        _dl.SetEnabled(Settings.ShowDownloadAlerts);
         _btBattery = new BtBatteryService(Queue, () => Settings.ShowPowerAlerts, Dispatcher, () => Settings.GamepadBatteryEnabled);
         _btBattery.Start();
         _island.AttachBt(_btBattery);
@@ -233,6 +237,7 @@ public partial class App : Application
         Pomodoro.Dispose();
         _hotkey?.Dispose();
         _hud?.Dispose();
+        _dl?.Dispose();
         _shots?.Dispose();
         _lockKeys?.Dispose();
         _net?.Dispose();

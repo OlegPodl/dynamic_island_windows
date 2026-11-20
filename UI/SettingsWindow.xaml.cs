@@ -51,6 +51,7 @@ public partial class SettingsWindow : Window
         QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
         PowerAlertsBox.IsChecked = settings.ShowPowerAlerts;
         GamepadBox.IsChecked = settings.GamepadBatteryEnabled;
+        DownloadBox.IsChecked = settings.ShowDownloadAlerts;
         ScreenshotBox.IsChecked = settings.ShowScreenshotAlerts;
         LockKeysBox.IsChecked = settings.LockKeysHudEnabled;
         NetworkBox.IsChecked = settings.ShowNetworkAlerts;
@@ -145,6 +146,14 @@ public partial class SettingsWindow : Window
         _settings.ShowScreenshotAlerts = ScreenshotBox.IsChecked == true;
         try { ((App)Application.Current).Screenshots?.SetEnabled(_settings.ShowScreenshotAlerts); }
         catch (Exception ex) { Log.Write($"screenshot toggle failed: {ex.GetType().Name}"); }
+    }
+
+    private void Download_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.ShowDownloadAlerts = DownloadBox.IsChecked == true;
+        try { ((App)Application.Current).Downloads?.SetEnabled(_settings.ShowDownloadAlerts); }
+        catch (Exception ex) { Log.Write($"download toggle failed: {ex.GetType().Name}"); }
     }
 
     private void Gamepad_Changed(object sender, RoutedEventArgs e)
