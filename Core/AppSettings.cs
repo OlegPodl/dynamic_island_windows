@@ -44,6 +44,9 @@ public sealed class AppSettings
     /// <summary>Сообщения «сеть пропала / появилась» (TV-47). Выключено - состояние сети всё равно слушается, но ничего не показывается.</summary>
     public bool ShowNetworkAlerts { get; set; } = true;
 
+    /// <summary>Сообщения «загрузка завершена» (TV-49): наблюдатель папки Загрузки, только имена файлов. Выключено - папку не слушаем.</summary>
+    public bool ShowDownloadAlerts { get; set; } = true;
+
     /// <summary>Цвет текста пилюли, например "#FFFFFF".</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 
