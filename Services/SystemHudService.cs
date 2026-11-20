@@ -40,6 +40,9 @@ public sealed class SystemHudService : IDisposable
         _brightnessNotify = PowerSettings.Register(hwnd, PowerSettings.MonitorBrightness);
     }
 
+    /// <summary>Переключить «без звука» устройства вывода по умолчанию (TV-44). В UI-потоке. null — нет устройства/ошибка.</summary>
+    public bool? ToggleOutputMute() => _disposed ? null : _render.ToggleMute();
+
     private void OnDeviceChanged(object? sender, object e) =>
         _dispatcher.BeginInvoke(new Action(() => { if (!_disposed) AttachDevices(); }));
 

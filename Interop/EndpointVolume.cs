@@ -43,6 +43,29 @@ internal sealed class EndpointVolume : IDisposable
         }
     }
 
+    /// <summary>Переключить «без звука» (toggle от текущего). Вызывать в UI-потоке. null — устройства нет/ошибка COM.</summary>
+    public bool? ToggleMute()
+    {
+        var v = _vol;
+        if (v == null) return null;
+        try
+        {
+            return ToggleCore(
+                () => v.GetMute(out var m) == 0 ? m : null,
+                m => { var ctx = Guid.Empty; return v.SetMute(m, ref ctx); });
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Чистая логика toggle: прочитать текущее, записать обратное; null — чтение или запись не удались.</summary>
+    internal static bool? ToggleCore(Func<bool?> get, Func<bool, int> set)
+    {
+        var cur = get();
+        if (cur == null) return null;
+        var next = !cur.Value;
+        return set(next) == 0 ? next : null;
+    }
+
     public void Detach()
     {
         try { if (_vol != null && _cb != null) _vol.UnregisterControlChangeNotify(_cb); } catch { }
