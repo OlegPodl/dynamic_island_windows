@@ -26,6 +26,10 @@ internal static class RawKeyboard
     [DllImport("user32.dll")]
     private static extern short GetKeyState(int vk);
 
+    /// <summary>sizeof(RAWINPUTHEADER) = DWORD dwType + DWORD dwSize + HANDLE hDevice + WPARAM wParam: 24 на x64, 16 на x86.
+    /// GetRawInputData требует ровно это значение в cbSizeHeader, иначе вернёт -1.</summary>
+    internal static int HeaderSize => 8 + 2 * IntPtr.Size;
+
     public static bool Register(IntPtr hwnd) => Set(hwnd, RIDEV_INPUTSINK);
     public static void Unregister() => Set(IntPtr.Zero, RIDEV_REMOVE);
 
@@ -42,7 +46,7 @@ internal static class RawKeyboard
     public static bool TryRead(IntPtr hRawInput, out int vk, out bool isBreak)
     {
         vk = 0; isBreak = false;
-        int header = 16 + 2 * IntPtr.Size; // RAWINPUTHEADER
+        int header = HeaderSize;
         var buf = new byte[header + 16];   // + RAWKEYBOARD
         uint size = (uint)buf.Length;
         uint got = GetRawInputData(hRawInput, RID_INPUT, buf, ref size, (uint)header);

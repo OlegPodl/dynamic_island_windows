@@ -97,6 +97,15 @@ public class Tv46Tests
     }
 
     [Fact]
+    public void HeaderSize_MatchesRawInputHeader()
+    {
+        Assert.Equal(IntPtr.Size == 8 ? 24 : 16, RawKeyboard.HeaderSize);
+        // и это же значение зашито в разбор: заголовок + 16 байт RAWKEYBOARD
+        Assert.True(RawKeyboard.Parse(Raw(1, 0, 0x90, RawKeyboard.HeaderSize), RawKeyboard.HeaderSize, out var vk, out _));
+        Assert.Equal(0x90, vk);
+    }
+
+    [Fact]
     public void Parse_NotKeyboardOrShort_Rejected()
     {
         Assert.False(RawKeyboard.Parse(Raw(0, 0, 0x14, 24), 24, out _, out _)); // мышь
