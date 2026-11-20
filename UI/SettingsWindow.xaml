@@ -381,6 +381,19 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE839;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                <CheckBox x:Name="NetworkBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                          Checked="Network_Changed" Unchecked="Network_Changed"
+                          AutomationProperties.Name="Уведомления о сети" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Уведомления о сети" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="Показывать, когда сеть пропала или появилась" Style="{StaticResource Caption}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE7FC;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="GamepadBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                           Checked="Gamepad_Changed" Unchecked="Gamepad_Changed"

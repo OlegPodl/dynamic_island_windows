@@ -52,6 +52,7 @@ public partial class SettingsWindow : Window
         PowerAlertsBox.IsChecked = settings.ShowPowerAlerts;
         GamepadBox.IsChecked = settings.GamepadBatteryEnabled;
         LockKeysBox.IsChecked = settings.LockKeysHudEnabled;
+        NetworkBox.IsChecked = settings.ShowNetworkAlerts;
         ClipboardBox.IsChecked = settings.ClipboardHistoryEnabled;
         ClipSizeSlider.Value = Math.Clamp(settings.ClipboardHistorySize, 5, 50);
         ClipSizeValue.Text = ((int)ClipSizeSlider.Value).ToString();
@@ -129,6 +130,12 @@ public partial class SettingsWindow : Window
         _settings.LockKeysHudEnabled = LockKeysBox.IsChecked == true;
         try { ((App)Application.Current).LockKeys?.SetEnabled(_settings.LockKeysHudEnabled); }
         catch (Exception ex) { Log.Write($"lockkeys toggle failed: {ex.GetType().Name}"); }
+    }
+
+    private void Network_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.ShowNetworkAlerts = NetworkBox.IsChecked == true; // сервис читает настройку на лету
     }
 
     private void Gamepad_Changed(object sender, RoutedEventArgs e)

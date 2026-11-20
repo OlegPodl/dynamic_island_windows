@@ -20,6 +20,7 @@ public partial class App : Application
     private AudioOutputService? _audio;
     private SystemHudService? _hud;
     private LockKeysService? _lockKeys;
+    private NetworkAlertsService? _net;
     private PowerAlertsService? _powerAlerts;
     private BtBatteryService? _btBattery;
     private ClipboardHistoryService? _clipboard;
@@ -112,6 +113,8 @@ public partial class App : Application
         _hud = new SystemHudService(Dispatcher);
         _hud.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _powerAlerts = new PowerAlertsService(Queue, () => Settings.ShowPowerAlerts, Dispatcher);
+        _net = new NetworkAlertsService(Queue, () => Settings.ShowNetworkAlerts, Dispatcher);
+        _net.Start();
         _btBattery = new BtBatteryService(Queue, () => Settings.ShowPowerAlerts, Dispatcher, () => Settings.GamepadBatteryEnabled);
         _btBattery.Start();
         _island.AttachBt(_btBattery);
@@ -227,6 +230,7 @@ public partial class App : Application
         _hotkey?.Dispose();
         _hud?.Dispose();
         _lockKeys?.Dispose();
+        _net?.Dispose();
         _powerAlerts?.Dispose();
         _btBattery?.Dispose();
         _clipboard?.Dispose();
