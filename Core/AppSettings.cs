@@ -35,6 +35,9 @@ public sealed class AppSettings
     /// <summary>Показывать заряд геймпада DualShock 4 (TV-43): раз в 5 минут читаем HID-отчёт. Выключено — геймпад не трогаем совсем. По умолчанию ВЫКЛЮЧЕНО: чтение переключает геймпад в расширенный режим до переподключения (у игр без Steam/DS4Windows возможны сбои); включает владелец осознанно.</summary>
     public bool GamepadBatteryEnabled { get; set; } = false;
 
+    /// <summary>Сообщения «скриншот скопирован / сохранён» (TV-48). Выключено - буфер и папка снимков не слушаются вообще.</summary>
+    public bool ShowScreenshotAlerts { get; set; } = true;
+
     /// <summary>Цвет текста пилюли, например "#FFFFFF".</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 
