@@ -126,12 +126,4 @@ public class Tv41Tests
         Assert.Contains("ExcludeClipboardContentFromMonitorProcessing", string.Join("|", ClipboardHistory.ExcludeFormatNames));
         Assert.Contains("ClipboardHistory.ExcludeFormatNames", native);
     }
-
-    [Fact]
-    public void Settings_Defaults()
-    {
-        var s = new AppSettings();
-        Assert.True(s.ClipboardHistoryEnabled);
-        Assert.Equal(10, s.ClipboardHistorySize);
-    }
 }

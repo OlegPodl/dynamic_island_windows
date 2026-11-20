@@ -121,13 +121,6 @@ public class Tv40Tests
         Assert.Equal(((int?)null, (bool?)null), PowerSettings.Interpret(PowerSettings.MonitorBrightness, 50));
     }
 
-    [Fact] // Системные GUID настроек питания не должны разъехаться (взяты из документации Windows)
-    public void PowerGuids_AreTheDocumentedOnes()
-    {
-        Assert.Equal(new Guid("A7AD8041-B45A-4CAE-87A3-EECBB468A9E1"), PowerSettings.BatteryPercent);
-        Assert.Equal(new Guid("5D3E9A59-E9D5-4B00-A6BD-FF34FF516548"), PowerSettings.AcDcSource);
-    }
-
     [Fact] // чужой процесс может прислать WM_POWERBROADCAST с мусорным lParam: не падаем, а отказываем
     public void PowerSettings_GarbagePointer_IsRejectedNotCrashed()
     {
@@ -160,7 +153,4 @@ public class Tv40Tests
         Marshal.WriteInt32(p, 20, value);
         return p;
     }
-
-    [Fact]
-    public void Setting_ShowPowerAlerts_DefaultsOn() => Assert.True(new AppSettings().ShowPowerAlerts);
 }

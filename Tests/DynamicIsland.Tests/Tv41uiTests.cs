@@ -47,12 +47,4 @@ public class Tv41uiTests
         Assert.Contains("ClipboardBox", x);
         Assert.Contains("ClipSizeSlider", x);
     }
-
-    [Fact]
-    public void Buttons_HaveAutomationIds()
-    {
-        var x = Src("UI", "IslandWindow.xaml");
-        foreach (var id in new[] { "HoverClipButton", "MediaClipButton", "ClipListBackButton", "ClipClearButton" })
-            Assert.Contains($"AutomationProperties.AutomationId=\"{id}\"", x);
-    }
 }

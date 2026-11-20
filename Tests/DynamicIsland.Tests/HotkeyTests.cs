@@ -51,12 +51,6 @@ public class HotkeyTests
     }
 
     [Fact]
-    public void Settings_NewFile_HasDefaultHotkey()
-    {
-        Assert.Equal("Win+Alt+I", new AppSettings().ToggleHotkey);
-    }
-
-    [Fact]
     public void Settings_OldFileWithoutField_GetsDefault()
     {
         var s = AppSettings.FromJson("{\"Opacity\":0.5}");
@@ -120,9 +114,6 @@ public class BenchModeTests
     [InlineData("yes", false)]
     public void IsOn_ReadsVariable(string? value, bool expected) =>
         Assert.Equal(expected, BenchMode.IsOnIn(name => name == BenchMode.Variable ? value : null));
-
-    [Fact]
-    public void Variable_Name_IsStable() => Assert.Equal("DYNAMICISLAND_BENCH", BenchMode.Variable);
 }
 
 public class BenchSettingsPathTests

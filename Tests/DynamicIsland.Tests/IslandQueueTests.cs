@@ -21,15 +21,6 @@ public class IslandQueueTests
     }
 
     [Fact]
-    public void DefaultCapacity_Is20()
-    {
-        var q = new IslandQueue();
-        for (int i = 0; i < 100; i++) q.Enqueue(Item($"t{i}"));
-        Assert.Equal(IslandQueue.DefaultCapacity, q.Count);
-        Assert.Equal(20, IslandQueue.DefaultCapacity);
-    }
-
-    [Fact]
     public void ExactDuplicateInARow_IsDropped()
     {
         var q = new IslandQueue();

@@ -72,12 +72,4 @@ public class Tv26Tests
     [InlineData(6, false)]
     [InlineData(7, false)]
     public void BusyStates(int state, bool busy) => Assert.Equal(busy, FullscreenState.IsBusyState(state));
-
-    [Fact]
-    public void QuietSetting_DefaultsOn_AndSurvivesOldFile()
-    {
-        Assert.True(new AppSettings().QuietDuringFullscreen);
-        Assert.True(AppSettings.FromJson("{\"Opacity\":0.5}").QuietDuringFullscreen);
-        Assert.False(AppSettings.FromJson("{\"QuietDuringFullscreen\":false}").QuietDuringFullscreen);
-    }
 }

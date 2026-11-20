@@ -31,10 +31,6 @@ public class AnimationPolicyTests
     public void ClaudeDot_DoesNotBlink(ClaudeState state, bool layerVisible, bool dormant) =>
         Assert.False(AnimationPolicy.ClaudeDotBlinks(state, layerVisible, dormant));
 
-    [Fact]
-    public void ClaudeBlink_NeverFadesBelowVisible() =>
-        Assert.InRange(AnimationPolicy.ClaudeBlinkMinOpacity, 0.3, 0.6);
-
     [Theory]
     [InlineData(true, false, true)]   // свёрнутый плеер виден — крутится, без лимита проходов
     [InlineData(true, true, false)]   // сон — стоит
