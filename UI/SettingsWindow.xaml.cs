@@ -51,6 +51,7 @@ public partial class SettingsWindow : Window
         QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
         PowerAlertsBox.IsChecked = settings.ShowPowerAlerts;
         GamepadBox.IsChecked = settings.GamepadBatteryEnabled;
+        LockKeysBox.IsChecked = settings.LockKeysHudEnabled;
         ClipboardBox.IsChecked = settings.ClipboardHistoryEnabled;
         ClipSizeSlider.Value = Math.Clamp(settings.ClipboardHistorySize, 5, 50);
         ClipSizeValue.Text = ((int)ClipSizeSlider.Value).ToString();
@@ -120,6 +121,14 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.ShowPowerAlerts = PowerAlertsBox.IsChecked == true; // сервис читает настройку при каждом событии
+    }
+
+    private void LockKeys_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.LockKeysHudEnabled = LockKeysBox.IsChecked == true;
+        try { ((App)Application.Current).LockKeys?.SetEnabled(_settings.LockKeysHudEnabled); }
+        catch (Exception ex) { Log.Write($"lockkeys toggle failed: {ex.GetType().Name}"); }
     }
 
     private void Gamepad_Changed(object sender, RoutedEventArgs e)

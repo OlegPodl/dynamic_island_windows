@@ -19,6 +19,7 @@ public partial class App : Application
     private ClaudeStatusService? _claude;
     private AudioOutputService? _audio;
     private SystemHudService? _hud;
+    private LockKeysService? _lockKeys;
     private PowerAlertsService? _powerAlerts;
     private BtBatteryService? _btBattery;
     private ClipboardHistoryService? _clipboard;
@@ -31,6 +32,7 @@ public partial class App : Application
 
     /// <summary>HUD громкости/микрофона/яркости (TV-39): подписывайтесь на Shown, приходит в UI-потоке.</summary>
     public SystemHudService? Hud => _hud;
+    public LockKeysService? LockKeys => _lockKeys;
 
     /// <summary>История буфера обмена (TV-41). Copy(id) звать ТОЛЬКО из клика пользователя по записи.</summary>
     public ClipboardHistoryService? ClipHistory => _clipboard;
@@ -118,6 +120,9 @@ public partial class App : Application
         _clipboard.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.ClipboardHistoryEnabled);
         _island.AttachClip(_clipboard);
         _island.AttachHud(_hud);
+        _lockKeys = new LockKeysService(Dispatcher);
+        _lockKeys.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.LockKeysHudEnabled);
+        _island.AttachLockKeys(_lockKeys);
         _hotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _hotkey.Pressed += TogglePill;
         // В стендовом режиме Set сам откажет и запишет причину (её покажут настройки)
@@ -221,6 +226,7 @@ public partial class App : Application
         Pomodoro.Dispose();
         _hotkey?.Dispose();
         _hud?.Dispose();
+        _lockKeys?.Dispose();
         _powerAlerts?.Dispose();
         _btBattery?.Dispose();
         _clipboard?.Dispose();

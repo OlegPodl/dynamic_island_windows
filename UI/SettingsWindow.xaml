@@ -368,6 +368,19 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE765;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                <CheckBox x:Name="LockKeysBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                          Checked="LockKeys_Changed" Unchecked="LockKeys_Changed"
+                          AutomationProperties.Name="Caps Lock и Num Lock" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Caps Lock и Num Lock" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="Показывать в пилюле «Вкл/Выкл» при нажатии клавиши. Выключено — нажатия клавиатуры не отслеживаются вовсе" Style="{StaticResource Caption}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE7FC;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="GamepadBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                           Checked="Gamepad_Changed" Unchecked="Gamepad_Changed"

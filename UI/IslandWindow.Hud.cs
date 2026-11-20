@@ -28,6 +28,8 @@ public partial class IslandWindow
         return true;
     }
 
+    internal void AttachLockKeys(LockKeysService lk) => lk.Shown += OnHud;
+
     private void OnHud(HudEvent ev)
     {
         // событие приходит на UI-поток, но любая ошибка не должна ронять пилюлю
@@ -50,7 +52,7 @@ public partial class IslandWindow
         NotifIconBrush.ImageSource = null;
         NotifGlyph.Text = HudFilter.Glyph(ev);
         HudScale.ScaleX = HudView.Fill(ev);
-        HudBar.Visibility = Visibility.Visible;
+        HudBar.Visibility = HudView.IsLock(ev.Kind) ? Visibility.Collapsed : Visibility.Visible;
 
         if (!update)
         {
