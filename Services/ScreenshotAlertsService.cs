@@ -68,13 +68,17 @@ public sealed class ScreenshotAlertsService : IDisposable
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WM_CLIPBOARDUPDATE && _on && HasImage() && _gate.Accept(DateTime.UtcNow))
+        if (msg == WM_CLIPBOARDUPDATE && _on && ShotAlertGate.IsScreenshotClip(HasImage(), HasFileGroupDescriptor()) && _gate.Accept(DateTime.UtcNow))
             Enqueue(ShotAlert.Copied, null);
         return IntPtr.Zero;
     }
 
     private static bool HasImage() =>
         IsClipboardFormatAvailable(CF_DIB) || IsClipboardFormatAvailable(CF_DIBV5) || IsClipboardFormatAvailable(CF_BITMAP);
+
+    // Формат регистрируется по имени (идентификатор один на систему); буфер при этом не открывается
+    private static readonly uint CF_FILEGROUPDESCRIPTORW = RegisterClipboardFormat("FileGroupDescriptorW");
+    private static bool HasFileGroupDescriptor() => CF_FILEGROUPDESCRIPTORW != 0 && IsClipboardFormatAvailable(CF_FILEGROUPDESCRIPTORW);
 
     private void OnCreated(object sender, FileSystemEventArgs e)
     {
@@ -143,6 +147,8 @@ public sealed class ScreenshotAlertsService : IDisposable
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterClipboardFormat(string name);
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsClipboardFormatAvailable(uint format);

@@ -28,6 +28,12 @@ public sealed class ShotAlertGate
         }
     }
 
+    /// <summary>Снимок экрана Win+Shift+S / «Ножницы» или любая другая картинка в буфере (TV-48r). Проверено вживую на Win11:
+    /// снимок ставит картинку (CF_BITMAP/DIB/DIBV5/PNG) вместе с файловыми форматами «FileGroupDescriptorW» и «Shell IDList Array»
+    /// (владелец буфера — svchost, по имени процесса не отличить); картинка из обычного приложения (WinForms SetImage и т.п.)
+    /// этих форматов не ставит. Различаем по формату, не открывая буфер.</summary>
+    public static bool IsScreenshotClip(bool hasImage, bool hasFileGroupDescriptor) => hasImage && hasFileGroupDescriptor;
+
     /// <summary>Итоговый файл-картинка, а не временный/частичный (.tmp, .part, .crdownload, скрытые/служебные имена).</summary>
     public static bool IsScreenshotFile(string? fileName)
     {

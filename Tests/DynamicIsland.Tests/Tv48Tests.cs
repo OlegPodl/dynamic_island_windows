@@ -42,6 +42,14 @@ public class Tv48Tests
     [InlineData(null, false)]
     public void IsScreenshotFile(string? name, bool expected) => Assert.Equal(expected, ShotAlertGate.IsScreenshotFile(name));
 
+    [Theory]
+    [InlineData(true, true, true)]    // снимок Win+Shift+S: картинка + файловый дескриптор
+    [InlineData(true, false, false)]  // картинка из браузера/редактора — не снимок экрана
+    [InlineData(false, true, false)]  // скопированный файл без картинки
+    [InlineData(false, false, false)]
+    public void ScreenshotClip_NeedsImageAndFileDescriptor(bool image, bool descriptor, bool expected) =>
+        Assert.Equal(expected, ShotAlertGate.IsScreenshotClip(image, descriptor));
+
     [Fact]
     public void Texts()
     {
