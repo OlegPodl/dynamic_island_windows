@@ -18,6 +18,7 @@ public sealed class NetworkAlertsService : IDisposable
     private readonly Dispatcher _dispatcher;
     private readonly NetAlertTracker _tracker = new();
     private readonly object _gate = new();
+    private readonly DebounceGeneration _gen = new();
     private Timer? _timer;
     private volatile bool _disposed;
 
@@ -40,15 +41,19 @@ public sealed class NetworkAlertsService : IDisposable
         {
             if (_disposed) return;
             _timer?.Dispose();
-            _timer = new Timer(_ => Fire(), null, NetAlertTracker.Debounce, Timeout.InfiniteTimeSpan);
+            int g = _gen.Arm();
+            Timer? self = null;
+            self = new Timer(_ => Fire(g, self), null, NetAlertTracker.Debounce, Timeout.InfiniteTimeSpan);
+            _timer = self;
         }
     }
 
-    private void Fire()
+    private void Fire(int generation, Timer? self)
     {
         if (_disposed) return;
         try
         {
+            if (!_gen.IsCurrent(generation)) return; // обогнали: новый таймер уже заведён и прочитает состояние сам
             bool now = NetworkInterface.GetIsNetworkAvailable();
             _dispatcher.BeginInvoke(new Action(() =>
             {
@@ -68,7 +73,12 @@ public sealed class NetworkAlertsService : IDisposable
         catch (Exception ex) { Log.Write($"net alert read failed: {ex.Message}"); }
         finally
         {
-            lock (_gate) { _timer?.Dispose(); _timer = null; }
+            // Снимаем только СВОЙ таймер: если за время Fire пришло новое событие, _timer уже новый — его не трогаем
+            lock (_gate)
+            {
+                self?.Dispose();
+                if (ReferenceEquals(_timer, self)) _timer = null;
+            }
         }
     }
 

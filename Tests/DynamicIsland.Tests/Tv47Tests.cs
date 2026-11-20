@@ -59,6 +59,27 @@ public class Tv47Tests
     }
 }
 
+public class Tv47RaceTests
+{
+    [Fact]
+    public void OnlyLatestTimerActs()
+    {
+        var d = new DebounceGeneration();
+        int a = d.Arm();
+        Assert.True(d.IsCurrent(a));
+        int b = d.Arm();                 // событие пришло, пока первый таймер ещё работал
+        Assert.False(d.IsCurrent(a));    // старый уступает
+        Assert.True(d.IsCurrent(b));     // новый — единственный, кто прочитает состояние
+    }
+
+    [Fact]
+    public void GenerationsAreDistinct()
+    {
+        var d = new DebounceGeneration();
+        Assert.NotEqual(d.Arm(), d.Arm());
+    }
+}
+
 public class Tv47SettingsTests
 {
     [Fact]

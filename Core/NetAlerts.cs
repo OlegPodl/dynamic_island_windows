@@ -43,3 +43,21 @@ public sealed class NetAlertTracker
         _ => ("Сеть появилась", "Подключение восстановлено", "", IslandPriority.Normal),
     };
 }
+
+/// <summary>
+/// Поколения одноразового таймера-дебаунса (TV-47fix): каждое событие сети заводит новый таймер и «устаревает» прежний.
+/// Сработавший таймер вправе действовать только если он всё ещё последний; иначе новое событие пришло, пока он работал,
+/// и свежий таймер сам прочитает актуальное состояние (раньше finally убивал чужой новый таймер — изменение терялось).
+/// </summary>
+public sealed class DebounceGeneration
+{
+    private readonly object _gate = new();
+    private int _gen;
+
+    /// <summary>Новое событие: вернуть номер поколения для нового таймера.</summary>
+    public int Arm() { lock (_gate) return ++_gen; }
+
+    /// <summary>Таймер этого поколения сработал: true — он последний и должен читать состояние; false — его обогнали.</summary>
+    public bool IsCurrent(int generation) { lock (_gate) return generation == _gen; }
+}
+
