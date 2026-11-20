@@ -41,6 +41,9 @@ public sealed class AppSettings
     /// <summary>HUD Caps Lock / Num Lock (TV-46): при нажатии клавиши в пилюле Вкл/Выкл. Выключено - клавиатурный ввод не слушаем вообще.</summary>
     public bool LockKeysHudEnabled { get; set; } = true;
 
+    /// <summary>Сообщения «сеть пропала / появилась» (TV-47). Выключено - состояние сети всё равно слушается, но ничего не показывается.</summary>
+    public bool ShowNetworkAlerts { get; set; } = true;
+
     /// <summary>Цвет текста пилюли, например "#FFFFFF".</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 
