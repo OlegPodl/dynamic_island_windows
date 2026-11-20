@@ -3,7 +3,7 @@ using System;
 namespace DynamicIsland.Core;
 
 /// <summary>Что показывает системный HUD в пилюле (TV-39).</summary>
-public enum HudKind { Volume, Microphone, Brightness }
+public enum HudKind { Volume, Microphone, Brightness, CapsLock, NumLock }
 
 /// <summary>Одно изменение: уровень 0..100 и «без звука» (для яркости всегда false).</summary>
 public readonly record struct HudEvent(HudKind Kind, int Percent, bool Muted);
@@ -15,8 +15,8 @@ public readonly record struct HudEvent(HudKind Kind, int Percent, bool Muted);
 public sealed class HudFilter
 {
     private readonly object _gate = new();
-    private readonly int[] _percent = { -1, -1, -1 };
-    private readonly bool[] _muted = new bool[3];
+    private readonly int[] _percent = { -1, -1, -1, -1, -1 };
+    private readonly bool[] _muted = new bool[5];
 
     /// <summary>Доля 0..1 (или мусор: NaN, отрицательное, больше 1) → процент 0..100.</summary>
     public static int ToPercent(float scalar)
@@ -68,6 +68,7 @@ public sealed class HudFilter
     public static string Glyph(HudEvent e) => e.Kind switch
     {
         HudKind.Brightness => "\uE706",
+        HudKind.CapsLock or HudKind.NumLock => "\uE765", // \u043A\u043B\u0430\u0432\u0438\u0430\u0442\u0443\u0440\u0430
         HudKind.Microphone => e.Muted || e.Percent == 0 ? "\uF781" : "\uE720",
         _ => e.Muted || e.Percent == 0 ? "\uE74F"
             : e.Percent < 34 ? "\uE992" : e.Percent < 67 ? "\uE993" : "\uE995",

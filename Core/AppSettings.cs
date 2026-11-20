@@ -38,6 +38,9 @@ public sealed class AppSettings
     /// <summary>Сообщения «скриншот скопирован / сохранён» (TV-48). Выключено - буфер и папка снимков не слушаются вообще.</summary>
     public bool ShowScreenshotAlerts { get; set; } = true;
 
+    /// <summary>HUD Caps Lock / Num Lock (TV-46): при нажатии клавиши в пилюле Вкл/Выкл. Выключено - клавиатурный ввод не слушаем вообще.</summary>
+    public bool LockKeysHudEnabled { get; set; } = true;
+
     /// <summary>Цвет текста пилюли, например "#FFFFFF".</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 
