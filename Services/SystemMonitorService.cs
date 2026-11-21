@@ -40,11 +40,30 @@ internal sealed class SystemMonitorService : IDisposable
 
     public bool IsRunning { get { lock (_gate) return _timer != null; } }
 
-    public void Start()
+    private MonitorDetail _detail = MonitorDetail.Full;
+    private MonitorPlan _plan = MonitorPlan.For(MonitorDetail.Full);
+
+    public MonitorDetail Detail { get { lock (_gate) return _detail; } }
+
+    /// <summary>Переключить детализацию на лету, без пересоздания: опорные точки сети/топа сбрасываются, диски читаются на ближайшем тике.</summary>
+    public void SetDetail(MonitorDetail d)
+    {
+        lock (_gate)
+        {
+            if (d == _detail) return;
+            _detail = d; _plan = MonitorPlan.For(d);
+            _prevProc = new(); _topCpu = new(); _topMem = new();
+            _lastTopAt = 0; _lastNetAt = 0; _tick = 0;
+            if (!_plan.Disks) _disks = Array.Empty<DiskUsage>();
+        }
+    }
+
+    public void Start(MonitorDetail detail = MonitorDetail.Full)
     {
         lock (_gate)
         {
             if (_timer != null) return;
+            _detail = detail; _plan = MonitorPlan.For(detail); _disks = Array.Empty<DiskUsage>();
             _cpuHistory.Clear();
             _prevProc = new();
             _topCpu = new(); _topMem = new();
@@ -85,10 +104,10 @@ internal sealed class SystemMonitorService : IDisposable
             _cpuHistory.Add(cpu);
             double gpu = _gpu.Sample();
             var (used, total) = SystemStats.Ram();
-            var (procs, threads) = SystemStats.Counts();
-            var (down, up) = NetRates(now);
-            if (_tick % DisksEveryTicks == 0) _disks = ReadDisks();
-            if (now - _lastTopAt >= TopIntervalMs) RefreshTop(now);
+            var (procs, threads) = _plan.Counts ? SystemStats.Counts() : (0, 0);
+            var (down, up) = _plan.Net ? NetRates(now) : (0L, 0L);
+            if (_plan.Disks && _tick % DisksEveryTicks == 0) _disks = ReadDisks();
+            if (_plan.Top && now - _lastTopAt >= TopIntervalMs) RefreshTop(now);
             _tick++;
             snap = new SystemSnapshot(cpu, gpu, _cpuHistory.ToArray(), TimeSpan.FromMilliseconds(now), threads, procs,
                 used, total, _disks, down, up, _topCpu, _topMem);

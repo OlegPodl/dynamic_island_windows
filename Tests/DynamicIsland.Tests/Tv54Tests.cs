@@ -150,4 +150,44 @@ public class Tv54Tests
         Assert.False(SystemMonitorService.Guard(() => throw new InvalidOperationException()));
         Assert.True(SystemMonitorService.Guard(() => { }));
     }
+
+    [Fact]
+    public void Plan_LightDoesNoExpensiveWork_FullDoesAll()
+    {
+        var l = MonitorPlan.For(MonitorDetail.Light);
+        Assert.False(l.Top); Assert.False(l.Disks); Assert.False(l.Net); Assert.False(l.Counts);
+        var f = MonitorPlan.For(MonitorDetail.Full);
+        Assert.True(f.Top); Assert.True(f.Disks); Assert.True(f.Net); Assert.True(f.Counts);
+    }
+
+    private static SystemSnapshot NextSnapshot(SystemMonitorService s, System.Func<SystemSnapshot, bool> accept)
+    {
+        SystemSnapshot? got = null;
+        using var ev = new System.Threading.ManualResetEventSlim();
+        void H(SystemSnapshot x) { if (accept(x)) { got = x; ev.Set(); } }
+        s.Updated += H;
+        Assert.True(ev.Wait(8000));
+        s.Updated -= H;
+        return got!;
+    }
+
+    [Fact]
+    public void Light_SnapshotHasLoadOnly_AndSwitchesToFullWithoutRestart()
+    {
+        using var s = new SystemMonitorService();
+        s.Start(MonitorDetail.Light);
+        var l = NextSnapshot(s, _ => true);
+        Assert.True(l.RamTotalBytes > 0);
+        Assert.Empty(l.TopMem); Assert.Empty(l.TopCpu); Assert.Empty(l.Disks);
+        Assert.Equal(0, l.Threads); Assert.Equal(0, l.NetDownBytesPerSec);
+        s.SetDetail(MonitorDetail.Full);
+        Assert.Equal(MonitorDetail.Full, s.Detail);
+        var f = NextSnapshot(s, x => x.TopMem.Count > 0);
+        Assert.True(f.Threads > 0);
+        Assert.NotEmpty(f.Disks);
+        s.SetDetail(MonitorDetail.Light);
+        var l2 = NextSnapshot(s, x => x.TopMem.Count == 0);
+        Assert.Empty(l2.Disks);
+        Assert.True(s.IsRunning);
+    }
 }

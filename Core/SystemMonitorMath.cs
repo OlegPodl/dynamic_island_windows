@@ -98,3 +98,13 @@ internal sealed class History
 
     public void Clear() { _count = 0; _head = 0; }
 }
+
+/// <summary>Детализация монитора: Light — только CPU/RAM/GPU (хаб), Full — ещё потоки, диски, сеть и топ приложений.</summary>
+internal enum MonitorDetail { Light, Full }
+
+/// <summary>Что считать на тике при выбранной детализации (то, что не нужно, не опрашивается вовсе).</summary>
+internal readonly record struct MonitorPlan(bool Counts, bool Disks, bool Net, bool Top)
+{
+    public static MonitorPlan For(MonitorDetail d) =>
+        d == MonitorDetail.Full ? new MonitorPlan(true, true, true, true) : new MonitorPlan(false, false, false, false);
+}
