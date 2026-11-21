@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using DynamicIsland.Core;
+using DynamicIsland.Services;
+
+namespace DynamicIsland.UI;
+
+// TV-54ui: плитка нагрузки в хабе (CPU/RAM/GPU %) и подробный экран монитора.
+// Сервис опрашивает систему ТОЛЬКО между Start() и Stop(): запускаем, пока виден хаб или экран монитора и пилюля не спит,
+// иначе останавливаем (ноль работы). Updated приходит из потока пула — в UI через Dispatcher.
+public partial class IslandWindow
+{
+    private readonly SystemMonitorService _monitor = new();
+    private SystemSnapshot? _lastSnap;
+    private bool _monTopMem;
+
+    private void AttachMonitor() => _monitor.Updated += OnMonitorUpdated;
+
+    private void DetachMonitor() => _monitor.Updated -= OnMonitorUpdated;
+
+    private bool WantMonitor => !Dormant && _state == IslandState.Hover && (_currentLayer == HubLayer || _currentLayer == MonitorLayer);
+
+    private void UpdateMonitorRun()
+    {
+        try
+        {
+            if (WantMonitor) _monitor.Start();
+            else { _monitor.Stop(); _lastSnap = null; }
+        }
+        catch (Exception ex) { Log.Write($"monitor run failed: {ex.GetType().Name}"); }
+    }
+
+    private void OnMonitorUpdated(SystemSnapshot snap) =>
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!WantMonitor) return; // сервис уже остановлен: запоздавший снимок не рисуем
+            _lastSnap = snap;
+            try { ApplyMonitor(snap); }
+            catch (Exception ex) { Log.Write($"monitor apply failed: {ex.GetType().Name}"); }
+        }));
+
+    private void ApplyMonitor(SystemSnapshot s)
+    {
+        if (_currentLayer == HubLayer)
+        {
+            HubCpuText.Text = "CPU " + MonitorView.Percent(s.Cpu);
+            HubRamText.Text = "RAM " + MonitorView.Percent(s.RamPercent);
+            HubGpuText.Text = "GPU " + MonitorView.Percent(s.Gpu);
+        }
+        else if (_currentLayer == MonitorLayer)
+        {
+            MonCpuText.Text = MonitorView.Percent(s.Cpu);
+            MonCpuSub.Text = $"потоков {s.Threads} · работает {MonitorView.Uptime(s.Uptime)}";
+            var pts = new PointCollection();
+            foreach (var (x, y) in MonitorView.Spark(s.CpuHistory)) pts.Add(new Point(x, y));
+            pts.Freeze();
+            MonCpuLine.Points = pts;
+            MonRamText.Text = $"{MonitorView.Percent(s.RamPercent)} · {MonitorView.Bytes(s.RamUsedBytes)} из {MonitorView.Bytes(s.RamTotalBytes)}";
+            MonGpuText.Text = "Видеокарта " + MonitorView.Percent(s.Gpu);
+            MonNetDown.Text = "↓ " + MonitorView.Rate(s.NetDownBytesPerSec);
+            MonNetUp.Text = "↑ " + MonitorView.Rate(s.NetUpBytesPerSec);
+            MonDisks.Children.Clear();
+            foreach (var d in s.Disks)
+            {
+                if (MonDisks.Children.Count == 3) break;
+                MonDisks.Children.Add(new TextBlock { Text = MonitorView.Disk(d.Name, d.FreeBytes, d.TotalBytes), FontSize = 11, Opacity = 0.85, TextTrimming = TextTrimming.CharacterEllipsis });
+            }
+            RenderTop(s);
+        }
+    }
+
+    private void RenderTop(SystemSnapshot s)
+    {
+        MonTopCpuButton.Opacity = _monTopMem ? 0.5 : 1;
+        MonTopMemButton.Opacity = _monTopMem ? 1 : 0.5;
+        MonTopPanel.Children.Clear();
+        foreach (var a in _monTopMem ? s.TopMem : s.TopCpu)
+        {
+            var row = new Grid { Height = 22 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var name = a.Processes > 1 ? $"{a.Name} ×{a.Processes}" : a.Name;
+            row.Children.Add(new TextBlock { Text = name, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            var val = new TextBlock
+            {
+                Text = _monTopMem ? MonitorView.Bytes(a.MemBytes) : MonitorView.Percent(a.CpuPercent),
+                FontSize = 12, Opacity = 0.75, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            };
+            Grid.SetColumn(val, 1);
+            row.Children.Add(val);
+            MonTopPanel.Children.Add(row);
+        }
+    }
+
+    private void MonTop_Click(object sender, RoutedEventArgs e)
+    {
+        _monTopMem = sender is Button { Tag: "mem" };
+        if (_lastSnap != null) RenderTop(_lastSnap);
+    }
+
+    private void HubLoad_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        try
+        {
+            _screens.Open(IslandScreen.Monitor);
+            GoHover();
+        }
+        catch (Exception ex) { Log.Write($"monitor open failed: {ex.Message}"); }
+    }
+}

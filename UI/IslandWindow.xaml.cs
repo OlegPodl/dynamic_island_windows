@@ -216,6 +216,7 @@ public partial class IslandWindow : Window
         App.UsageChanged -= OnUsageChanged;
         DetachHub();
         DetachVolume();
+        _monitor.Dispose();
         DisposePip();
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
@@ -995,6 +996,11 @@ public partial class IslandWindow : Window
                 ShowLayer(MediaListLayer);
                 AnimateTo(PanelSize(16 + ListHeaderHeight + rows * MediaListRowHeight));
                 return;
+            case IslandScreen.Monitor:
+                _clockTimer.Stop();
+                ShowLayer(MonitorLayer);
+                AnimateTo(PanelSize(HubBaseSize.Height));
+                return;
             case IslandScreen.Player:
                 _clockTimer.Stop();
                 ShowLayer(MediaLayer);
@@ -1091,7 +1097,6 @@ public partial class IslandWindow : Window
         ClockText.Text = now.ToString("HH:mm", CultureInfo.CurrentCulture);
         DateText.Text = now.ToString("ddd, d MMMM", CultureInfo.CurrentCulture);
         UpdateUsage();
-        UpdateHubLoad();
         UpdateHubPomodoro();
     }
 
@@ -1184,13 +1189,13 @@ public partial class IslandWindow : Window
     private void ShowLayer(UIElement target)
     {
         _currentLayer = target;
-        foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HubLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, ClipListLayer, CommandsListLayer, NotifLayer })
+        foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HubLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, ClipListLayer, CommandsListLayer, MonitorLayer, NotifLayer })
         {
             bool on = layer == target;
             // Кликабельные элементы есть у раскрытых видов; в свёрнутом и в уведомлении клик ловит сама пилюля
             layer.IsHitTestVisible = on && (layer == HubLayer || layer == MediaLayer
                                             || layer == MediaListLayer || layer == NotifListLayer
-                                            || layer == AudioListLayer || layer == ClipListLayer || layer == CommandsListLayer);
+                                            || layer == AudioListLayer || layer == ClipListLayer || layer == CommandsListLayer || layer == MonitorLayer);
             if (on)
             {
                 layer.Visibility = Visibility.Visible;
@@ -1218,6 +1223,7 @@ public partial class IslandWindow : Window
         UpdateProgress();
         UpdateClaudeBlink();
         UpdateVolumeAttach();
+        UpdateMonitorRun();
     }
 
     /// <summary>

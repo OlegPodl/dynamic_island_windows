@@ -21,11 +21,13 @@ public partial class IslandWindow
     {
         _pomodoro = (Application.Current as App)?.Pomodoro;
         if (_pomodoro != null) _pomodoro.Changed += OnHubPomodoroChanged;
+        AttachMonitor();
     }
 
     private void DetachHub()
     {
         if (_pomodoro != null) _pomodoro.Changed -= OnHubPomodoroChanged;
+        DetachMonitor();
     }
 
     /// <summary>
@@ -87,13 +89,6 @@ public partial class IslandWindow
         foreach (var b in new[] { HubNextButton, HubWideNextButton }) b.IsEnabled = m?.CanNext ?? false;
         if (_state == IslandState.Hover && _screens.Current == IslandScreen.Main) ApplyHubSlots();
         UpdateVolumeAttach(); // сменился источник — привязка к его аудиосессии
-    }
-
-    private void UpdateHubLoad()
-    {
-        var (cpu, ram) = _systemLoad.Sample();
-        HubCpuText.Text = $"CPU {cpu:F0}%";
-        HubRamText.Text = $"RAM {ram:F0}%";
     }
 
     private void HubPlayer_Click(object sender, MouseButtonEventArgs e)

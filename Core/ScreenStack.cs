@@ -8,6 +8,7 @@ public enum IslandScreen
     Main,
     Player,
     Commands,
+    Monitor,
     MediaList,
     NotifList,
     AudioList,
