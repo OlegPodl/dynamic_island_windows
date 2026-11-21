@@ -47,6 +47,12 @@ public sealed class AppSettings
     /// <summary>Сообщения «загрузка завершена» (TV-49): наблюдатель папки Загрузки, только имена файлов. Выключено - папку не слушаем.</summary>
     public bool ShowDownloadAlerts { get; set; } = true;
 
+    /// <summary>Длительность рабочей фазы Pomodoro в минутах (TV-56), 1..180.</summary>
+    public int PomodoroWorkMinutes { get; set; } = PomodoroLimits.DefaultWorkMinutes;
+
+    /// <summary>Длительность перерыва Pomodoro в минутах (TV-56), 1..180.</summary>
+    public int PomodoroBreakMinutes { get; set; } = PomodoroLimits.DefaultBreakMinutes;
+
     /// <summary>Цвет текста пилюли, например "#FFFFFF".</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 

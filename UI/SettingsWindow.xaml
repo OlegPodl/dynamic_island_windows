@@ -451,6 +451,7 @@
         </Border>
 
         <Border Style="{StaticResource Card}">
+            <StackPanel>
             <DockPanel>
                 <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <Button x:Name="PomodoroResetButton" Content="Сброс" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
@@ -462,6 +463,18 @@
                     <TextBlock x:Name="PomodoroText" Style="{StaticResource Caption}" />
                 </StackPanel>
             </DockPanel>
+            <!-- Длительности фаз (TV-56): меняются, только пока таймер не запущен -->
+            <StackPanel x:Name="PomodoroLengths" Orientation="Horizontal" Margin="40,10,0,0">
+                <TextBlock Text="Работа" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <Button x:Name="PomoWorkMinus" Content="&#x2212;" Style="{StaticResource FluentButton}" MinWidth="32" Tag="work-" Click="PomoLength_Click" AutomationProperties.Name="Работа: на минуту меньше" />
+                <TextBlock x:Name="PomoWorkValue" Style="{StaticResource RowTitle}" VerticalAlignment="Center" MinWidth="56" TextAlignment="Center" />
+                <Button x:Name="PomoWorkPlus" Content="+" Style="{StaticResource FluentButton}" MinWidth="32" Tag="work+" Click="PomoLength_Click" AutomationProperties.Name="Работа: больше" />
+                <TextBlock Text="Перерыв" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="24,0,8,0" />
+                <Button x:Name="PomoBreakMinus" Content="&#x2212;" Style="{StaticResource FluentButton}" MinWidth="32" Tag="break-" Click="PomoLength_Click" AutomationProperties.Name="Перерыв: меньше" />
+                <TextBlock x:Name="PomoBreakValue" Style="{StaticResource RowTitle}" VerticalAlignment="Center" MinWidth="56" TextAlignment="Center" />
+                <Button x:Name="PomoBreakPlus" Content="+" Style="{StaticResource FluentButton}" MinWidth="32" Tag="break+" Click="PomoLength_Click" AutomationProperties.Name="Перерыв: больше" />
+            </StackPanel>
+            </StackPanel>
         </Border>
 
         <Border Style="{StaticResource Card}">

@@ -65,6 +65,7 @@ public partial class SettingsWindow : Window
         _pomoTick.Tick += (_, _) => UpdatePomodoro();
         App.Pomodoro.Changed += OnPomodoroChanged;
         UpdatePomodoro();
+        RenderPomodoroLengths();
 
         BuildCommands();
 
@@ -253,6 +254,7 @@ public partial class SettingsWindow : Window
             PomodoroText.Text = $"{PomodoroView.StateText(state, t.Phase)} · {PomodoroView.FormatRemaining(t.Remaining)}";
             PomodoroMainButton.Content = PomodoroView.MainButtonText(state);
             PomodoroResetButton.IsEnabled = state != PomodoroState.Idle;
+            PomodoroLengths.IsEnabled = state == PomodoroState.Idle; // длительности меняем только в простое
             if (state == PomodoroState.Running) { if (!_pomoTick.IsEnabled) _pomoTick.Start(); }
             else _pomoTick.Stop();
         }
@@ -268,6 +270,29 @@ public partial class SettingsWindow : Window
             case PomodoroState.Paused: t.Resume(); break;
             default: t.Start(); break;
         }
+    }
+
+    private void RenderPomodoroLengths()
+    {
+        PomoWorkValue.Text = $"{PomodoroLimits.Clamp(_settings.PomodoroWorkMinutes)} мин";
+        PomoBreakValue.Text = $"{PomodoroLimits.Clamp(_settings.PomodoroBreakMinutes)} мин";
+    }
+
+    // Применяем сразу через Configure и пишем в настройки (на диск — при закрытии окна, как остальные)
+    private void PomoLength_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (sender is not Button { Tag: string tag } || App.Pomodoro.State != PomodoroState.Idle) return;
+            int dir = tag.EndsWith('+') ? 1 : -1;
+            if (tag.StartsWith("work", StringComparison.Ordinal))
+                _settings.PomodoroWorkMinutes = PomodoroLimits.Step(_settings.PomodoroWorkMinutes, dir);
+            else
+                _settings.PomodoroBreakMinutes = PomodoroLimits.Step(_settings.PomodoroBreakMinutes, dir);
+            App.Pomodoro.Configure(PomodoroLimits.ToSpan(_settings.PomodoroWorkMinutes), PomodoroLimits.ToSpan(_settings.PomodoroBreakMinutes));
+            RenderPomodoroLengths();
+        }
+        catch (Exception ex) { Log.Write($"pomodoro length failed: {ex.GetType().Name}"); }
     }
 
     private void PomodoroReset_Click(object sender, RoutedEventArgs e) => App.Pomodoro.Cancel();

@@ -126,6 +126,7 @@ public partial class App : Application
         _btBattery = new BtBatteryService(Queue, () => Settings.ShowPowerAlerts, Dispatcher, () => Settings.GamepadBatteryEnabled);
         _btBattery.Start();
         _island.AttachBt(_btBattery);
+        Pomodoro.Configure(PomodoroLimits.ToSpan(Settings.PomodoroWorkMinutes), PomodoroLimits.ToSpan(Settings.PomodoroBreakMinutes));
         _powerAlerts.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _clipboard = new ClipboardHistoryService(Dispatcher, Settings.ClipboardHistorySize);
         _clipboard.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.ClipboardHistoryEnabled);

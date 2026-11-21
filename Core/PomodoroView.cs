@@ -2,6 +2,28 @@ using System;
 
 namespace DynamicIsland.Core;
 
+/// <summary>Минуты работы и перерыва Pomodoro в настройках (TV-56): пределы, шаг кнопок «−/+», перевод в TimeSpan.</summary>
+public static class PomodoroLimits
+{
+    public const int MinMinutes = 1, MaxMinutes = 180;
+    public const int DefaultWorkMinutes = 25, DefaultBreakMinutes = 5;
+
+    /// <summary>Минуты в пределах 1..180 (мусор из settings.json прижимается к границам).</summary>
+    public static int Clamp(int minutes) => Math.Clamp(minutes, MinMinutes, MaxMinutes);
+
+    /// <summary>Шаг кнопки: до 10 минут — по 1, дальше — до ближайших 5 (25 → 30, 30 → 25, 10 → 9, 9 → 8). Результат всегда в 1..180.</summary>
+    public static int Step(int current, int direction)
+    {
+        int c = Clamp(current);
+        int next;
+        if (direction >= 0) next = c < 10 ? c + 1 : (c / 5 + 1) * 5;
+        else next = c <= 10 ? c - 1 : (c - 1) / 5 * 5;
+        return Clamp(next);
+    }
+
+    public static TimeSpan ToSpan(int minutes) => TimeSpan.FromMinutes(Clamp(minutes));
+}
+
 /// <summary>Тексты таймера Pomodoro для UI и уведомления об окончании фазы (без WPF — проверяется тестами).</summary>
 public static class PomodoroView
 {
