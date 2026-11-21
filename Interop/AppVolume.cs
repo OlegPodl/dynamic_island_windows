@@ -45,9 +45,10 @@ internal sealed class AppVolume : IDisposable
             if (en.GetDefaultAudioEndpoint(0, 1, out dev) != 0 || dev == null) return false;
             var iid = typeof(IAudioSessionManager2).GUID;
             if (dev.Activate(ref iid, 23, IntPtr.Zero, out var obj) != 0) return false;
-            _mgr = (IAudioSessionManager2)obj;
-            _created = new SessionCreated(this);
-            _mgr.RegisterSessionNotification(_created);
+            var mgr = (IAudioSessionManager2)obj;
+            var created = new SessionCreated(this);
+            lock (_gate) { _mgr = mgr; _created = created; }
+            mgr.RegisterSessionNotification(created);
             Rescan();
             return Read(out volume, out muted);
         }
@@ -124,6 +125,8 @@ internal sealed class AppVolume : IDisposable
         var procs = ProcessTable.Snapshot();
         lock (_gate)
         {
+            // Detach мог отработать, пока снимали таблицу процессов: не подписываемся заново на отвязанное
+            if (!IsCurrent(_mgr, mgr)) return;
             ClearEntries();
             if (mgr.GetSessionEnumerator(out var en) != 0 || en == null) return;
             try
@@ -170,11 +173,19 @@ internal sealed class AppVolume : IDisposable
 
     public void Detach()
     {
-        try { if (_mgr != null && _created != null) _mgr.UnregisterSessionNotification(_created); } catch { }
-        lock (_gate) ClearEntries();
-        Release(_mgr);
-        _mgr = null; _created = null;
+        IAudioSessionManager2? mgr; SessionCreated? created;
+        lock (_gate)
+        {
+            mgr = _mgr; created = _created;
+            _mgr = null; _created = null; // сначала отвязать под замком: Rescan из потока COM после этого ничего не подпишет
+            ClearEntries();
+        }
+        try { if (mgr != null && created != null) mgr.UnregisterSessionNotification(created); } catch { }
+        Release(mgr);
     }
+
+    /// <summary>Менеджер, с которым начали Rescan, всё ещё привязан (не null и не заменён Detach/Attach).</summary>
+    internal static bool IsCurrent(object? current, object? mine) => current != null && ReferenceEquals(current, mine);
 
     public void Dispose() => Detach();
 

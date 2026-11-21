@@ -76,4 +76,24 @@ public class Tv53Tests
         Assert.All(AppVolumeMatch.Scale(new[] { 0f, 0f }, 0.3f), v => Assert.Equal(0.3f, v, 3));
         Assert.Equal(1f, AppVolumeMatch.Scale(new[] { 0.5f }, 5f)[0]);
     }
+
+    [Fact]
+    public void IsCurrent_OnlyWhileSameManagerStillAttached()
+    {
+        var m = new object();
+        Assert.True(DynamicIsland.Interop.AppVolume.IsCurrent(m, m));
+        Assert.False(DynamicIsland.Interop.AppVolume.IsCurrent(null, m));      // Detach отработал
+        Assert.False(DynamicIsland.Interop.AppVolume.IsCurrent(new object(), m)); // переподключились к другому
+    }
+
+    [Fact]
+    public void Detach_ClearsState_AndIsIdempotent()
+    {
+        using var a = new DynamicIsland.Interop.AppVolume();
+        a.Attach("Chrome", out _, out _);
+        a.Detach();
+        a.Detach();
+        Assert.False(a.Read(out _, out _));
+        Assert.False(a.SetVolume(0.5f));
+    }
 }
