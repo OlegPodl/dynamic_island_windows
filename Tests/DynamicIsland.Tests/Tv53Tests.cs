@@ -96,4 +96,13 @@ public class Tv53Tests
         Assert.False(a.Read(out _, out _));
         Assert.False(a.SetVolume(0.5f));
     }
+
+    [Theory]
+    [InlineData(0, 42u, 42)]            // S_OK
+    [InlineData(1, 42u, 42)]            // S_FALSE: многопроцессная сессия (WinRT MediaPlayer) — pid валиден
+    [InlineData(1, 0u, null)]           // S_FALSE, но pid 0
+    [InlineData(0, 0u, null)]           // системные звуки
+    [InlineData(-2147467259, 42u, null)] // E_FAIL
+    public void PidFromHr_SuccessCodesAreUsable(int hr, uint pid, int? expected) =>
+        Assert.Equal(expected, AppVolumeMatch.PidFromHr(hr, pid));
 }

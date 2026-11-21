@@ -70,6 +70,12 @@ internal static class AppVolumeMatch
         return Stem(p.Exe) == stem || Stem(p.RootExe) == stem;
     }
 
+    /// <summary>
+    /// Результат IAudioSessionControl2.GetProcessId: S_OK и S_FALSE (1, сессия многопроцессная — pid начального процесса) — успех;
+    /// FAILED (hr &lt; 0) и нулевой pid (системные звуки) — сессию пропускаем. WinRT MediaPlayer даёт именно S_FALSE.
+    /// </summary>
+    internal static int? PidFromHr(int hr, uint pid) => hr >= 0 && pid != 0 ? (int)pid : null;
+
     /// <summary>Подмножество сессий приложения. Пусто — приложение сейчас ничего не воспроизводит через WASAPI.</summary>
     internal static List<T> Pick<T>(string aumid, IEnumerable<T> sessions, Func<T, AudioProc> proc) =>
         string.IsNullOrWhiteSpace(aumid) ? new List<T>() : sessions.Where(s => Matches(aumid, proc(s))).ToList();

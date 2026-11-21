@@ -138,7 +138,8 @@ internal sealed class AppVolume : IDisposable
                     try
                     {
                         if (en.GetSession(i, out c) != 0 || c is not IAudioSessionControl2 c2) { Release(c); continue; }
-                        if (c2.GetProcessId(out uint pid) != 0 || pid == 0) { Release(c); continue; }
+                        int hp = c2.GetProcessId(out uint rawPid);
+                        if (AppVolumeMatch.PidFromHr(hp, rawPid) is not int pid) { Release(c); continue; }
                         var proc = procs.Describe((int)pid);
                         if (!AppVolumeMatch.Matches(_aumid, proc)) { Release(c); continue; }
                         var entry = new Entry { Ctl = c2, Vol = c as ISimpleAudioVolume, Proc = proc };
