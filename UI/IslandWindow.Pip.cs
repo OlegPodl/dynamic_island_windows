@@ -26,7 +26,7 @@ public partial class IslandWindow
     private void OnPipChanged()
     {
         // WinEvent приходит на UI-поток, но событие закрытия PiP может обогнать нас — любая ошибка не роняет пилюлю
-        try { UpdatePip(); }
+        try { UpdatePip(); OnHubPipChanged(); }
         catch (Exception ex) { Log.Write($"pip update failed: {ex.Message}"); }
     }
 
@@ -51,7 +51,7 @@ public partial class IslandWindow
 
         if (_pipHost == null || _pipHost.IsClosing)
         {
-            _pipHost = new PipHostWindow(PipShowClicked, PipReturnClicked);
+            _pipHost = new PipHostWindow(PipShowClicked, PipReturnClicked, PipHostHover);
             _pipHostSource = IntPtr.Zero;
         }
         if (_pipHostSource != src)
@@ -101,10 +101,13 @@ public partial class IslandWindow
         {
             var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
             var (sw, sh) = _pip.SourceSize;
-            var layout = PipLayout.Compute(sw, sh,
-                (int)Math.Round(Pill.ActualWidth * dpi),
-                (int)Math.Round((_topOffset + Pill.ActualHeight) * dpi),
-                (int)Math.Round(SystemParameters.PrimaryScreenWidth * dpi), dpi, PipLayout.StripDip);
+            // Хаб на экране — миниатюра в слоте A, иначе под пилюлей, как раньше
+            var layout = HubSlotRect() is { } slot
+                ? PipLayout.ComputeInRect(sw, sh, slot, dpi, PipLayout.StripDip)
+                : PipLayout.Compute(sw, sh,
+                    (int)Math.Round(Pill.ActualWidth * dpi),
+                    (int)Math.Round((_topOffset + Pill.ActualHeight) * dpi),
+                    (int)Math.Round(SystemParameters.PrimaryScreenWidth * dpi), dpi, PipLayout.StripDip);
             if (layout is not { } l) return false;
             _pipHost.Layout(l.Host, l.Thumb, OpaqueLike(Pill.Background));
             return true;

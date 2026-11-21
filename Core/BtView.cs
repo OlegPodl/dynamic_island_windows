@@ -20,6 +20,15 @@ public static class BtView
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
+    /// <summary>Самый низкий заряд среди устройств с известным процентом: «45%» для плитки хаба (TV-52). null — показывать нечего.</summary>
+    public static string? Lowest(IReadOnlyList<BtDevice> devices)
+    {
+        int? min = null;
+        foreach (var d in devices)
+            if (d.Percent is >= 0 and <= 100 && (min == null || d.Percent < min)) min = d.Percent;
+        return min == null ? null : min + "%";
+    }
+
     private static string Short(string name)
     {
         name = (name ?? "").Trim();

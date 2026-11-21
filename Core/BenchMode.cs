@@ -14,7 +14,16 @@ public static class BenchMode
     public static bool IsOn => IsOnIn(Environment.GetEnvironmentVariable);
 
     /// <summary>Стендовая копия живёт рядом с пилюлей владельца: свои имена мьютекса и канала.</summary>
-    public static string Scoped(string name) => IsOn ? name + ".Bench" : name;
+    public static string Scoped(string name) => IsOn ? name + ".Bench" + Suffix(Environment.GetEnvironmentVariable) : name;
+
+    /// <summary>DYNAMICISLAND_BENCH_ID: несколько стендов рядом (у разных ролей) не делят мьютекс и канал. Только буквы и цифры, до 16 знаков.</summary>
+    public static string Suffix(Func<string, string?> env)
+    {
+        var id = env("DYNAMICISLAND_BENCH_ID")?.Trim();
+        if (string.IsNullOrEmpty(id) || id.Length > 16) return "";
+        foreach (var c in id) if (!char.IsAsciiLetterOrDigit(c)) return "";
+        return "." + id;
+    }
 
     /// <summary>Для тестов: источник переменных окружения подставляется.</summary>
     public static bool IsOnIn(Func<string, string?> env)

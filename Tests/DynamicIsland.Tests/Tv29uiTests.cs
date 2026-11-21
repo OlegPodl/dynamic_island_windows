@@ -49,7 +49,7 @@ public class Tv29uiTests
         Assert.Contains("App.UsageChanged -= OnUsageChanged;", cs);
         Assert.Contains("Dispatcher.BeginInvoke(new Action(UpdateUsage))", cs);
         Assert.Contains("App.Usage?.Fresh(DateTimeOffset.UtcNow)", cs);
-        Assert.Contains("if (u == null) { UsageText.Visibility = Visibility.Collapsed; return; }", cs);
+        Assert.Contains("u == null ? \"нет данных\" : UsageLimits.FormatLine(u)", cs); // нет данных — словами, не 0%
 
         int a = cs.IndexOf("private void UpdateUsage()", StringComparison.Ordinal);
         int b = cs.IndexOf("private void OnUsageChanged", StringComparison.Ordinal);

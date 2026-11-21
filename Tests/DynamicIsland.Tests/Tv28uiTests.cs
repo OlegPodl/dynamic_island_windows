@@ -27,7 +27,12 @@ public class Tv28uiTests
             .Where(f => File.ReadAllText(f).Contains("CommandLauncher.Run(", StringComparison.Ordinal))
             .Select(f => Path.GetRelativePath(Root(), f).Replace('\\', '/'))
             .ToList();
-        Assert.Equal(new[] { "UI/SettingsWindow.xaml.cs" }, callers.Where(c => c != "Services/CommandLauncher.cs"));
+        // Настройки (кнопка команды) и хаб пилюли (клик по строке списка, TV-52) — оба только из клика пользователя
+        Assert.Equal(new[] { "UI/IslandWindow.Hub.cs", "UI/SettingsWindow.xaml.cs" }, callers.Where(c => c != "Services/CommandLauncher.cs").OrderBy(c => c));
+        var hub = File.ReadAllText(Path.Combine(Root(), "UI", "IslandWindow.Hub.cs"));
+        Assert.True(hub.IndexOf("MouseLeftButtonUp +=", StringComparison.Ordinal) is var h && h > 0 && hub.IndexOf("CommandLauncher.Run(", StringComparison.Ordinal) > h,
+            "в хабе Run — только внутри обработчика клика по строке");
+        Assert.Equal(hub.IndexOf("CommandLauncher.Run(", StringComparison.Ordinal), hub.LastIndexOf("CommandLauncher.Run(", StringComparison.Ordinal));
 
         var cs = File.ReadAllText(Path.Combine(Root(), "UI", "SettingsWindow.xaml.cs"));
         int click = cs.IndexOf("private void CommandButton_Click", StringComparison.Ordinal);

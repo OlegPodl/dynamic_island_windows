@@ -60,7 +60,7 @@ public sealed class AppSettings
     /// во временной папке: открыла и закрыла окно настроек — файл владельца не тронут.
     /// </summary>
     internal static string PathFor(bool bench) => bench
-        ? Path.Combine(Path.GetTempPath(), "DynamicIsland.Bench", "settings.json")
+        ? Path.Combine(Path.GetTempPath(), "DynamicIsland.Bench" + BenchMode.Suffix(Environment.GetEnvironmentVariable), "settings.json")
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicIsland", "settings.json");
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };

@@ -40,6 +40,24 @@ internal static class PipLayout
         return (host, new PxRect(inset, inset, w, h));
     }
 
+    /// <summary>
+    /// Хост строго по прямоугольнику плитки хаба (TV-52): видео вписывается по центру в плитку за вычетом рамки и полосы с кнопками.
+    /// Thumb — клиентские пиксели хоста. null — плитка нулевая или источник мусорный.
+    /// </summary>
+    public static (PxRect Host, PxRect Thumb)? ComputeInRect(int srcW, int srcH, PxRect tile, double dpiScale, int stripDip = 0)
+    {
+        if (tile.W <= 0 || tile.H <= 0 || srcW <= 0 || srcH <= 0 || dpiScale <= 0) return null;
+        int inset = (int)Math.Round(InsetDip * dpiScale);
+        int strip = (int)Math.Round(Math.Max(0, stripDip) * dpiScale);
+        int availW = tile.W - 2 * inset, availH = tile.H - 2 * inset - strip;
+        if (availW <= 0 || availH <= 0) return null;
+        double scale = Math.Min((double)availW / srcW, (double)availH / srcH);
+        int w = (int)Math.Floor(srcW * scale), h = (int)Math.Floor(srcH * scale);
+        if (w <= 0 || h <= 0) return null;
+        var thumb = new PxRect(inset + (availW - w) / 2, inset + (availH - h) / 2, w, h);
+        return (tile, thumb);
+    }
+
     /// <summary>Шаг затухания: alpha 0..255 за steps шагов, шаг в диапазоне [1..steps].</summary>
     public static byte FadeAlpha(int step, int steps, bool fadeIn)
     {

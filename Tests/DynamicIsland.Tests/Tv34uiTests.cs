@@ -30,7 +30,7 @@ public class Tv34uiTests
     {
         var s = Src("UI", "IslandWindow.Pip.cs");
         Assert.Contains("_pip.Hide()", s);
-        Assert.Contains("new PipHostWindow(PipShowClicked, PipReturnClicked)", s);
+        Assert.Contains("new PipHostWindow(PipShowClicked, PipReturnClicked, PipHostHover)", s);
         Assert.Contains("ReturnToTabAsync()", s);
         Assert.Contains("_pip?.Show()", s);
         Assert.DoesNotContain("DispatcherTimer", s);

@@ -24,6 +24,7 @@ internal sealed class PipHostWindow : Window
     private readonly PipThumbnail _thumb = new();
     private readonly DispatcherTimer _fade = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly Action _onShow, _onReturn;
+    private readonly Action<bool>? _onHover;
     private readonly Button _showBtn, _returnBtn;
     private IntPtr _hwnd;
     private int _step;
@@ -31,10 +32,14 @@ internal sealed class PipHostWindow : Window
     private bool _closing;
     private PxRect _thumbRect;
 
-    public PipHostWindow(Action onShow, Action onReturn)
+    public PipHostWindow(Action onShow, Action onReturn, Action<bool>? onHover = null)
     {
         _onShow = onShow;
         _onReturn = onReturn;
+        _onHover = onHover;
+        // Миниатюра лежит поверх раскрытой пилюли (хаб): наведение на неё не должно сворачивать пилюлю
+        MouseEnter += (_, _) => _onHover?.Invoke(true);
+        MouseLeave += (_, _) => _onHover?.Invoke(false);
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = false;

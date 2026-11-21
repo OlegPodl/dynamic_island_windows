@@ -25,15 +25,13 @@ public partial class IslandWindow : Window
 
     private static readonly Size CompactSize = new(330, 34);
     private static readonly Size CompactMediaSize = new(300, 34);
-    private static readonly Size HoverSize = new(380, 72);
-    private static readonly Size MediaSize = new(498, 84);
-    private const double MediaMenuExtraWidth = 42;   // место под бургер
+    private static readonly Size HubBaseSize = new(548, 248);   // хаб: 3 ряда плиток
+    private const double HubWideRowHeight = 72;                 // широкая плитка плеера под рядами, когда слот A занят PiP
     private const int MediaListMaxRows = 3;
     private const double MediaListRowHeight = 60;
     private const double ListHeaderHeight = 36; // строка заголовка списков: «Назад», название, действие
     private const int NotifListMaxRows = 4;
     private const double NotifListRowHeight = 58;
-    private const double NotifListWidth = 440;
     private const double AudioListRowHeight = 44;
     private const int AudioListMaxRows = 6;
     private static readonly Size NotifSize = new(400, 76);
@@ -142,6 +140,7 @@ public partial class IslandWindow : Window
         if (_powerNotify == IntPtr.Zero)
             Log.Write($"display power notify not registered (err {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}): no pause when screen is off");
 
+        AttachHub();
         Reposition();
     }
 
@@ -214,6 +213,7 @@ public partial class IslandWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         App.UsageChanged -= OnUsageChanged;
+        DetachHub();
         DisposePip();
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
@@ -294,9 +294,7 @@ public partial class IslandWindow : Window
     /// <summary>Работает — рыжий мигает; ждёт подтверждения — синий; закончил — белый.</summary>
     private void SetClaudeState(ClaudeState state)
     {
-        var buttonVisibility = state == ClaudeState.None ? Visibility.Collapsed : Visibility.Visible;
-        ClaudeHoverButton.Visibility = buttonVisibility;
-        ClaudeMediaButton.Visibility = buttonVisibility;
+        ClaudeMediaButton.Visibility = state == ClaudeState.None ? Visibility.Collapsed : Visibility.Visible;
 
         _claudeState = state;
         foreach (var (dot, _) in ClaudeDots())
@@ -315,7 +313,7 @@ public partial class IslandWindow : Window
     private (Ellipse Dot, UIElement Layer)[] ClaudeDots() => new (Ellipse, UIElement)[]
     {
         (ClaudeDot, CompactLayer), (ClaudeDotMedia, CompactMediaLayer),
-        (ClaudeDotHover, HoverLayer), (ClaudeDotPlayer, MediaLayer),
+        (ClaudeDotHover, HubLayer), (ClaudeDotPlayer, MediaLayer),
     };
 
     private static readonly DoubleAnimation ClaudeBlink = MakeClaudeBlink();
@@ -377,10 +375,8 @@ public partial class IslandWindow : Window
         var glyph = current?.Glyph ?? "\uE7F5";
         CompactAudioGlyph.Text = glyph;
         HoverAudioGlyph.Text = glyph;
-        MediaAudioGlyph.Text = glyph;
         var tip = current != null ? $"Аудиовыход: {current.Name}" : "Аудиовыход";
         HoverAudioButton.ToolTip = tip;
-        MediaAudioButton.ToolTip = tip;
         if (_screens.Current == IslandScreen.AudioList && _state == IslandState.Hover)
             _ = RefreshAudioListAsync();
     }
@@ -564,6 +560,7 @@ public partial class IslandWindow : Window
         PrevButton.IsEnabled = m?.CanPrevious ?? false;
         NextButton.IsEnabled = m?.CanNext ?? false;
         PlayPauseButton.IsEnabled = m?.CanPlayPause ?? false;
+        UpdateHubMedia();
         MediaMenuButton.Visibility = HasSeveralSources ? Visibility.Visible : Visibility.Collapsed;
         UpdateProgress();
     }
@@ -718,8 +715,6 @@ public partial class IslandWindow : Window
         UpdateProgress();
         HoverBellCount.Text = text;
         HoverBellBadge.Visibility = visibility;
-        MediaBellCount.Text = text;
-        MediaBellBadge.Visibility = visibility;
     }
 
     private void UpdateCompactClock()
@@ -916,9 +911,9 @@ public partial class IslandWindow : Window
             FinishNotification();
             Launch(item);
         }
-        else if (_state == IslandState.Hover && _media != null && _screens.Current == IslandScreen.Main)
+        else if (_state == IslandState.Hover && _media != null && _screens.Current == IslandScreen.Player)
         {
-            // Клик по обложке или названию открывает плеер (кнопки обрабатываются отдельно)
+            // Клик по обложке или названию на экране плеера открывает приложение (кнопки обрабатываются отдельно)
             AppLauncher.Open(_media.AppId, _media.Title);
         }
     }
@@ -947,7 +942,6 @@ public partial class IslandWindow : Window
     {
         _state = IslandState.Compact;
         _screens.Reset();
-        _homeOverMedia = false; // новое раскрытие — снова плеер
         _clockTimer.Stop();
         if (IsMusicPlaying)
         {
@@ -964,69 +958,59 @@ public partial class IslandWindow : Window
     private void GoHover()
     {
         _state = IslandState.Hover;
-        // Список источников без нескольких источников показывать нечем — снимаем его со стека
+        // Экран без данных показывать нечем — снимаем его со стека
         if (_media == null || !HasSeveralSources)
             _screens.Remove(IslandScreen.MediaList);
+        if (_media == null)
+            _screens.Remove(IslandScreen.Player);
 
         switch (_screens.Current)
         {
             case IslandScreen.ClipList:
                 _clockTimer.Stop();
                 ShowLayer(ClipListLayer);
-                AnimateTo(new Size(NotifListWidth, 16 + ListHeaderHeight + _clipRows * ClipRowHeight));
+                AnimateTo(PanelSize(16 + ListHeaderHeight + _clipRows * ClipRowHeight));
                 return;
             case IslandScreen.AudioList:
                 _clockTimer.Stop();
                 ShowLayer(AudioListLayer);
-                AnimateTo(new Size(NotifListWidth, 16 + ListHeaderHeight + _audioRows * AudioListRowHeight));
+                AnimateTo(PanelSize(16 + ListHeaderHeight + _audioRows * AudioListRowHeight));
                 return;
             case IslandScreen.NotifList:
                 _clockTimer.Stop();
                 ShowLayer(NotifListLayer);
-                AnimateTo(new Size(NotifListWidth, 16 + ListHeaderHeight + _notifRows * NotifListRowHeight));
+                AnimateTo(PanelSize(16 + ListHeaderHeight + _notifRows * NotifListRowHeight));
+                return;
+            case IslandScreen.Commands:
+                _clockTimer.Stop();
+                int cmdRows = BuildCommandsList();
+                ShowLayer(CommandsListLayer);
+                AnimateTo(PanelSize(16 + ListHeaderHeight + cmdRows * CommandRowHeight));
                 return;
             case IslandScreen.MediaList:
                 _clockTimer.Stop();
                 int rows = BuildMediaList();
                 ShowLayer(MediaListLayer);
-                AnimateTo(new Size(MediaSize.Width + MediaMenuExtraWidth, 16 + ListHeaderHeight + rows * MediaListRowHeight));
+                AnimateTo(PanelSize(16 + ListHeaderHeight + rows * MediaListRowHeight));
+                return;
+            case IslandScreen.Player:
+                _clockTimer.Stop();
+                ShowLayer(MediaLayer);
+                AnimateTo(PanelSize(HubBaseSize.Height));
                 return;
         }
 
-        // Главный экран: плеер, если есть медиа и не выбран «домой», иначе часы/дата/лимит
-        bool hasMedia = _media != null;
+        // Главный экран — хаб из плиток
         UpdateClipButtons();
-        double extra = (hasMedia ? MainScreen.SwitchButtonExtraWidth : 0) + (ClipAvailable ? ClipButtonExtraWidth : 0); // место под кнопки перехода плеер <-> главный и буфера
-        if (MainScreen.ShowPlayer(hasMedia, _homeOverMedia))
-        {
-            _clockTimer.Stop();
-            ShowLayer(MediaLayer);
-            AnimateTo(new Size(MediaSize.Width + extra + (HasSeveralSources ? MediaMenuExtraWidth : 0), MediaSize.Height));
-        }
-        else
-        {
-            UpdateClock();
-            UpdateBt(); // строка заряда: при показе главного экрана и по событию сервиса, не на каждом тике часов
-            _clockTimer.Start();
-            HoverPlayerButton.Visibility = hasMedia ? Visibility.Visible : Visibility.Collapsed;
-            ShowLayer(HoverLayer);
-            AnimateTo(new Size(HoverSize.Width + extra, HoverSize.Height));
-        }
+        UpdateClock();
+        UpdateBt(); // заряд: при показе хаба и по событию сервиса, не на каждом тике часов
+        ApplyHubSlots();
+        _clockTimer.Start();
+        ShowLayer(HubLayer);
+        AnimateTo(HubSize());
     }
 
-    /// <summary>Выбор «главный экран вместо плеера» живёт, пока пилюля раскрыта; новое раскрытие — снова плеер.</summary>
-    private bool _homeOverMedia;
-
-    private void Home_Click(object sender, RoutedEventArgs e) => SwitchMain(true);
-    private void ToPlayer_Click(object sender, RoutedEventArgs e) => SwitchMain(false);
-
-    private void SwitchMain(bool home)
-    {
-        try { _homeOverMedia = home; GoHover(); }
-        catch (Exception ex) { Log.Write($"switch main failed: {ex.Message}"); }
-    }
-
-    /// <summary>«Назад» на вложенном экране: на предыдущий экран, в конце — на главный.</summary>
+    /// <summary>«Назад» на вложенном экране: на предыдущий экран, в конце — в хаб.</summary>
     private void Back_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -1105,6 +1089,8 @@ public partial class IslandWindow : Window
         ClockText.Text = now.ToString("HH:mm", CultureInfo.CurrentCulture);
         DateText.Text = now.ToString("ddd, d MMMM", CultureInfo.CurrentCulture);
         UpdateUsage();
+        UpdateHubLoad();
+        UpdateHubPomodoro();
     }
 
     /// <summary>
@@ -1116,10 +1102,8 @@ public partial class IslandWindow : Window
         try
         {
             var u = App.Usage?.Fresh(DateTimeOffset.UtcNow);
-            if (u == null) { UsageText.Visibility = Visibility.Collapsed; return; }
-            var text = UsageLimits.FormatLine(u);
+            var text = u == null ? "нет данных" : UsageLimits.FormatLine(u); // «нет данных» словами, не «0%»
             if (UsageText.Text != text) UsageText.Text = text;
-            UsageText.Visibility = Visibility.Visible;
         }
         catch (Exception ex) { Log.Write($"usage ui failed: {ex.Message}"); }
     }
@@ -1139,6 +1123,7 @@ public partial class IslandWindow : Window
     private void AnimateTo(Size size)
     {
         _targetSize = size;
+        if (_pipHost != null) RelayoutPip(); // экран мог смениться при том же размере: миниатюра в хабе или под пилюлей
 
         // На время анимации окно должно вмещать и старый, и новый размер. «Пружинка» BackEase
         // выходит за цель только при росте; при сжатии хватает текущего размера, и окно не трогаем —
@@ -1197,13 +1182,13 @@ public partial class IslandWindow : Window
     private void ShowLayer(UIElement target)
     {
         _currentLayer = target;
-        foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HoverLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, ClipListLayer, NotifLayer })
+        foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HubLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, ClipListLayer, CommandsListLayer, NotifLayer })
         {
             bool on = layer == target;
             // Кликабельные элементы есть у раскрытых видов; в свёрнутом и в уведомлении клик ловит сама пилюля
-            layer.IsHitTestVisible = on && (layer == HoverLayer || layer == MediaLayer
+            layer.IsHitTestVisible = on && (layer == HubLayer || layer == MediaLayer
                                             || layer == MediaListLayer || layer == NotifListLayer
-                                            || layer == AudioListLayer || layer == ClipListLayer);
+                                            || layer == AudioListLayer || layer == ClipListLayer || layer == CommandsListLayer);
             if (on)
             {
                 layer.Visibility = Visibility.Visible;

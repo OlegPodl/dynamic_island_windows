@@ -44,6 +44,42 @@
             </Setter>
         </Style>
 
+        <!-- Плитка хаба (TV-52) -->
+        <Style x:Key="Tile" TargetType="Border">
+            <Setter Property="Background" Value="#1FFFFFFF" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#33FFFFFF" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Заметная кнопка «Назад» (TV-52): светлая плашка, а не голая стрелка -->
+        <Style x:Key="BackPlate" TargetType="Button">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="10,0,12,0" />
+            <Setter Property="Foreground" Value="{DynamicResource IslandText}" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="#40FFFFFF" CornerRadius="15" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#59FFFFFF" /></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#73FFFFFF" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="EqBar" TargetType="Rectangle">
             <Setter Property="Width" Value="3" />
             <Setter Property="Height" Value="14" />
@@ -142,131 +178,237 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Наведение без музыки: часы и дата -->
-            <Grid x:Name="HoverLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="24,0,14,0" Background="Transparent">
+            <!-- Хаб (TV-52): главный экран раскрытой пилюли — плитки. Место под ползунок громкости (TV-53) — ряд 2 слева, под плеером;
+                 плитка системного монитора (TV-54) заменит HubLoadTile. -->
+            <Grid x:Name="HubLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="8" Background="Transparent">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal">
-                    <!-- Кружок Claude: клик открывает окно, где он работает -->
-                    <Button AutomationProperties.AutomationId="ClaudeHoverButton" AutomationProperties.Name="Открыть Claude" x:Name="ClaudeHoverButton" Style="{StaticResource IslandButton}" Width="26" Height="26"
-                            Margin="-10,0,2,0" Visibility="Collapsed" Click="Claude_Click" ToolTip="Открыть Claude">
-                        <Ellipse x:Name="ClaudeDotHover" Width="10" Height="10" />
-                    </Button>
-                    <TextBlock x:Name="ClockText" FontSize="28" FontWeight="SemiBold"
-                               VerticalAlignment="Center" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0">
-                    <TextBlock x:Name="DateText" FontSize="13" Opacity="0.7" HorizontalAlignment="Right" />
-                    <!-- Лимит подписки Claude (TV-29ui): виден только когда есть свежие данные, «нет данных» не рисуем как 0% -->
-                    <TextBlock x:Name="UsageText" FontSize="11" Opacity="0.6" HorizontalAlignment="Right" Visibility="Collapsed"
-                               AutomationProperties.Name="Лимит подписки Claude" />
-                    <!-- Заряд Bluetooth-устройств (TV-42ui): скрыт, пока нет данных -->
-                    <TextBlock x:Name="BtText" FontSize="11" Opacity="0.6" HorizontalAlignment="Right" Visibility="Collapsed"
-                               TextTrimming="CharacterEllipsis" MaxWidth="230"
-                               AutomationProperties.Name="Заряд Bluetooth-устройств" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                <Button AutomationProperties.AutomationId="HoverPlayerButton" AutomationProperties.Name="К плееру" x:Name="HoverPlayerButton" Style="{StaticResource IslandButton}" Content="&#xE768;" Visibility="Collapsed" Click="ToPlayer_Click" ToolTip="К плееру" />
-                <Button AutomationProperties.AutomationId="HoverClipButton" AutomationProperties.Name="Буфер обмена" x:Name="HoverClipButton" Style="{StaticResource IslandButton}" Content="&#xE77F;" Visibility="Collapsed" Click="Clip_Click" ToolTip="Буфер обмена" />
-                <Button AutomationProperties.AutomationId="HoverAudioButton" AutomationProperties.Name="Аудиовыход" x:Name="HoverAudioButton" Style="{StaticResource IslandButton}" Click="Audio_Click" ToolTip="Аудиовыход">
-                    <TextBlock x:Name="HoverAudioGlyph" Text="&#xE7F5;" />
-                </Button>
-                <Button AutomationProperties.AutomationId="HoverBellButton" AutomationProperties.Name="Уведомления" x:Name="HoverBellButton" Style="{StaticResource IslandButton}"
-                        Click="Bell_Click" ToolTip="Уведомления">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="88" /><RowDefinition Height="88" /><RowDefinition Height="56" /><RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Слот A: сюда встаёт плеер, а при активном PiP — окно-миниатюра (оно лежит поверх пилюли по границам этого элемента) -->
+                <Border x:Name="HubSlotA" Grid.RowSpan="2" Grid.ColumnSpan="2" Margin="4" IsHitTestVisible="False" />
+
+                <Border x:Name="HubPlayerTile" Style="{StaticResource Tile}" Grid.RowSpan="2" Grid.ColumnSpan="2" Visibility="Collapsed"
+                        AutomationProperties.AutomationId="HubPlayerTile" AutomationProperties.Name="Плеер" MouseLeftButtonUp="HubPlayer_Click">
                     <Grid>
-                        <TextBlock Text="&#xEA8F;" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <Border x:Name="HoverBellBadge" Background="#FF3B30" CornerRadius="7" MinWidth="14" Height="14"
-                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-6,-8,0" Visibility="Collapsed">
-                            <TextBlock x:Name="HoverBellCount" FontFamily="Segoe UI" FontSize="9" FontWeight="Bold"
-                                       Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0" />
-                        </Border>
-                    </Grid>
-                </Button>
-                </StackPanel>
-            </Grid>
-
-            <!-- Наведение с музыкой: мини-плеер -->
-            <Grid x:Name="MediaLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="12,0,14,0"
-                  Background="Transparent">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Бургер: виден, только если источников больше одного -->
-                <Button AutomationProperties.AutomationId="MediaMenuButton" AutomationProperties.Name="Другие источники" x:Name="MediaMenuButton" Style="{StaticResource IslandButton}" Content="&#xE700;"
-                        Margin="0,0,6,0" Visibility="Collapsed" Click="MediaMenu_Click"
-                        ToolTip="Другие источники" />
-
-                <Border Grid.Column="1" Width="58" Height="58" CornerRadius="12" Background="#26FFFFFF" VerticalAlignment="Center">
-                    <Grid>
-                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8D6;" FontSize="22"
-                                   Opacity="0.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <Border CornerRadius="12">
-                            <Border.Background>
-                                <ImageBrush x:Name="MediaCoverBrush" Stretch="UniformToFill" />
-                            </Border.Background>
-                        </Border>
+                        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Border Width="72" Height="72" CornerRadius="10" Background="#26FFFFFF" VerticalAlignment="Center">
+                                <Grid>
+                                    <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8D6;" FontSize="22" Opacity="0.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Border CornerRadius="10"><Border.Background><ImageBrush x:Name="HubCoverBrush" Stretch="UniformToFill" /></Border.Background></Border>
+                                </Grid>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="HubMediaApp" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="HubMediaTitle" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="HubMediaArtist" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Button AutomationProperties.AutomationId="HubPrevButton" AutomationProperties.Name="Предыдущий трек" x:Name="HubPrevButton" Style="{StaticResource IslandButton}" Content="&#xE892;" Click="Prev_Click" />
+                            <Button AutomationProperties.AutomationId="HubPlayPauseButton" AutomationProperties.Name="Воспроизвести" x:Name="HubPlayPauseButton" Style="{StaticResource IslandButton}" Content="&#xE768;" FontSize="20" Width="40" Height="36" Click="PlayPause_Click" />
+                            <Button AutomationProperties.AutomationId="HubNextButton" AutomationProperties.Name="Следующий трек" x:Name="HubNextButton" Style="{StaticResource IslandButton}" Content="&#xE893;" Click="Next_Click" />
+                        </StackPanel>
                     </Grid>
                 </Border>
 
-                <StackPanel Grid.Column="2" Margin="12,0,8,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="MediaApp" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="MediaTitle" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="MediaArtist" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
-                    <!-- Полоса прогресса (TV-24): клик или перетаскивание — перемотка -->
-                    <Grid x:Name="MediaProgress" Height="16" Margin="0,3,0,0" Background="Transparent" Cursor="Hand"
-                          Visibility="Collapsed" AutomationProperties.AutomationId="MediaProgress"
-                          AutomationProperties.Name="Перемотка"
-                          MouseLeftButtonDown="Progress_Down" MouseMove="Progress_Move" MouseLeftButtonUp="Progress_Up" LostMouseCapture="Progress_Lost">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="MediaElapsed" FontSize="10" Opacity="0.6" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <Grid x:Name="MediaProgressTrack" Grid.Column="1" Height="4" VerticalAlignment="Center" SizeChanged="ProgressTrack_SizeChanged">
-                            <Border Background="#33FFFFFF" CornerRadius="2" />
-                            <Border x:Name="MediaProgressFill" Background="White" CornerRadius="2" HorizontalAlignment="Left" Width="0" />
+                <Border x:Name="HubEmptyTile" Style="{StaticResource Tile}" Grid.RowSpan="2" Grid.ColumnSpan="2" Cursor="Arrow">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Opacity="0.55">
+                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8D6;" FontSize="26" HorizontalAlignment="Center" />
+                        <TextBlock Text="Ничего не играет" FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Tile}" Grid.Column="2" Cursor="Arrow">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="ClockText" FontSize="26" FontWeight="SemiBold" />
+                        <TextBlock x:Name="DateText" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="HubClipTile" Style="{StaticResource Tile}" Grid.Column="3" MouseLeftButtonUp="Clip_Click"
+                        AutomationProperties.AutomationId="HubClipTile" AutomationProperties.Name="Буфер обмена">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE77F;" FontSize="18" />
+                        <TextBlock Text="Буфер обмена" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="HubClipCount" FontSize="11" Opacity="0.6" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="HubLoadTile" Style="{StaticResource Tile}" Grid.Row="1" Grid.Column="2" Cursor="Arrow">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Нагрузка" FontSize="11" Opacity="0.6" />
+                        <TextBlock x:Name="HubCpuText" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock x:Name="HubRamText" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock x:Name="HubGpuText" FontSize="14" FontWeight="SemiBold" Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Tile}" Grid.Row="1" Grid.Column="3" MouseLeftButtonUp="Claude_Click"
+                        AutomationProperties.AutomationId="HubClaudeTile" AutomationProperties.Name="Открыть Claude">
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="ClaudeDotHover" Width="10" Height="10" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                            <TextBlock Text="Claude" FontSize="13" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <TextBlock x:Name="UsageText" FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   AutomationProperties.Name="Лимит подписки Claude" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Ряд инструментов -->
+                <UniformGrid Grid.Row="2" Grid.ColumnSpan="4" Rows="1">
+                    <Border Style="{StaticResource Tile}" MouseLeftButtonUp="HubPomo_Click"
+                            AutomationProperties.AutomationId="HubPomodoroButton" AutomationProperties.Name="Pomodoro">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE916;" FontSize="16" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="HubPomoText" Text="Pomodoro" FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Tile}" MouseLeftButtonUp="HubCommands_Click"
+                            AutomationProperties.AutomationId="HubCommandsButton" AutomationProperties.Name="Быстрый запуск">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE945;" FontSize="16" HorizontalAlignment="Center" />
+                            <TextBlock Text="Запуск" FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Tile}" MouseLeftButtonUp="Bell_Click"
+                            AutomationProperties.AutomationId="HoverBellButton" AutomationProperties.Name="Уведомления">
+                        <Grid VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <StackPanel>
+                                <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xEA8F;" FontSize="16" HorizontalAlignment="Center" />
+                                <TextBlock Text="Уведомл." FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                            </StackPanel>
+                            <Border x:Name="HoverBellBadge" Background="#FF3B30" CornerRadius="7" MinWidth="14" Height="14"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-10,0" Visibility="Collapsed">
+                                <TextBlock x:Name="HoverBellCount" FontFamily="Segoe UI" FontSize="9" FontWeight="Bold"
+                                           Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0" />
+                            </Border>
                         </Grid>
-                        <TextBlock x:Name="MediaTotal" Grid.Column="2" FontSize="10" Opacity="0.6" VerticalAlignment="Center" Margin="6,0,0,0" />
-                    </Grid>
-                </StackPanel>
+                    </Border>
+                    <Border x:Name="HoverAudioButton" Style="{StaticResource Tile}" MouseLeftButtonUp="Audio_Click"
+                            AutomationProperties.AutomationId="HoverAudioButton" AutomationProperties.Name="Аудиовыход">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock x:Name="HoverAudioGlyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7F5;" FontSize="16" HorizontalAlignment="Center" />
+                            <TextBlock Text="Выход" FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="HubBtTile" Style="{StaticResource Tile}" Cursor="Arrow" Visibility="Collapsed"
+                            AutomationProperties.AutomationId="HubBtTile" AutomationProperties.Name="Заряд Bluetooth-устройств">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE702;" FontSize="16" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="BtText" FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Tile}" MouseLeftButtonUp="HubSettings_Click"
+                            AutomationProperties.AutomationId="HubSettingsButton" AutomationProperties.Name="Настройки">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE713;" FontSize="16" HorizontalAlignment="Center" />
+                            <TextBlock Text="Настройки" FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
 
-                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button AutomationProperties.AutomationId="PrevButton" AutomationProperties.Name="Предыдущий трек" x:Name="PrevButton" Style="{StaticResource IslandButton}" Content="&#xE892;" Click="Prev_Click" />
-                    <Button AutomationProperties.AutomationId="PlayPauseButton" AutomationProperties.Name="Воспроизвести" x:Name="PlayPauseButton" Style="{StaticResource IslandButton}" Content="&#xE768;" FontSize="20" Width="40" Height="40" Click="PlayPause_Click" />
-                    <Button AutomationProperties.AutomationId="NextButton" AutomationProperties.Name="Следующий трек" x:Name="NextButton" Style="{StaticResource IslandButton}" Content="&#xE893;" Click="Next_Click" />
-                </StackPanel>
-
-                <!-- Кружок Claude и колокольчик со списком уведомлений -->
-                <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="6,0,0,0">
-                <Button AutomationProperties.AutomationId="ClaudeMediaButton" AutomationProperties.Name="Открыть Claude" x:Name="ClaudeMediaButton" Style="{StaticResource IslandButton}" Width="26"
-                        Visibility="Collapsed" Click="Claude_Click" ToolTip="Открыть Claude">
-                    <Ellipse x:Name="ClaudeDotPlayer" Width="10" Height="10" />
-                </Button>
-                <Button AutomationProperties.AutomationId="MediaHomeButton" AutomationProperties.Name="На главный экран" x:Name="MediaHomeButton" Style="{StaticResource IslandButton}" Content="&#xE80F;" Click="Home_Click" ToolTip="На главный экран: часы, дата, лимит" />
-<Button AutomationProperties.AutomationId="MediaClipButton" AutomationProperties.Name="Буфер обмена" x:Name="MediaClipButton" Style="{StaticResource IslandButton}" Content="&#xE77F;" Visibility="Collapsed" Click="Clip_Click" ToolTip="Буфер обмена" />
-<Button AutomationProperties.AutomationId="MediaAudioButton" AutomationProperties.Name="Аудиовыход" x:Name="MediaAudioButton" Style="{StaticResource IslandButton}" Click="Audio_Click" ToolTip="Аудиовыход">
-                    <TextBlock x:Name="MediaAudioGlyph" Text="&#xE7F5;" />
-                </Button>
-                <Button AutomationProperties.AutomationId="MediaBellButton" AutomationProperties.Name="Уведомления" x:Name="MediaBellButton" Style="{StaticResource IslandButton}"
-                        Click="Bell_Click" ToolTip="Уведомления">
+                <!-- Играет и PiP, и плеер: PiP занимает слот A, плеер уходит в широкую плитку -->
+                <Border x:Name="HubWideTile" Style="{StaticResource Tile}" Grid.Row="3" Grid.ColumnSpan="4" Height="64" Visibility="Collapsed"
+                        AutomationProperties.AutomationId="HubWideTile" AutomationProperties.Name="Плеер" MouseLeftButtonUp="HubPlayer_Click">
                     <Grid>
-                        <TextBlock Text="&#xEA8F;" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <Border x:Name="MediaBellBadge" Background="#FF3B30" CornerRadius="7" MinWidth="14" Height="14"
-                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-6,-8,0" Visibility="Collapsed">
-                            <TextBlock x:Name="MediaBellCount" FontFamily="Segoe UI" FontSize="9" FontWeight="Bold"
-                                       Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0" />
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Border Width="44" Height="44" CornerRadius="8" Background="#26FFFFFF" VerticalAlignment="Center">
+                            <Border CornerRadius="8"><Border.Background><ImageBrush x:Name="HubWideCoverBrush" Stretch="UniformToFill" /></Border.Background></Border>
                         </Border>
+                        <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="HubWideTitle" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="HubWideArtist" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button AutomationProperties.AutomationId="HubWidePrevButton" AutomationProperties.Name="Предыдущий трек" x:Name="HubWidePrevButton" Style="{StaticResource IslandButton}" Content="&#xE892;" Click="Prev_Click" />
+                            <Button AutomationProperties.AutomationId="HubWidePlayPauseButton" AutomationProperties.Name="Воспроизвести" x:Name="HubWidePlayPauseButton" Style="{StaticResource IslandButton}" Content="&#xE768;" FontSize="20" Width="40" Height="36" Click="PlayPause_Click" />
+                            <Button AutomationProperties.AutomationId="HubWideNextButton" AutomationProperties.Name="Следующий трек" x:Name="HubWideNextButton" Style="{StaticResource IslandButton}" Content="&#xE893;" Click="Next_Click" />
+                        </StackPanel>
                     </Grid>
-                </Button>
+                </Border>
+            </Grid>
+
+            <!-- Подробный экран плеера (клик по плитке плеера в хабе): тот же размер, что и хаб, чтобы курсор не оказывался вне пилюли -->
+            <Grid x:Name="MediaLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="16,10,16,12"
+                  Background="Transparent">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Button AutomationProperties.AutomationId="PlayerBackButton" AutomationProperties.Name="Назад" Style="{StaticResource BackPlate}"
+                                Click="Back_Click" ToolTip="Назад в хаб">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72B;" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Плеер" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <!-- Бургер: виден, только если источников больше одного -->
+                        <Button AutomationProperties.AutomationId="MediaMenuButton" AutomationProperties.Name="Другие источники" x:Name="MediaMenuButton" Style="{StaticResource IslandButton}" Content="&#xE700;"
+                                Margin="6,0,0,0" Visibility="Collapsed" Click="MediaMenu_Click"
+                                ToolTip="Другие источники" />
+                    </StackPanel>
+                    <Button AutomationProperties.AutomationId="ClaudeMediaButton" AutomationProperties.Name="Открыть Claude" x:Name="ClaudeMediaButton" Style="{StaticResource IslandButton}" Width="26"
+                            HorizontalAlignment="Right" Visibility="Collapsed" Click="Claude_Click" ToolTip="Открыть Claude">
+                        <Ellipse x:Name="ClaudeDotPlayer" Width="10" Height="10" />
+                    </Button>
+                </Grid>
+
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="112" Height="112" CornerRadius="14" Background="#26FFFFFF" VerticalAlignment="Center">
+                        <Grid>
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8D6;" FontSize="30"
+                                       Opacity="0.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border CornerRadius="14">
+                                <Border.Background>
+                                    <ImageBrush x:Name="MediaCoverBrush" Stretch="UniformToFill" />
+                                </Border.Background>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="MediaApp" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="MediaTitle" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="MediaArtist" FontSize="13" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                        <!-- Полоса прогресса (TV-24): клик или перетаскивание — перемотка -->
+                        <Grid x:Name="MediaProgress" Height="16" Margin="0,10,0,0" Background="Transparent" Cursor="Hand"
+                              Visibility="Collapsed" AutomationProperties.AutomationId="MediaProgress"
+                              AutomationProperties.Name="Перемотка"
+                              MouseLeftButtonDown="Progress_Down" MouseMove="Progress_Move" MouseLeftButtonUp="Progress_Up" LostMouseCapture="Progress_Lost">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="MediaElapsed" FontSize="10" Opacity="0.6" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <Grid x:Name="MediaProgressTrack" Grid.Column="1" Height="4" VerticalAlignment="Center" SizeChanged="ProgressTrack_SizeChanged">
+                                <Border Background="#33FFFFFF" CornerRadius="2" />
+                                <Border x:Name="MediaProgressFill" Background="White" CornerRadius="2" HorizontalAlignment="Left" Width="0" />
+                            </Grid>
+                            <TextBlock x:Name="MediaTotal" Grid.Column="2" FontSize="10" Opacity="0.6" VerticalAlignment="Center" Margin="6,0,0,0" />
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button AutomationProperties.AutomationId="PrevButton" AutomationProperties.Name="Предыдущий трек" x:Name="PrevButton" Style="{StaticResource IslandButton}" Content="&#xE892;" Click="Prev_Click" />
+                    <Button AutomationProperties.AutomationId="PlayPauseButton" AutomationProperties.Name="Воспроизвести" x:Name="PlayPauseButton" Style="{StaticResource IslandButton}" Content="&#xE768;" FontSize="20" Width="44" Height="44" Margin="8,0" Click="PlayPause_Click" />
+                    <Button AutomationProperties.AutomationId="NextButton" AutomationProperties.Name="Следующий трек" x:Name="NextButton" Style="{StaticResource IslandButton}" Content="&#xE893;" Click="Next_Click" />
                 </StackPanel>
             </Grid>
 
@@ -277,11 +419,9 @@
                     <RowDefinition Height="36" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button AutomationProperties.AutomationId="MediaListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
-                            ToolTip="Назад" Margin="-8,0,2,0" />
-                    <TextBlock Text="Источники" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
-                </StackPanel>
+                <Button AutomationProperties.AutomationId="MediaListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource BackPlate}" Click="Back_Click" ToolTip="Назад в хаб" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72B;" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" /><TextBlock Text="Источники" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
                 <StackPanel x:Name="MediaListPanel" Grid.Row="1" VerticalAlignment="Top" />
             </Grid>
 
@@ -293,11 +433,9 @@
                     <RowDefinition Height="36" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button AutomationProperties.AutomationId="ClipListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
-                            ToolTip="Назад" Margin="-8,0,2,0" />
-                    <TextBlock Text="Буфер обмена" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
-                </StackPanel>
+                <Button AutomationProperties.AutomationId="ClipListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource BackPlate}" Click="Back_Click" ToolTip="Назад в хаб" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72B;" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" /><TextBlock Text="Буфер обмена" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
                 <Button AutomationProperties.AutomationId="ClipClearButton" AutomationProperties.Name="Очистить историю" Style="{StaticResource IslandButton}" Content="&#xE74D;" HorizontalAlignment="Right"
                         Click="ClipClear_Click" ToolTip="Очистить историю" />
                 <StackPanel x:Name="ClipListPanel" Grid.Row="1" VerticalAlignment="Top" />
@@ -310,14 +448,25 @@
                     <RowDefinition Height="36" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button AutomationProperties.AutomationId="AudioListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
-                            ToolTip="Назад" Margin="-8,0,2,0" />
-                    <TextBlock Text="Аудиовыход" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
-                </StackPanel>
+                <Button AutomationProperties.AutomationId="AudioListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource BackPlate}" Click="Back_Click" ToolTip="Назад в хаб" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72B;" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" /><TextBlock Text="Аудиовыход" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
                 <Button AutomationProperties.AutomationId="SoundSettingsButton" AutomationProperties.Name="Параметры звука" Style="{StaticResource IslandButton}" Content="&#xE713;" HorizontalAlignment="Right"
                         Click="SoundSettings_Click" ToolTip="Параметры звука" />
                 <StackPanel x:Name="AudioListPanel" Grid.Row="1" VerticalAlignment="Top" />
+            </Grid>
+
+            <!-- Быстрый запуск: список из commands.json, строки создаются в коде -->
+            <Grid x:Name="CommandsListLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="16,8,12,8"
+                  Background="Transparent">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Button AutomationProperties.AutomationId="CommandsListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource BackPlate}" Click="Back_Click" ToolTip="Назад в хаб" VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72B;" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" /><TextBlock Text="Быстрый запуск" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" /></StackPanel>
+                </Button>
+                <StackPanel x:Name="CommandsListPanel" Grid.Row="1" VerticalAlignment="Top" />
             </Grid>
 
             <Grid x:Name="NotifListLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="16,8,12,8"
@@ -326,11 +475,9 @@
                     <RowDefinition Height="36" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button AutomationProperties.AutomationId="NotifListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource IslandButton}" Content="&#xE72B;" Click="Back_Click"
-                            ToolTip="Назад" Margin="-8,0,2,0" />
-                    <TextBlock Text="Уведомления" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
-                </StackPanel>
+                <Button AutomationProperties.AutomationId="NotifListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource BackPlate}" Click="Back_Click" ToolTip="Назад в хаб" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72B;" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" /><TextBlock Text="Уведомления" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
                 <Button AutomationProperties.AutomationId="ClearNotifsButton" AutomationProperties.Name="Очистить все уведомления" x:Name="ClearNotifsButton" Style="{StaticResource IslandButton}" Content="&#xE74D;"
                         HorizontalAlignment="Right" Click="ClearNotifs_Click" ToolTip="Очистить все" />
                 <StackPanel x:Name="NotifListPanel" Grid.Row="1" VerticalAlignment="Top" />

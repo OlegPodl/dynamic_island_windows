@@ -28,9 +28,10 @@ public partial class IslandWindow
 
     private void UpdateClipButtons()
     {
-        var v = ClipAvailable ? Visibility.Visible : Visibility.Collapsed;
-        HoverClipButton.Visibility = v;
-        MediaClipButton.Visibility = v;
+        // Плитка остаётся на месте (Hidden), чтобы раскладка хаба не прыгала; счётчик — только число, содержимое на экран не выводим
+        HubClipTile.Visibility = ClipAvailable ? Visibility.Visible : Visibility.Hidden;
+        int n = _clip?.Items.Count ?? 0;
+        HubClipCount.Text = HubView.RecordsText(n);
     }
 
     private void OnClipChanged()
@@ -38,6 +39,7 @@ public partial class IslandWindow
         try
         {
             if (_screens.Current == IslandScreen.ClipList && _state == IslandState.Hover) RefreshClipList();
+            else if (_screens.Current == IslandScreen.Main && _state == IslandState.Hover) UpdateClipButtons();
         }
         catch (Exception ex) { Log.Write($"clip list failed: {ex.GetType().Name}"); }
     }

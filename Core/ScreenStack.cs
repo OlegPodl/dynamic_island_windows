@@ -2,10 +2,12 @@ using System.Collections.Generic;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Экраны раскрытой пилюли. Main — главный (часы или плеер), остальные вложены в него.</summary>
+/// <summary>Экраны раскрытой пилюли. Main — хаб из плиток, остальные вложены в него.</summary>
 public enum IslandScreen
 {
     Main,
+    Player,
+    Commands,
     MediaList,
     NotifList,
     AudioList,

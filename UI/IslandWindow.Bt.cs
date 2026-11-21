@@ -25,9 +25,11 @@ public partial class IslandWindow
 
     private void UpdateBt()
     {
-        var text = _bt == null ? null : BtView.Format(_bt.Devices);
-        if (text == null) { BtText.Visibility = Visibility.Collapsed; return; }
+        var text = _bt == null ? null : BtView.Lowest(_bt.Devices);
+        if (text == null) { HubBtTile.Visibility = Visibility.Collapsed; return; }
         if (BtText.Text != text) BtText.Text = text;
-        BtText.Visibility = Visibility.Visible;
+        var full = BtView.Format(_bt!.Devices);
+        if (!Equals(HubBtTile.ToolTip, full)) HubBtTile.ToolTip = full;
+        HubBtTile.Visibility = Visibility.Visible;
     }
 }
