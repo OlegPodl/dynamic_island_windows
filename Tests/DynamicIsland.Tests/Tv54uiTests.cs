@@ -89,4 +89,16 @@ public class Tv54uiTests
         Assert.Contains("x:Name=\"HubGpuText\"", x);
         Assert.DoesNotContain("x:Name=\"HubGpuText\" FontSize=\"14\" FontWeight=\"SemiBold\" Visibility=\"Collapsed\"", x);
     }
+
+    [Fact]
+    public void Monitor_HubUsesLight_MonitorScreenUsesFull_SwitchedWithoutRestart()
+    {
+        var m = Src("UI", "IslandWindow.Monitor.cs");
+        int a = m.IndexOf("private void UpdateMonitorRun", StringComparison.Ordinal);
+        var body = m.Substring(a, 900);
+        Assert.Contains("_currentLayer == MonitorLayer ? MonitorDetail.Full : MonitorDetail.Light", body);
+        Assert.Contains("_monitor.SetDetail(detail)", body);
+        Assert.Contains("_monitor.Start(detail)", body);
+        Assert.DoesNotContain("_monitor.Start();", body); // голый Start() = Full: хаб не должен гонять перебор процессов
+    }
 }

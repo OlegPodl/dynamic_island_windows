@@ -27,7 +27,13 @@ public partial class IslandWindow
     {
         try
         {
-            if (WantMonitor) _monitor.Start();
+            if (WantMonitor)
+            {
+                // Хабу нужны только CPU/RAM/GPU — лёгкий режим (без перебора процессов, дисков, сети); полный — только на экране монитора
+                var detail = _currentLayer == MonitorLayer ? MonitorDetail.Full : MonitorDetail.Light;
+                if (_monitor.IsRunning) _monitor.SetDetail(detail);
+                else _monitor.Start(detail);
+            }
             else { _monitor.Stop(); _lastSnap = null; }
         }
         catch (Exception ex) { Log.Write($"monitor run failed: {ex.GetType().Name}"); }
