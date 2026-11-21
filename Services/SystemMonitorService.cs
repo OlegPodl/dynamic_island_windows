@@ -71,7 +71,7 @@ internal sealed class SystemMonitorService : IDisposable
     internal static bool Guard(Action a)
     {
         try { a(); return true; }
-        catch { return false; }
+        catch (Exception ex) { try { Log.Write("sysmon: " + ex.GetType().Name); } catch { } return false; }
     }
 
     private void TickCore()
