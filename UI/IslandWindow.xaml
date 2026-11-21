@@ -194,7 +194,7 @@
                 <Border x:Name="HubPlayerTile" Style="{StaticResource Tile}" Grid.RowSpan="2" Grid.ColumnSpan="2" Visibility="Collapsed"
                         AutomationProperties.AutomationId="HubPlayerTile" AutomationProperties.Name="Плеер" MouseLeftButtonUp="HubPlayer_Click">
                     <Grid>
-                        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <Border Width="72" Height="72" CornerRadius="10" Background="#26FFFFFF" VerticalAlignment="Center">
@@ -214,6 +214,8 @@
                             <Button AutomationProperties.AutomationId="HubPlayPauseButton" AutomationProperties.Name="Воспроизвести" x:Name="HubPlayPauseButton" Style="{StaticResource IslandButton}" Content="&#xE768;" FontSize="20" Width="40" Height="36" Click="PlayPause_Click" />
                             <Button AutomationProperties.AutomationId="HubNextButton" AutomationProperties.Name="Следующий трек" x:Name="HubNextButton" Style="{StaticResource IslandButton}" Content="&#xE893;" Click="Next_Click" />
                         </StackPanel>
+                        <!-- Громкость приложения (TV-53ui): ползунок создаётся в коде, виден только когда есть аудиосессия -->
+                        <Border x:Name="HubVolumeHost" Grid.Row="2" />
                     </Grid>
                 </Border>
 
@@ -342,6 +344,7 @@
                     <RowDefinition Height="36" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <Grid>
@@ -410,6 +413,7 @@
                     <Button AutomationProperties.AutomationId="PlayPauseButton" AutomationProperties.Name="Воспроизвести" x:Name="PlayPauseButton" Style="{StaticResource IslandButton}" Content="&#xE768;" FontSize="20" Width="44" Height="44" Margin="8,0" Click="PlayPause_Click" />
                     <Button AutomationProperties.AutomationId="NextButton" AutomationProperties.Name="Следующий трек" x:Name="NextButton" Style="{StaticResource IslandButton}" Content="&#xE893;" Click="Next_Click" />
                 </StackPanel>
+                <Border x:Name="PlayerVolumeHost" Grid.Row="3" Margin="60,2,60,0" />
             </Grid>
 
             <!-- Список источников (по бургеру): строки создаются в коде -->

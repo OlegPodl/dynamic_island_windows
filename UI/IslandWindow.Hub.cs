@@ -86,6 +86,7 @@ public partial class IslandWindow
         foreach (var b in new[] { HubPrevButton, HubWidePrevButton }) b.IsEnabled = m?.CanPrevious ?? false;
         foreach (var b in new[] { HubNextButton, HubWideNextButton }) b.IsEnabled = m?.CanNext ?? false;
         if (_state == IslandState.Hover && _screens.Current == IslandScreen.Main) ApplyHubSlots();
+        UpdateVolumeAttach(); // сменился источник — привязка к его аудиосессии
     }
 
     private void UpdateHubLoad()

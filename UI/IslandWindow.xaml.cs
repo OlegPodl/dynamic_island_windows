@@ -79,6 +79,7 @@ public partial class IslandWindow : Window
     public IslandWindow(IslandQueue queue)
     {
         InitializeComponent();
+        InitVolumeBars();
         _currentLayer = CompactLayer;
         _queue = queue;
         _queue.ItemAdded += () => Dispatcher.BeginInvoke(new Action(ShowNextIfIdle));
@@ -214,6 +215,7 @@ public partial class IslandWindow : Window
     {
         App.UsageChanged -= OnUsageChanged;
         DetachHub();
+        DetachVolume();
         DisposePip();
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
@@ -1215,6 +1217,7 @@ public partial class IslandWindow : Window
         UpdateLoadTimer();
         UpdateProgress();
         UpdateClaudeBlink();
+        UpdateVolumeAttach();
     }
 
     /// <summary>
