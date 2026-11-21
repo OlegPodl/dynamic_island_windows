@@ -143,4 +143,11 @@ public class Tv54Tests
         System.Threading.Thread.Sleep(300);
         Assert.InRange(g.Sample(), 0, 100);
     }
+
+    [Fact]
+    public void Guard_SwallowsExceptions_AndReportsIt()
+    {
+        Assert.False(SystemMonitorService.Guard(() => throw new InvalidOperationException()));
+        Assert.True(SystemMonitorService.Guard(() => { }));
+    }
 }

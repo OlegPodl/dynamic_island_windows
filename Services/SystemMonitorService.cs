@@ -65,7 +65,16 @@ internal sealed class SystemMonitorService : IDisposable
 
     public void Dispose() => Stop();
 
-    private void Tick()
+    private void Tick() => Guard(TickCore);
+
+    /// <summary>Колбэк таймера не должен ронять процесс: любое исключение замера глотается, следующий тик пробует снова.</summary>
+    internal static bool Guard(Action a)
+    {
+        try { a(); return true; }
+        catch { return false; }
+    }
+
+    private void TickCore()
     {
         SystemSnapshot snap;
         lock (_gate)
