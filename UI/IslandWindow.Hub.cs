@@ -170,9 +170,15 @@ public partial class IslandWindow
                 },
             };
             System.Windows.Automation.AutomationProperties.SetName(row, "Запустить: " + c.Title);
+            // Как Button.Click: команда запускается, только если нажатие началось на этой же строке и курсор с неё не уходил
+            bool pressed = false;
+            row.MouseLeftButtonDown += (_, e) => { pressed = true; e.Handled = true; };
+            row.MouseLeave += (_, _) => pressed = false;
             row.MouseLeftButtonUp += (_, e) =>
             {
                 e.Handled = true;
+                if (!pressed) return;
+                pressed = false;
                 try { CommandLauncher.Run(id); }
                 catch (Exception ex) { Log.Write($"command click failed: {ex.Message}"); }
             };

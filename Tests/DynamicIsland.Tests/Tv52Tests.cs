@@ -98,6 +98,20 @@ public class Tv52Tests
     }
 
     [Fact]
+    public void CommandRow_RunsOnlyWhenPressStartedOnSameRow()
+    {
+        var hub = Src("UI", "IslandWindow.Hub.cs");
+        int a = hub.IndexOf("private int BuildCommandsList", StringComparison.Ordinal);
+        var body = hub.Substring(a, 1600);
+        Assert.Contains("MouseLeftButtonDown +=", body);
+        Assert.Contains("MouseLeave +=", body);
+        int up = body.IndexOf("MouseLeftButtonUp +=", StringComparison.Ordinal);
+        int guard = body.IndexOf("if (!pressed) return;", up, StringComparison.Ordinal);
+        int run = body.IndexOf("CommandLauncher.Run(", up, StringComparison.Ordinal);
+        Assert.True(guard > up && run > guard, "проверка нажатия должна стоять до запуска");
+    }
+
+    [Fact]
     public void Hub_ClipTileShowsOnlyCount_NeverContent()
     {
         var clip = Src("UI", "IslandWindow.Clip.cs");
