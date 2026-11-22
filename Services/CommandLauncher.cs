@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -42,30 +43,73 @@ internal static class CommandLauncher
         if (string.IsNullOrEmpty(id)) return false;
         var cmd = Load().FirstOrDefault(c => c.Id == id);
         if (cmd == null) return false;
+        // В журнал — id и путь, не аргументы (там могут быть токены)
+        return CommandList.RunSteps(cmd, StartStep, Log.Write) > 0;
+    }
+
+    private static bool StartStep(LaunchStep step)
+    {
+        Log.Write($"commands: run -> {step.ExePath}");
         try
         {
-            var psi = StartInfo(cmd);
-            // В журнал — id и путь, не аргументы (там могут быть токены)
-            Log.Write($"commands: run {cmd.Id} -> {cmd.ExePath}");
-            using var p = Process.Start(psi);
+            using var p = Process.Start(StartInfo(step));
             return p != null;
         }
-        catch (Exception ex)
+        catch (Win32Exception ex) when (NeedsElevation(ex))
         {
-            Log.Write($"commands: run {cmd.Id} failed: {ex.Message}");
-            return false;
+            // Манифест requireAdministrator: UAC-окно по явному клику пользователя, тот же проверенный .exe
+            Log.Write($"commands: elevating {step.ExePath}");
+            using var p = Process.Start(ElevatedStartInfo(step));
+            return p != null;
         }
     }
 
-    internal static ProcessStartInfo StartInfo(LaunchCommand cmd)
+    internal const int ErrorElevationRequired = 740;
+    internal static bool NeedsElevation(Win32Exception ex) => ex.NativeErrorCode == ErrorElevationRequired;
+
+    internal static ProcessStartInfo StartInfo(LaunchCommand cmd) => StartInfo(cmd.Steps[0]);
+
+    internal static ProcessStartInfo StartInfo(LaunchStep step)
     {
-        var psi = new ProcessStartInfo(cmd.ExePath)
+        var psi = new ProcessStartInfo(step.ExePath)
         {
             UseShellExecute = false,
-            WorkingDirectory = Path.GetDirectoryName(cmd.ExePath) ?? "",
+            WorkingDirectory = Path.GetDirectoryName(step.ExePath) ?? "",
         };
-        foreach (var a in cmd.Args) psi.ArgumentList.Add(a);
+        foreach (var a in step.Args) psi.ArgumentList.Add(a);
         return psi;
+    }
+
+    /// <summary>Повышение: тот же .exe, глагол runas. Оболочка здесь только для UAC, другого файла она не запустит.</summary>
+    internal static ProcessStartInfo ElevatedStartInfo(LaunchStep step) => new(step.ExePath)
+    {
+        UseShellExecute = true,
+        Verb = "runas",
+        WorkingDirectory = Path.GetDirectoryName(step.ExePath) ?? "",
+        Arguments = QuoteArgs(step.Args),
+    };
+
+    /// <summary>Склейка аргументов по правилам CommandLineToArgvW (кавычки и обратные слэши).</summary>
+    internal static string QuoteArgs(IReadOnlyList<string> args)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var a in args)
+        {
+            if (sb.Length > 0) sb.Append(' ');
+            if (a.Length > 0 && a.IndexOfAny(new[] { ' ', '\t', '"' }) < 0) { sb.Append(a); continue; }
+            sb.Append('"');
+            int bs = 0;
+            foreach (var c in a)
+            {
+                if (c == '\\') { bs++; continue; }
+                if (c == '"') { sb.Append('\\', bs * 2 + 1); sb.Append('"'); }
+                else { sb.Append('\\', bs); sb.Append(c); }
+                bs = 0;
+            }
+            sb.Append('\\', bs * 2);
+            sb.Append('"');
+        }
+        return sb.ToString();
     }
 
     /// <summary>Целевой .exe ярлыка через WScript.Shell (аргументы ярлыка игнорируем).</summary>

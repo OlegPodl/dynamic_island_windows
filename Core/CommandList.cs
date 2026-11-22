@@ -8,7 +8,17 @@ using System.Text.RegularExpressions;
 namespace DynamicIsland.Core;
 
 /// <summary>Одна разрешённая команда быстрого запуска. Path — уже проверенный абсолютный путь к .exe.</summary>
-public sealed record LaunchCommand(string Id, string Title, string ExePath, IReadOnlyList<string> Args);
+public sealed record LaunchStep(string ExePath, IReadOnlyList<string> Args);
+
+/// <summary>Команда: один или несколько шагов (TV-58). Конструктор с ExePath/Args — запись из одного шага.</summary>
+public sealed record LaunchCommand(string Id, string Title, IReadOnlyList<LaunchStep> Steps)
+{
+    public LaunchCommand(string id, string title, string exePath, IReadOnlyList<string> args)
+        : this(id, title, new[] { new LaunchStep(exePath, args) }) { }
+
+    public string ExePath => Steps[0].ExePath;
+    public IReadOnlyList<string> Args => Steps[0].Args;
+}
 
 /// <summary>
 /// Список команд для быстрого запуска (TV-28) из commands.json рядом с settings.json.
@@ -25,6 +35,7 @@ public static class CommandList
     public const int MaxTitleLength = 60;
     public const int MaxArgs = 16;
     public const int MaxArgLength = 512;
+    public const int MaxSteps = 8;
 
     private static readonly Regex IdPattern = new("^[a-z0-9_-]{1,32}$", RegexOptions.Compiled);
 
@@ -68,9 +79,39 @@ public static class CommandList
     {
         if (el.ValueKind != JsonValueKind.Object) return (null, "not an object");
 
-        string? id = Str(el, "id"), title = Str(el, "title"), path = Str(el, "path");
+        string? id = Str(el, "id"), title = Str(el, "title");
         if (id == null || !IdPattern.IsMatch(id)) return (null, "bad id");
         if (string.IsNullOrWhiteSpace(title) || title.Length > MaxTitleLength || HasControl(title)) return (null, "bad title");
+
+        var steps = new List<LaunchStep>();
+        bool hasSteps = el.TryGetProperty("steps", out var st);
+        if (hasSteps)
+        {
+            // либо path/args, либо steps — не оба сразу
+            if (el.TryGetProperty("path", out _) || el.TryGetProperty("args", out _)) return (null, "steps with path/args");
+            if (st.ValueKind != JsonValueKind.Array) return (null, "steps not an array");
+            foreach (var s1 in st.EnumerateArray())
+            {
+                if (steps.Count >= MaxSteps) return (null, "too many steps");
+                if (s1.ValueKind != JsonValueKind.Object) return (null, "step not an object");
+                var (step, why) = ParseStep(s1, resolveLink, fileExists);
+                if (step == null) return (null, "step: " + why);
+                steps.Add(step);
+            }
+            if (steps.Count == 0) return (null, "no steps");
+        }
+        else
+        {
+            var (step, why) = ParseStep(el, resolveLink, fileExists);
+            if (step == null) return (null, why);
+            steps.Add(step);
+        }
+        return (new LaunchCommand(id, title.Trim(), steps), null);
+    }
+
+    private static (LaunchStep?, string?) ParseStep(JsonElement el, Func<string, string?> resolveLink, Func<string, bool> fileExists)
+    {
+        string? path = Str(el, "path");
         if (path == null) return (null, "no path");
 
         var args = new List<string>();
@@ -101,7 +142,25 @@ public static class CommandList
         if (!full.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return (null, "only .exe");
         if (!fileExists(full)) return (null, "file not found");
 
-        return (new LaunchCommand(id, title.Trim(), full, args), null);
+        return (new LaunchStep(full, args), null);
+    }
+
+    /// <summary>
+    /// Шаги по порядку; сбой шага (false или исключение) — в журнал, остальные идут. Возвращает число удавшихся.
+    /// </summary>
+    public static int RunSteps(LaunchCommand cmd, Func<LaunchStep, bool> start, Action<string> log)
+    {
+        int ok = 0;
+        for (int i = 0; i < cmd.Steps.Count; i++)
+        {
+            try
+            {
+                if (start(cmd.Steps[i])) ok++;
+                else log($"commands: {cmd.Id} step {i + 1} failed");
+            }
+            catch (Exception ex) { log($"commands: {cmd.Id} step {i + 1} failed: {ex.GetType().Name}"); }
+        }
+        return ok;
     }
 
     /// <summary>Абсолютный локальный путь с диском. UNC, \\?\, \\.\, потоки (:), «..» и относительные пути — null.</summary>
