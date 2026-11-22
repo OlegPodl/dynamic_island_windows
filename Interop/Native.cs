@@ -92,6 +92,27 @@ internal static class Native
         SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(ex));
     }
 
+    private const long WS_EX_TRANSPARENT = 0x00000020L;
+
+    /// <summary>Пока включено, клики и наведение проходят сквозь окно в то, что под ним (TV-59).</summary>
+    public static void SetClickThrough(IntPtr hwnd, bool on)
+    {
+        long ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
+        long next = on ? ex | WS_EX_TRANSPARENT : ex & ~WS_EX_TRANSPARENT;
+        if (next != ex) SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(next));
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct CurPoint { public int X, Y; }
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out CurPoint p);
+
+    /// <summary>Положение курсора в физических пикселях экрана.</summary>
+    public static bool TryGetCursor(out int x, out int y)
+    {
+        bool ok = GetCursorPos(out var p);
+        x = p.X; y = p.Y;
+        return ok;
+    }
+
     /// <summary>Поднимает окно наверх topmost-слоя (нужно, когда другое приложение уходит в полный экран).</summary>
     /// <summary>Положение и размер одним вызовом (в физических пикселях), чтобы не было промежуточного кадра.</summary>
     public static void MoveResize(IntPtr hwnd, int x, int y, int width, int height) =>

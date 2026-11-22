@@ -309,6 +309,22 @@
             </DockPanel>
         </Border>
 
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,14,0" />
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock x:Name="HoverDelayValue" Style="{StaticResource Value}" DockPanel.Dock="Right" />
+                        <TextBlock Text="Задержка перед разворачиванием" Style="{StaticResource RowTitle}" />
+                    </DockPanel>
+                    <TextBlock Text="Пока пилюля ждёт, клики проходят сквозь неё в окно под ней" Style="{StaticResource Caption}" />
+                    <Slider x:Name="HoverDelaySlider" Style="{StaticResource FluentSlider}" Minimum="0" Maximum="3000"
+                            TickFrequency="100" IsSnapToTickEnabled="True" SmallChange="100" LargeChange="500" Margin="0,6,0,0"
+                            ValueChanged="HoverDelay_Changed" AutomationProperties.Name="Задержка перед разворачиванием пилюли" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
         <!-- ===== Уведомления ===== -->
         <TextBlock Text="Уведомления" Style="{StaticResource SectionTitle}" />
 

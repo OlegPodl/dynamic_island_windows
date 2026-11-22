@@ -41,6 +41,8 @@ public partial class IslandWindow : Window
 
     private readonly IslandQueue _queue;
     private readonly DispatcherTimer _collapseTimer;
+    private readonly DispatcherTimer _expandTimer = new(); // одноразовый: задержка перед разворачиванием (TV-59)
+    private int _hoverDelayMs = HoverDelay.DefaultMs;
     private readonly DispatcherTimer _notifTimer;
     private readonly DispatcherTimer _clockTimer;
     private readonly DispatcherTimer _minuteTimer;
@@ -92,6 +94,8 @@ public partial class IslandWindow : Window
             if (_state == IslandState.Hover) GoCompact();
             else if (_state == IslandState.Notification && _pendingFinish) FinishNotification();
         };
+
+        _expandTimer.Tick += (_, _) => ExpandAfterDelay();
 
         _notifTimer = new DispatcherTimer();
         _notifTimer.Tick += (_, _) =>
@@ -185,6 +189,7 @@ public partial class IslandWindow : Window
         if (hidden)
         {
             _hovered = false;
+            CancelExpandWait();
             _current = null;
             ResetHud();
             _notifTimer.Stop();
@@ -248,6 +253,8 @@ public partial class IslandWindow : Window
 
         Resources["IslandText"] = MakeTextBrush(s.TextColor);
 
+        _hoverDelayMs = HoverDelay.Clamp(s.HoverDelayMs);
+        if (_hoverDelayMs == 0) CancelExpandWait();
         _topOffset = s.TopOffset;
         _defaultDuration = TimeSpan.FromSeconds(Math.Clamp(s.NotificationSeconds, 2, 30));
         Reposition();
@@ -894,8 +901,38 @@ public partial class IslandWindow : Window
     {
         _hovered = true;
         _collapseTimer.Stop();
-        if (_state == IslandState.Compact)
-            GoHover();
+        if (_state != IslandState.Compact) return;
+        if (HoverDelay.IsImmediate(_hoverDelayMs)) { GoHover(); return; }
+        // Ждём: пилюля клики не принимает, они идут в окно под ней. Одноразовый таймер, не опрос.
+        if (_expandTimer.IsEnabled) return;
+        if (_hwnd != IntPtr.Zero) Native.SetClickThrough(_hwnd, true);
+        _expandTimer.Interval = TimeSpan.FromMilliseconds(_hoverDelayMs);
+        _expandTimer.Start();
+    }
+
+    private void CancelExpandWait()
+    {
+        _expandTimer.Stop();
+        if (_hwnd != IntPtr.Zero) Native.SetClickThrough(_hwnd, false);
+    }
+
+    private bool CursorOverPill()
+    {
+        try
+        {
+            if (!Native.TryGetCursor(out int x, out int y)) return false;
+            var p = Pill.PointFromScreen(new Point(x, y));
+            return p.X >= 0 && p.Y >= 0 && p.X < Pill.ActualWidth && p.Y < Pill.ActualHeight;
+        }
+        catch (Exception) { return false; }
+    }
+
+    private void ExpandAfterDelay()
+    {
+        CancelExpandWait();
+        bool over = CursorOverPill();
+        _hovered = over; // во время ожидания события мыши до нас не доходили
+        if (HoverDelay.ShouldExpand(over, _state == IslandState.Compact)) GoHover();
     }
 
     private void Pill_MouseLeave(object sender, MouseEventArgs e)

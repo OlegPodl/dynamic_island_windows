@@ -53,6 +53,9 @@ public sealed class AppSettings
     /// <summary>Длительность перерыва Pomodoro в минутах (TV-56), 1..180.</summary>
     public int PomodoroBreakMinutes { get; set; } = PomodoroLimits.DefaultBreakMinutes;
 
+    /// <summary>Задержка перед разворачиванием пилюли по наведению, мс (TV-59), 0..3000; 0 — сразу.</summary>
+    public int HoverDelayMs { get; set; } = HoverDelay.DefaultMs;
+
     /// <summary>Цвет текста пилюли, например "#FFFFFF".</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 

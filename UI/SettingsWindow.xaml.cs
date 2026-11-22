@@ -58,6 +58,8 @@ public partial class SettingsWindow : Window
         ClipboardBox.IsChecked = settings.ClipboardHistoryEnabled;
         ClipSizeSlider.Value = Math.Clamp(settings.ClipboardHistorySize, 5, 50);
         ClipSizeValue.Text = ((int)ClipSizeSlider.Value).ToString();
+        HoverDelaySlider.Value = HoverDelay.Clamp(settings.HoverDelayMs);
+        HoverDelayValue.Text = HoverDelay.Format((int)HoverDelaySlider.Value);
         BuildColorSwatches();
         ColorBox.Text = settings.TextColor;
 
@@ -170,6 +172,14 @@ public partial class SettingsWindow : Window
         _settings.ClipboardHistoryEnabled = ClipboardBox.IsChecked == true;
         try { ((App)Application.Current).ClipHistory?.SetEnabled(_settings.ClipboardHistoryEnabled); }
         catch (Exception ex) { Log.Write($"clipboard toggle failed: {ex.GetType().Name}"); }
+    }
+
+    private void HoverDelay_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_ready) return;
+        _settings.HoverDelayMs = HoverDelay.Clamp((int)Math.Round(HoverDelaySlider.Value));
+        HoverDelayValue.Text = HoverDelay.Format(_settings.HoverDelayMs);
+        _apply();
     }
 
     private void ClipSize_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
