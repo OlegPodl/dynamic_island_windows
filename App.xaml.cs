@@ -155,7 +155,11 @@ public partial class App : Application
         _tray = new TrayService(this);
     }
 
-    public void TogglePill() => Pill.Toggle();
+    public void TogglePill()
+    {
+        if (_island?.ManualShowInFullscreen() == true) return; // в полноэкранном Alt+I сперва показывает пилюлю
+        Pill.Toggle();
+    }
 
     /// <summary>Назначенное сейчас сочетание и ошибка последней попытки (для окна настроек).</summary>
     private System.Windows.Threading.DispatcherTimer? _fsTimer;

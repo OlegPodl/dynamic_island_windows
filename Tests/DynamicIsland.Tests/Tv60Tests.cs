@@ -35,7 +35,18 @@ public class Tv60Tests
         var w = File.ReadAllText(RepoFile(Path.Combine("UI", "IslandWindow.xaml.cs")));
         Assert.Contains("public void SetAutoHidden(bool hidden)", w);
         Assert.Contains("if (_userHidden) return;", w);
-        Assert.Contains("if (_autoHidden && !_userHidden)", w);
+        Assert.Contains("if (AutoActive && !_userHidden)", w);
         Assert.Contains("if (_autoHidden && !IsVisible) ShowWindowCore();", w);
+    }
+
+    [Fact]
+    public void AltI_InFullscreen_ShowsPillFirst_AndOverrideEndsOnExit()
+    {
+        var app = File.ReadAllText(RepoFile("App.xaml.cs"));
+        Assert.Contains("ManualShowInFullscreen() == true", app);
+        var w = File.ReadAllText(RepoFile(Path.Combine("UI", "IslandWindow.xaml.cs")));
+        Assert.Contains("private bool AutoActive => _autoHidden && !_autoShown;", w);
+        Assert.Contains("if (!hidden) _autoShown = false;", w);
+        Assert.Contains("if (!AutoActive || _userHidden) return false;", w);
     }
 }

@@ -72,7 +72,9 @@ public partial class IslandWindow : Window
     private bool _locked;               // сеанс заблокирован
     private bool _userHidden;           // скрыта горячей клавишей или из трея
     private bool _autoHidden;           // прячется сама: полноэкранное приложение (TV-60)
-    private bool Dormant => _screenOff || _locked || _userHidden || (_autoHidden && _state != IslandState.Notification); // пилюлю никто не видит — анимации и опрос не нужны
+    private bool _autoShown;            // в полноэкранном пилюлю показали вручную (Alt+I) — до выхода или следующего Alt+I
+    private bool AutoActive => _autoHidden && !_autoShown;
+    private bool Dormant => _screenOff || _locked || _userHidden || (AutoActive && _state != IslandState.Notification); // пилюлю никто не видит — анимации и опрос не нужны
     private IntPtr _powerNotify;
 
     private IntPtr _hwnd;
@@ -189,7 +191,7 @@ public partial class IslandWindow : Window
         _userHidden = hidden;
         if (hidden)
             HideWindowCore();
-        else if (!_autoHidden || _state == IslandState.Notification)
+        else if (!AutoActive || _state == IslandState.Notification)
             ShowWindowCore();
         else
             OnDormancyChanged(); // вернулись из ручного скрытия, но полноэкранное ещё идёт — остаёмся скрыты
@@ -201,6 +203,7 @@ public partial class IslandWindow : Window
     {
         if (_autoHidden == hidden) return;
         _autoHidden = hidden;
+        if (!hidden) _autoShown = false;
         if (_userHidden) return;
         if (hidden)
         {
@@ -211,6 +214,16 @@ public partial class IslandWindow : Window
             ShowWindowCore();
             ShowNextIfIdle();
         }
+    }
+
+    /// <summary>Alt+I в полноэкранном: пилюля скрыта автоматически — показать её по желанию. true — нажатие обработано.</summary>
+    public bool ManualShowInFullscreen()
+    {
+        if (!AutoActive || _userHidden) return false;
+        _autoShown = true;
+        ShowWindowCore();
+        ShowNextIfIdle();
+        return true;
     }
 
     private void HideWindowCore()
@@ -1152,7 +1165,7 @@ public partial class IslandWindow : Window
         if (ShowNext())
             return;
 
-        if (_autoHidden && !_userHidden)
+        if (AutoActive && !_userHidden)
         {
             HideWindowCore(); // уведомление показано — снова прячемся за полноэкранным
             return;
