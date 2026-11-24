@@ -22,6 +22,12 @@ public sealed class PillVisibility
         Changed?.Invoke(hidden);
     }
 
+    /// <summary>
+    /// Спрятано ли окно пилюли: вручную (Alt+I/трей) — всегда; из-за полноэкранного приложения — кроме момента показа уведомления.
+    /// </summary>
+    public static bool WindowHidden(bool userHidden, bool autoHidden, bool notifying) =>
+        userHidden || (autoHidden && !notifying);
+
     /// <summary>Подпись пункта меню трея.</summary>
     public string MenuText => Hidden ? "Показать пилюлю" : "Скрыть пилюлю";
 }

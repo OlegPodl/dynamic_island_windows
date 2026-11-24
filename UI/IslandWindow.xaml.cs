@@ -71,7 +71,8 @@ public partial class IslandWindow : Window
     private bool _screenOff;            // монитор погас
     private bool _locked;               // сеанс заблокирован
     private bool _userHidden;           // скрыта горячей клавишей или из трея
-    private bool Dormant => _screenOff || _locked || _userHidden; // пилюлю никто не видит — анимации и опрос не нужны
+    private bool _autoHidden;           // прячется сама: полноэкранное приложение (TV-60)
+    private bool Dormant => _screenOff || _locked || _userHidden || (_autoHidden && _state != IslandState.Notification); // пилюлю никто не видит — анимации и опрос не нужны
     private IntPtr _powerNotify;
 
     private IntPtr _hwnd;
@@ -187,25 +188,51 @@ public partial class IslandWindow : Window
         if (_userHidden == hidden) return;
         _userHidden = hidden;
         if (hidden)
+            HideWindowCore();
+        else if (!_autoHidden || _state == IslandState.Notification)
+            ShowWindowCore();
+        else
+            OnDormancyChanged(); // вернулись из ручного скрытия, но полноэкранное ещё идёт — остаёмся скрыты
+        if (!hidden) ShowNextIfIdle(); // накопленные уведомления
+    }
+
+    /// <summary>Полноэкранное приложение: пилюля прячется так же, как по Alt+I, но ручное скрытие не трогает.</summary>
+    public void SetAutoHidden(bool hidden)
+    {
+        if (_autoHidden == hidden) return;
+        _autoHidden = hidden;
+        if (_userHidden) return;
+        if (hidden)
         {
-            _hovered = false;
-            CancelExpandWait();
-            _current = null;
-            ResetHud();
-            _notifTimer.Stop();
-            _collapseTimer.Stop();
-            _clockTimer.Stop();
-            _pendingFinish = false;
-            GoCompact(); // вернёмся сразу в свёрнутом виде
-            Hide();
+            if (_state != IslandState.Notification) HideWindowCore(); // иначе спрячется по окончании уведомления
         }
         else
         {
-            Show();
-            if (_hwnd != IntPtr.Zero) Native.SetTopmost(_hwnd);
+            ShowWindowCore();
+            ShowNextIfIdle();
         }
+    }
+
+    private void HideWindowCore()
+    {
+        _hovered = false;
+        CancelExpandWait();
+        _current = null;
+        ResetHud();
+        _notifTimer.Stop();
+        _collapseTimer.Stop();
+        _clockTimer.Stop();
+        _pendingFinish = false;
+        GoCompact(); // вернёмся сразу в свёрнутом виде
+        Hide();
         OnDormancyChanged();
-        if (!hidden) ShowNextIfIdle(); // накопленные уведомления
+    }
+
+    private void ShowWindowCore()
+    {
+        if (!IsVisible) Show();
+        if (_hwnd != IntPtr.Zero) Native.SetTopmost(_hwnd);
+        OnDormancyChanged();
     }
 
     private void OnDormancyChanged()
@@ -1083,6 +1110,7 @@ public partial class IslandWindow : Window
         // Скрытая пилюля уведомления не показывает: они ждут в очереди до возврата («не беспокоить»)
         if (_userHidden || !_queue.TryDequeue(out var item))
             return false;
+        if (_autoHidden && !IsVisible) ShowWindowCore(); // полноэкранное: на время уведомления пилюля показывается
 
         ResetHud();
         Log.Write($"show '{item.AppName}': {item.Title}");
@@ -1123,6 +1151,12 @@ public partial class IslandWindow : Window
 
         if (ShowNext())
             return;
+
+        if (_autoHidden && !_userHidden)
+        {
+            HideWindowCore(); // уведомление показано — снова прячемся за полноэкранным
+            return;
+        }
 
         if (_hovered) GoHover();
         else GoCompact();

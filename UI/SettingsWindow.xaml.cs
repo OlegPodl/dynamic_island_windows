@@ -195,6 +195,7 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.QuietDuringFullscreen = QuietFullscreenBox.IsChecked == true;
+        ((App)System.Windows.Application.Current).ApplyFullscreenHide();
     }
 
     // ---------- лимит подписки (TV-29ui) ----------

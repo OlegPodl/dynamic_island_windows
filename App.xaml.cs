@@ -86,7 +86,6 @@ public partial class App : Application
         if (Settings.AutoStart)
             AutoStartService.Sync(true); // обновит путь, если exe переместили
 
-        Queue.Suppress = () => Settings.QuietDuringFullscreen && Interop.FullscreenState.IsBusy();
 
         _island = new IslandWindow(Queue);
         _island.ApplySettings(Settings);
@@ -99,6 +98,7 @@ public partial class App : Application
         _island.AttachPip(new PipWatcher());
 
         _island.Show();
+        ApplyFullscreenHide();
         _ = _media.StartAsync();
 
         _notifications = new NotificationService(Queue, () => Settings.ShowSystemNotifications);
@@ -158,6 +158,28 @@ public partial class App : Application
     public void TogglePill() => Pill.Toggle();
 
     /// <summary>Назначенное сейчас сочетание и ошибка последней попытки (для окна настроек).</summary>
+    private System.Windows.Threading.DispatcherTimer? _fsTimer;
+
+    /// <summary>TV-60: пока включено «прятать в полноэкранном» — раз в 2 с спрашиваем систему; выключено — таймера нет.</summary>
+    public void ApplyFullscreenHide()
+    {
+        if (Settings.QuietDuringFullscreen)
+        {
+            if (_fsTimer == null)
+            {
+                _fsTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                _fsTimer.Tick += (_, _) => _island?.SetAutoHidden(Interop.FullscreenState.IsBusy());
+            }
+            _island?.SetAutoHidden(Interop.FullscreenState.IsBusy());
+            _fsTimer.Start();
+        }
+        else
+        {
+            _fsTimer?.Stop();
+            _island?.SetAutoHidden(false);
+        }
+    }
+
     public HotkeyGesture? CurrentHotkey => _hotkey?.Current;
     public string? HotkeyError => _hotkey?.Error;
 

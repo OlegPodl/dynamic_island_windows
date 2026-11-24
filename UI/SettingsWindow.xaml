@@ -361,10 +361,10 @@
                 <TextBlock Text="&#xE740;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="QuietFullscreenBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                           Checked="QuietFullscreen_Changed" Unchecked="QuietFullscreen_Changed"
-                          AutomationProperties.Name="Тихо при полноэкранном режиме" />
+                          AutomationProperties.Name="Прятать пилюлю в полноэкранном режиме" />
                 <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Тихо при полноэкранном" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Не показывать уведомления поверх игр и видео на весь экран" Style="{StaticResource Caption}" />
+                    <TextBlock Text="Прятать пилюлю в полноэкранном" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="Пилюля исчезает поверх игр и видео на весь экран, уведомления показываются на время" Style="{StaticResource Caption}" />
                 </StackPanel>
             </DockPanel>
         </Border>
