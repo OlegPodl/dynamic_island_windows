@@ -161,7 +161,6 @@ public partial class App : Application
         Pill.Toggle();
     }
 
-    /// <summary>Назначенное сейчас сочетание и ошибка последней попытки (для окна настроек).</summary>
     private System.Windows.Threading.DispatcherTimer? _fsTimer;
 
     /// <summary>TV-60: пока включено «прятать в полноэкранном» — раз в 2 с спрашиваем систему; выключено — таймера нет.</summary>
@@ -184,6 +183,7 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Назначенное сейчас сочетание и ошибка последней попытки (для окна настроек).</summary>
     public HotkeyGesture? CurrentHotkey => _hotkey?.Current;
     public string? HotkeyError => _hotkey?.Error;
 
