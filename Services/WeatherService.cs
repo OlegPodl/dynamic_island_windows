@@ -152,7 +152,8 @@ public sealed class WeatherService : IDisposable
             if (geocode != null)
             {
                 var (name, qualifier) = WeatherCodes.SplitCity(geocode);
-                var (json, failed) = await GetJsonAsync(
+                // «, Франция» — имени нет: искать нечего, в сеть не ходим (ParseGeocode пустого ответа даст «не найден»)
+                var (json, failed) = name.Length == 0 ? ("{}", false) : await GetJsonAsync(
                     WeatherCodes.GeocodeUri(name, qualifier == null ? 1 : WeatherCodes.QualifiedCount), ct).ConfigureAwait(false);
                 var g = json == null ? null : WeatherCodes.ParseGeocode(json, qualifier);
                 // Нет сети или не найден — город не помечаем решённым и не кэшируем: повтор в следующий цикл

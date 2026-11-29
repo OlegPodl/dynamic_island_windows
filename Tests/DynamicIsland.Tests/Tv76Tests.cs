@@ -177,6 +177,18 @@ public class Tv76Tests
     }
 
     [Fact]
+    public async Task City_EmptyName_NotFound_NoNetwork()
+    {
+        using var r = new Rig();
+        using var s = r.Make();
+        s.SetCity(", Франция");
+        s.SetEnabled(true);
+        await s.RefreshAsync();
+        Assert.Equal(WeatherPlaceKind.CityNotFound, s.Place.Kind);
+        Assert.Empty(r.Http.Calls);
+    }
+
+    [Fact]
     public async Task City_QualifierMismatch_NotFound()
     {
         using var r = new Rig();
