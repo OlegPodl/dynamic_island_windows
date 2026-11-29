@@ -261,6 +261,7 @@ public partial class IslandWindow : Window
         _afterResize = null; // закрытое окно не открывает вырезку
         App.UsageChanged -= OnUsageChanged;
         DetachHub();
+        DetachCapture();
         DetachVolume();
         _monitor.Dispose();
         DisposePip();

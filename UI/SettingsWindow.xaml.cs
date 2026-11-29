@@ -52,6 +52,7 @@ public partial class SettingsWindow : Window
         PowerAlertsBox.IsChecked = settings.ShowPowerAlerts;
         GamepadBox.IsChecked = settings.GamepadBatteryEnabled;
         DownloadBox.IsChecked = settings.ShowDownloadAlerts;
+        CaptureBox.IsChecked = settings.CaptureIndicatorEnabled;
         ScreenshotBox.IsChecked = settings.ShowScreenshotAlerts;
         LockKeysBox.IsChecked = settings.LockKeysHudEnabled;
         NetworkBox.IsChecked = settings.ShowNetworkAlerts;
@@ -157,6 +158,14 @@ public partial class SettingsWindow : Window
         _settings.ShowDownloadAlerts = DownloadBox.IsChecked == true;
         try { ((App)Application.Current).Downloads?.SetEnabled(_settings.ShowDownloadAlerts); }
         catch (Exception ex) { Log.Write($"download toggle failed: {ex.GetType().Name}"); }
+    }
+
+    private void Capture_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.CaptureIndicatorEnabled = CaptureBox.IsChecked == true;
+        try { ((App)Application.Current).Capture?.SetEnabled(_settings.CaptureIndicatorEnabled); }
+        catch (Exception ex) { Log.Write($"capture toggle failed: {ex.GetType().Name}"); }
     }
 
     private void Gamepad_Changed(object sender, RoutedEventArgs e)

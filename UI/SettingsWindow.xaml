@@ -436,6 +436,19 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE714;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                <CheckBox x:Name="CaptureBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                          Checked="Capture_Changed" Unchecked="Capture_Changed"
+                          AutomationProperties.Name="Камера и микрофон" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Камера и микрофон" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="Точка в пилюле, пока приложение пользуется камерой (зелёная) или микрофоном (оранжевая)" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE7FC;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="GamepadBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                           Checked="Gamepad_Changed" Unchecked="Gamepad_Changed"

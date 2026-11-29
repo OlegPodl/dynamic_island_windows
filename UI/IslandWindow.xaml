@@ -122,6 +122,9 @@
                                FontSize="12" Opacity="0.8" VerticalAlignment="Center" />
                     <TextBlock x:Name="CompactDate" FontSize="11" Opacity="0.7" Margin="9,0,0,0"
                                VerticalAlignment="Center" />
+                    <!-- TV-64ui: камера (зелёная) / микрофон (оранжевый) сейчас используются -->
+                    <Ellipse x:Name="CaptureCamDot" Width="7" Height="7" Fill="#30D158" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="Collapsed" />
+                    <Ellipse x:Name="CaptureMicDot" Width="7" Height="7" Fill="#FF9F0A" VerticalAlignment="Center" Margin="4,0,0,0" Visibility="Collapsed" />
                 </StackPanel>
                 <Grid Grid.Column="1" Margin="10,0">
                     <TextBlock x:Name="CompactClock" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -169,6 +172,8 @@
                     </StackPanel>
                 </Canvas>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Ellipse x:Name="CaptureCamDotMedia" Width="7" Height="7" Fill="#30D158" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" />
+                    <Ellipse x:Name="CaptureMicDotMedia" Width="7" Height="7" Fill="#FF9F0A" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="Collapsed" />
                     <!-- Кружок Claude отделён от полосок и обведён: белый «закончил» иначе читается как ещё одна полоска -->
                     <Ellipse x:Name="ClaudeDotMedia" Width="9" Height="9" VerticalAlignment="Center"
                              Margin="0,0,12,0" Visibility="Collapsed" Stroke="#B3000000" StrokeThickness="1.5" />
@@ -231,6 +236,10 @@
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="ClockText" FontSize="26" FontWeight="SemiBold" />
                         <TextBlock x:Name="DateText" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="HubCaptureCam" FontSize="10" Foreground="#30D158" TextTrimming="CharacterEllipsis" Visibility="Collapsed"
+                                   AutomationProperties.AutomationId="HubCaptureCam" />
+                        <TextBlock x:Name="HubCaptureMic" FontSize="10" Foreground="#FF9F0A" TextTrimming="CharacterEllipsis" Visibility="Collapsed"
+                                   AutomationProperties.AutomationId="HubCaptureMic" />
                     </StackPanel>
                 </Border>
 

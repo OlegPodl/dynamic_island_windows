@@ -26,6 +26,7 @@ public partial class App : Application
     private PowerAlertsService? _powerAlerts;
     private BtBatteryService? _btBattery;
     private ClipboardHistoryService? _clipboard;
+    private CaptureIndicatorService? _capture;
     private IslandWindow? _island;
     private SettingsWindow? _settingsWindow;
     private GlobalHotkey? _hotkey;
@@ -36,6 +37,8 @@ public partial class App : Application
     /// <summary>HUD громкости/микрофона/яркости (TV-39): подписывайтесь на Shown, приходит в UI-потоке.</summary>
     public SystemHudService? Hud => _hud;
     public DownloadAlertsService? Downloads => _dl;
+    /// <summary>Индикатор камеры/микрофона (TV-64).</summary>
+    public CaptureIndicatorService? Capture => _capture;
     public ScreenshotAlertsService? Screenshots => _shots;
     public LockKeysService? LockKeys => _lockKeys;
 
@@ -135,6 +138,9 @@ public partial class App : Application
         _lockKeys = new LockKeysService(Dispatcher);
         _lockKeys.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.LockKeysHudEnabled);
         _island.AttachLockKeys(_lockKeys);
+        _capture = new CaptureIndicatorService(a => Dispatcher.BeginInvoke(a));
+        _island.AttachCapture(_capture);
+        _capture.SetEnabled(Settings.CaptureIndicatorEnabled);
         _hotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _hotkey.Pressed += TogglePill;
         // В стендовом режиме Set сам откажет и запишет причину (её покажут настройки)
@@ -271,6 +277,7 @@ public partial class App : Application
         _powerAlerts?.Dispose();
         _btBattery?.Dispose();
         _clipboard?.Dispose();
+        _capture?.Dispose();
         _tray?.Dispose();
         _media?.Dispose();
         _audio?.Dispose();
