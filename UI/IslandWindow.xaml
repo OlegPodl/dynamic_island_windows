@@ -139,6 +139,12 @@
                         <Ellipse x:Name="CaptureMicDot" Width="7" Height="7" Fill="#FF9F0A" Margin="0,3,0,0" Visibility="Collapsed" />
                     </StackPanel>
                 </Grid>
+                <!-- TV-67ui: погода справа от часов; пока видна, пилюля шире на WeatherView.CompactExtraWidth -->
+                <StackPanel x:Name="CompactWeather" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Left"
+                            VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock x:Name="CompactWeatherGlyph" FontFamily="Segoe UI Symbol" FontSize="12" Opacity="0.85" VerticalAlignment="Center" />
+                    <TextBlock x:Name="CompactWeatherTemp" FontSize="11" FontWeight="SemiBold" Opacity="0.9" Margin="4,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
                 <StackPanel x:Name="CompactLoad" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"
                             VerticalAlignment="Center">
                     <TextBlock Text="CPU" FontSize="9" Opacity="0.5" VerticalAlignment="Center" />
@@ -243,6 +249,14 @@
                 </Border>
 
                 <Border Style="{StaticResource Tile}" Grid.Column="2" Cursor="Arrow">
+                    <Grid>
+                    <!-- TV-67ui: погода в правом верхнем углу плитки часов (ширина плитки ~105 px — рядом с часами только значок и °);
+                         описание («Облачно, +12°») — в подсказке и имени для экранного диктора -->
+                    <StackPanel x:Name="HubWeather" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                Visibility="Collapsed" Background="Transparent" AutomationProperties.AutomationId="HubWeather">
+                        <TextBlock x:Name="HubWeatherGlyph" FontFamily="Segoe UI Symbol" FontSize="11" Opacity="0.85" VerticalAlignment="Center" />
+                        <TextBlock x:Name="HubWeatherTemp" FontSize="11" FontWeight="SemiBold" Margin="3,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="ClockText" FontSize="26" FontWeight="SemiBold" />
                         <TextBlock x:Name="DateText" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
@@ -251,6 +265,7 @@
                         <TextBlock x:Name="HubCaptureMic" FontSize="10" Foreground="#FF9F0A" TextTrimming="CharacterEllipsis" Visibility="Collapsed"
                                    AutomationProperties.AutomationId="HubCaptureMic" />
                     </StackPanel>
+                    </Grid>
                 </Border>
 
                 <Border x:Name="HubClipTile" Style="{StaticResource Tile}" Grid.Column="3" MouseLeftButtonUp="Clip_Click"

@@ -263,6 +263,7 @@ public partial class IslandWindow : Window
         DetachHub();
         DetachCapture();
         ClosePicker();
+        DetachWeather();
         DetachVolume();
         _monitor.Dispose();
         DisposePip();
@@ -1034,7 +1035,7 @@ public partial class IslandWindow : Window
         else
         {
             ShowLayer(CompactLayer);
-            AnimateTo(CompactSize);
+            AnimateTo(CompactSizeNow());
         }
     }
 

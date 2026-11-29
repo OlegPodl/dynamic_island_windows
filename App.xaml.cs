@@ -27,6 +27,7 @@ public partial class App : Application
     private BtBatteryService? _btBattery;
     private ClipboardHistoryService? _clipboard;
     private CaptureIndicatorService? _capture;
+    private WeatherService? _weather;
     private IslandWindow? _island;
     private SettingsWindow? _settingsWindow;
     private GlobalHotkey? _hotkey;
@@ -39,6 +40,8 @@ public partial class App : Application
     public DownloadAlertsService? Downloads => _dl;
     /// <summary>Индикатор камеры/микрофона (TV-64).</summary>
     public CaptureIndicatorService? Capture => _capture;
+    /// <summary>Погода (TV-67).</summary>
+    public WeatherService? Weather => _weather;
     public ScreenshotAlertsService? Screenshots => _shots;
     public LockKeysService? LockKeys => _lockKeys;
 
@@ -141,6 +144,10 @@ public partial class App : Application
         _capture = new CaptureIndicatorService(a => Dispatcher.BeginInvoke(a));
         _island.AttachCapture(_capture);
         _capture.SetEnabled(Settings.CaptureIndicatorEnabled);
+        _weather = new WeatherService(a => Dispatcher.BeginInvoke(a), location: WindowsLocation.GetAsync);
+        _island.AttachWeather(_weather);
+        _weather.SetFallback(Settings.WeatherLatitude, Settings.WeatherLongitude);
+        _weather.SetEnabled(Settings.WeatherEnabled);
         _hotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _hotkey.Pressed += TogglePill;
         // В стендовом режиме Set сам откажет и запишет причину (её покажут настройки)
@@ -278,6 +285,7 @@ public partial class App : Application
         _btBattery?.Dispose();
         _clipboard?.Dispose();
         _capture?.Dispose();
+        _weather?.Dispose();
         _tray?.Dispose();
         _media?.Dispose();
         _audio?.Dispose();

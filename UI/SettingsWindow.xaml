@@ -448,6 +448,29 @@
         </Border>
 
         <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock Text="&#xE706;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                    <CheckBox x:Name="WeatherBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                              Checked="Weather_Changed" Unchecked="Weather_Changed"
+                              AutomationProperties.Name="Погода" />
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="Погода" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="Температура в пилюле, раз в 30 минут с Open-Meteo. Место берётся из Windows (с точностью до ~10 км)" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <TextBlock Text="Если Windows место не даёт: широта" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBox x:Name="WeatherLatBox" Style="{StaticResource FluentTextBox}" Width="72" LostFocus="WeatherCoord_LostFocus"
+                             AutomationProperties.Name="Запасная широта для погоды" />
+                    <TextBlock Text="долгота" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,8,0" />
+                    <TextBox x:Name="WeatherLonBox" Style="{StaticResource FluentTextBox}" Width="72" LostFocus="WeatherCoord_LostFocus"
+                             AutomationProperties.Name="Запасная долгота для погоды" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
             <DockPanel>
                 <TextBlock Text="&#xE7FC;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="GamepadBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
