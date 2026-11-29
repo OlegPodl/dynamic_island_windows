@@ -47,6 +47,9 @@ public sealed class AppSettings
     /// <summary>Сообщения «загрузка завершена» (TV-49): наблюдатель папки Загрузки, только имена файлов. Выключено - папку не слушаем.</summary>
     public bool ShowDownloadAlerts { get; set; } = true;
 
+    /// <summary>Индикатор камеры/микрофона (TV-64): кто сейчас их использует. Выключено - реестр ConsentStore не слушаем.</summary>
+    public bool CaptureIndicatorEnabled { get; set; } = true;
+
     /// <summary>Длительность рабочей фазы Pomodoro в минутах (TV-56), 1..180.</summary>
     public int PomodoroWorkMinutes { get; set; } = PomodoroLimits.DefaultWorkMinutes;
 
