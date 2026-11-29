@@ -26,6 +26,44 @@ public readonly record struct GeoPoint(double Lat, double Lon)
     }
 }
 
+/// <summary>Находка геокодера: точка (уже округлена) и имя для показа «Париж, Иль-де-Франс, Франция».</summary>
+public readonly record struct GeoMatch(GeoPoint Point, string Display);
+
+/// <summary>Откуда погода / что не так с местом (TV-76) — для строки под полем «Город».</summary>
+public enum WeatherPlaceKind
+{
+    /// <summary>Ещё не знаем (не включено / первый цикл не прошёл).</summary>
+    Unknown,
+    /// <summary>Место дала Windows.</summary>
+    Windows,
+    /// <summary>Город из настроек найден; Display — «Париж, Франция».</summary>
+    City,
+    /// <summary>Геокодер ответил, но такого города (с таким уточнением) нет.</summary>
+    CityNotFound,
+    /// <summary>Нет сети / сервис не ответил.</summary>
+    NoNetwork,
+    /// <summary>Windows место не дала, а город не задан.</summary>
+    LocationOff,
+}
+
+/// <summary>Статус места погоды (TV-76); Display — найденное имя города (только для City).</summary>
+public readonly record struct WeatherPlace(WeatherPlaceKind Kind, string? Display = null)
+{
+    /// <summary>Ошибка, которую стоит показать под полем «Город».</summary>
+    public bool IsError => Kind is WeatherPlaceKind.CityNotFound or WeatherPlaceKind.NoNetwork or WeatherPlaceKind.LocationOff;
+
+    /// <summary>Готовый текст для строки под полем (UI может свой).</summary>
+    public string Text => Kind switch
+    {
+        WeatherPlaceKind.Windows => "Место определяет Windows",
+        WeatherPlaceKind.City => Display ?? "",
+        WeatherPlaceKind.CityNotFound => "Город не найден",
+        WeatherPlaceKind.NoNetwork => "Нет сети",
+        WeatherPlaceKind.LocationOff => "Местоположение выключено — укажите город",
+        _ => "",
+    };
+}
+
 /// <summary>Чистые правила погоды Open-Meteo (TV-67). Покрыто тестами.</summary>
 public static class WeatherCodes
 {
@@ -57,26 +95,76 @@ public static class WeatherCodes
         return c;
     }
 
-    /// <summary>Запрос геокодера: только GeoHost, город экранирован целиком (в query ничего не подмешать).</summary>
-    public static Uri GeocodeUri(string city) =>
-        new($"https://{GeoHost}/v1/search?name={Uri.EscapeDataString(city)}&count=1&language=ru&format=json");
+    /// <summary>Сколько находок просим, когда город уточнён страной/регионом (одноимённые города).</summary>
+    public const int QualifiedCount = 10;
+
+    /// <summary>
+    /// «Париж, Франция» → имя «Париж» и уточнение «Франция» (страна, код страны или регион); без запятой — уточнения нет.
+    /// В геокодер уходит только имя; уточнение фильтрует находки у нас.
+    /// </summary>
+    public static (string Name, string? Qualifier) SplitCity(string city)
+    {
+        int comma = city.IndexOf(',');
+        if (comma < 0) return (city.Trim(), null);
+        var name = city[..comma].Trim();
+        var q = city[(comma + 1)..].Trim().TrimEnd(',').Trim();
+        return (name, q.Length > 0 ? q : null);
+    }
+
+    /// <summary>Запрос геокодера: только GeoHost, имя экранировано целиком (в query ничего не подмешать).</summary>
+    public static Uri GeocodeUri(string name, int count = 1) =>
+        new(string.Create(CultureInfo.InvariantCulture,
+            $"https://{GeoHost}/v1/search?name={Uri.EscapeDataString(name)}&count={count}&language=ru&format=json"));
 
     /// <summary>Разбор ответа геокодера: первая находка, координаты округлены до 0.1°; нет/мусор — null.</summary>
-    public static GeoPoint? ParseGeocode(string json)
+    public static GeoPoint? ParseGeocode(string json) => ParseGeocode(json, null)?.Point;
+
+    /// <summary>
+    /// Находка геокодера под уточнение: без уточнения — первая (самая крупная); с уточнением — первая, у которой страна,
+    /// код страны или регион (admin1) совпадает с ним или начинается с него (без учёта регистра). Нет/мусор — null.
+    /// </summary>
+    public static GeoMatch? ParseGeocode(string json, string? qualifier)
     {
         try
         {
             using var doc = JsonDocument.Parse(json);
             if (doc.RootElement.ValueKind != JsonValueKind.Object
-                || !doc.RootElement.TryGetProperty("results", out var res) || res.ValueKind != JsonValueKind.Array
-                || res.GetArrayLength() == 0) return null;
-            var first = res[0];
-            if (first.ValueKind != JsonValueKind.Object) return null;
-            if (!first.TryGetProperty("latitude", out var la) || la.ValueKind != JsonValueKind.Number) return null;
-            if (!first.TryGetProperty("longitude", out var lo) || lo.ValueKind != JsonValueKind.Number) return null;
-            return GeoPoint.Rounded(la.GetDouble(), lo.GetDouble());
+                || !doc.RootElement.TryGetProperty("results", out var res) || res.ValueKind != JsonValueKind.Array) return null;
+            foreach (var r in res.EnumerateArray())
+            {
+                if (r.ValueKind != JsonValueKind.Object) continue;
+                if (!r.TryGetProperty("latitude", out var la) || la.ValueKind != JsonValueKind.Number) continue;
+                if (!r.TryGetProperty("longitude", out var lo) || lo.ValueKind != JsonValueKind.Number) continue;
+                string? name = Str(r, "name"), country = Str(r, "country"), code = Str(r, "country_code"), admin = Str(r, "admin1");
+                if (qualifier != null && !Matches(qualifier, country) && !Matches(qualifier, code) && !Matches(qualifier, admin)) continue;
+                if (GeoPoint.Rounded(la.GetDouble(), lo.GetDouble()) is not GeoPoint p) continue;
+                return new GeoMatch(p, Display(name, admin, country));
+            }
+            return null;
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { return null; } // мусор вместо ожидаемых типов
+    }
+
+    private static string? Str(JsonElement o, string prop)
+    {
+        if (!o.TryGetProperty(prop, out var v) || v.ValueKind != JsonValueKind.String) return null;
+        var s = v.GetString()?.Trim();
+        if (string.IsNullOrEmpty(s) || s.Length > MaxCityLength) return null;
+        foreach (var ch in s) if (char.IsControl(ch)) return null;
+        return s;
+    }
+
+    private static bool Matches(string qualifier, string? field) =>
+        field != null && field.StartsWith(qualifier, StringComparison.CurrentCultureIgnoreCase);
+
+    /// <summary>«Париж, Франция»; регион добавляем, только если он не повторяет имя («Москва, Россия», а не «Москва, Москва, Россия»).</summary>
+    internal static string Display(string? name, string? admin1, string? country)
+    {
+        var parts = new System.Collections.Generic.List<string>();
+        if (name != null) parts.Add(name);
+        if (admin1 != null && !string.Equals(admin1, name, StringComparison.CurrentCultureIgnoreCase)) parts.Add(admin1);
+        if (country != null) parts.Add(country);
+        return parts.Count > 0 ? string.Join(", ", parts) : "?";
     }
 
     /// <summary>Разбор ответа Open-Meteo; что-то не так — null.</summary>
