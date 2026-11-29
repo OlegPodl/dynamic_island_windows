@@ -38,7 +38,8 @@ public sealed class WeatherService : IDisposable
     private int _busy;
 
     // Состояние (под _gate)
-    private GeoPoint? _windowsPoint, _fallback, _weatherPoint;
+    private GeoPoint? _windowsPoint, _weatherPoint, _cityPoint;
+    private string? _city, _cityResolved; // _cityPoint относится к _cityResolved; геокодим заново только при смене города
     private DateTime? _locTriedUtc;
     private WeatherNow? _weather, _published;
     private bool _everPublished;
@@ -65,10 +66,17 @@ public sealed class WeatherService : IDisposable
     /// <summary>Что показывать сейчас (не старше 3 ч); null — ничего.</summary>
     public WeatherNow? Current { get { lock (_gate) return Visible(); } }
 
-    /// <summary>Координаты из настроек — запасной вариант, если Windows место не даёт. null — нет.</summary>
-    public void SetFallback(double? lat, double? lon)
+    /// <summary>Город из настроек (WeatherCity) — запасной вариант, если Windows место не даёт. null/пусто — нет.
+    /// Новый город — погода обновится сразу.</summary>
+    public void SetCity(string? city)
     {
-        lock (_gate) _fallback = lat is double a && lon is double b ? GeoPoint.Rounded(a, b) : null;
+        lock (_gate)
+        {
+            var c = WeatherCodes.NormalizeCity(city);
+            if (string.Equals(c, _city, StringComparison.OrdinalIgnoreCase)) return;
+            _city = c;
+            if (_on && !_disposed) _timer?.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+        }
     }
 
     /// <summary>Включить/выключить из настроек (WeatherEnabled).</summary>
@@ -110,7 +118,29 @@ public sealed class WeatherService : IDisposable
             if (askWindows) await AskWindowsAsync(ct).ConfigureAwait(false);
 
             GeoPoint? point;
-            lock (_gate) point = _windowsPoint ?? _fallback;
+            string? geocode = null;
+            lock (_gate)
+            {
+                point = _windowsPoint;
+                if (point == null && _city != null)
+                {
+                    if (string.Equals(_city, _cityResolved, StringComparison.OrdinalIgnoreCase)) point = _cityPoint;
+                    else geocode = _city;
+                }
+            }
+            if (geocode != null)
+            {
+                var g = await GeocodeAsync(geocode, ct).ConfigureAwait(false);
+                lock (_gate)
+                {
+                    // Не вышло (нет сети) — город не помечаем решённым: попробуем в следующий цикл
+                    if (g != null && string.Equals(geocode, _city, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _cityPoint = g; _cityResolved = geocode; SaveCache();
+                    }
+                    point = g;
+                }
+            }
             if (point is GeoPoint p)
             {
                 var w = await FetchAsync(p, ct).ConfigureAwait(false);
@@ -145,16 +175,25 @@ public sealed class WeatherService : IDisposable
         catch (Exception ex) { Log.Write($"weather location failed: {ex.Message}"); }
     }
 
-    private async Task<WeatherNow?> FetchAsync(GeoPoint p, CancellationToken ct)
+    private async Task<WeatherNow?> FetchAsync(GeoPoint p, CancellationToken ct) =>
+        await GetJsonAsync(WeatherCodes.ForecastUri(p), ct).ConfigureAwait(false) is string json
+            ? WeatherCodes.Parse(json, _utcNow()) : null;
+
+    private async Task<GeoPoint?> GeocodeAsync(string city, CancellationToken ct) =>
+        await GetJsonAsync(WeatherCodes.GeocodeUri(city), ct).ConfigureAwait(false) is string json
+            ? WeatherCodes.ParseGeocode(json) : null;
+
+    /// <summary>GET без редиректов, ответ ≤64 КБ; сбой/нет сети — null (тихо, в журнал только код/тип).</summary>
+    private async Task<string?> GetJsonAsync(Uri uri, CancellationToken ct)
     {
         try
         {
-            using var resp = await _http.GetAsync(WeatherCodes.ForecastUri(p), HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            using var resp = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode) { Log.Write($"weather http {(int)resp.StatusCode}"); return null; }
             using var s = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             var bytes = await LimitedRead.ReadAsync(s, WeatherCodes.MaxResponseBytes, ct).ConfigureAwait(false);
             if (bytes == null) { Log.Write("weather: response too large"); return null; }
-            return WeatherCodes.Parse(System.Text.Encoding.UTF8.GetString(bytes), _utcNow());
+            return System.Text.Encoding.UTF8.GetString(bytes);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
         {
@@ -183,7 +222,8 @@ public sealed class WeatherService : IDisposable
     // --- Кэш: только округлённые координаты и последний ответ ---
 
     private sealed record CacheDto(double? WinLat, double? WinLon, DateTime? LocTriedUtc,
-        double? Lat, double? Lon, double? TempC, int? Code, bool? IsDay, DateTime? FetchedUtc);
+        double? Lat, double? Lon, double? TempC, int? Code, bool? IsDay, DateTime? FetchedUtc,
+        string? City = null, double? CityLat = null, double? CityLon = null);
 
     private void LoadCache()
     {
@@ -194,6 +234,10 @@ public sealed class WeatherService : IDisposable
             if (c == null) return;
             if (c.WinLat is double wa && c.WinLon is double wo) _windowsPoint = GeoPoint.Rounded(wa, wo);
             _locTriedUtc = c.LocTriedUtc;
+            if (WeatherCodes.NormalizeCity(c.City) is string city && c.CityLat is double ca && c.CityLon is double co)
+            {
+                _cityResolved = city; _cityPoint = GeoPoint.Rounded(ca, co);
+            }
             if (c.Lat is double la && c.Lon is double lo && c.TempC is double t && c.Code is int code && c.FetchedUtc is DateTime f)
             {
                 _weatherPoint = GeoPoint.Rounded(la, lo);
@@ -209,7 +253,8 @@ public sealed class WeatherService : IDisposable
         {
             var w = _weather;
             var c = new CacheDto(_windowsPoint?.Lat, _windowsPoint?.Lon, _locTriedUtc,
-                _weatherPoint?.Lat, _weatherPoint?.Lon, w?.TempC, w?.Code, w?.IsDay, w?.FetchedUtc);
+                _weatherPoint?.Lat, _weatherPoint?.Lon, w?.TempC, w?.Code, w?.IsDay, w?.FetchedUtc,
+                _cityResolved, _cityPoint?.Lat, _cityPoint?.Lon);
             Directory.CreateDirectory(Path.GetDirectoryName(_cachePath)!);
             File.WriteAllText(_cachePath, JsonSerializer.Serialize(c));
         }

@@ -53,11 +53,9 @@ public sealed class AppSettings
     /// <summary>Погода (TV-67): Open-Meteo раз в 30 мин. Выключено - ни запросов, ни таймера.</summary>
     public bool WeatherEnabled { get; set; } = true;
 
-    /// <summary>Запасные координаты для погоды, если Windows место не даёт (TV-67). null - нет; округляются до 0.1° перед отправкой.</summary>
-    public double? WeatherLatitude { get; set; }
-
-    /// <summary>См. WeatherLatitude.</summary>
-    public double? WeatherLongitude { get; set; }
+    /// <summary>Запасной город для погоды словом («Москва»), если Windows место не даёт (TV-67). null/пусто - нет.
+    /// Город -> координаты через geocoding-api.open-meteo.com один раз на каждый новый город.</summary>
+    public string? WeatherCity { get; set; }
 
     /// <summary>Длительность рабочей фазы Pomodoro в минутах (TV-56), 1..180.</summary>
     public int PomodoroWorkMinutes { get; set; } = PomodoroLimits.DefaultWorkMinutes;

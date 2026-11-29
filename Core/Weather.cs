@@ -44,6 +44,41 @@ public static class WeatherCodes
     public static Uri ForecastUri(GeoPoint p) => new(string.Create(CultureInfo.InvariantCulture,
         $"https://{Host}/v1/forecast?latitude={p.Lat:0.0}&longitude={p.Lon:0.0}&current=temperature_2m,weather_code,is_day&timezone=auto"));
 
+    /// <summary>Геокодер Open-Meteo: город словом → координаты. Второй и последний хост, куда ходим.</summary>
+    public const string GeoHost = "geocoding-api.open-meteo.com";
+    public const int MaxCityLength = 100;
+
+    /// <summary>Город из настроек: обрезка пробелов; пусто, длиннее 100 или с управляющими символами — null.</summary>
+    public static string? NormalizeCity(string? city)
+    {
+        var c = city?.Trim();
+        if (string.IsNullOrEmpty(c) || c.Length > MaxCityLength) return null;
+        foreach (var ch in c) if (char.IsControl(ch)) return null;
+        return c;
+    }
+
+    /// <summary>Запрос геокодера: только GeoHost, город экранирован целиком (в query ничего не подмешать).</summary>
+    public static Uri GeocodeUri(string city) =>
+        new($"https://{GeoHost}/v1/search?name={Uri.EscapeDataString(city)}&count=1&language=ru&format=json");
+
+    /// <summary>Разбор ответа геокодера: первая находка, координаты округлены до 0.1°; нет/мусор — null.</summary>
+    public static GeoPoint? ParseGeocode(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty("results", out var res) || res.ValueKind != JsonValueKind.Array
+                || res.GetArrayLength() == 0) return null;
+            var first = res[0];
+            if (first.ValueKind != JsonValueKind.Object) return null;
+            if (!first.TryGetProperty("latitude", out var la) || la.ValueKind != JsonValueKind.Number) return null;
+            if (!first.TryGetProperty("longitude", out var lo) || lo.ValueKind != JsonValueKind.Number) return null;
+            return GeoPoint.Rounded(la.GetDouble(), lo.GetDouble());
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { return null; } // мусор вместо ожидаемых типов
+    }
+
     /// <summary>Разбор ответа Open-Meteo; что-то не так — null.</summary>
     public static WeatherNow? Parse(string json, DateTime fetchedUtc)
     {
@@ -53,12 +88,12 @@ public static class WeatherCodes
             if (!doc.RootElement.TryGetProperty("current", out var cur)) return null;
             if (!cur.TryGetProperty("temperature_2m", out var t) || t.ValueKind != JsonValueKind.Number) return null;
             if (!cur.TryGetProperty("weather_code", out var c) || !c.TryGetInt32(out var code)) return null;
-            bool day = !cur.TryGetProperty("is_day", out var d) || !d.TryGetDouble(out var dd) || dd != 0;
+            bool day = !cur.TryGetProperty("is_day", out var d) || d.ValueKind != JsonValueKind.Number || !d.TryGetDouble(out var dd) || dd != 0;
             var temp = t.GetDouble();
             if (double.IsNaN(temp) || temp is < -100 or > 100) return null;
             return new WeatherNow(temp, code, day, fetchedUtc);
         }
-        catch (JsonException) { return null; }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { return null; } // мусор вместо ожидаемых типов
     }
 
     public static bool IsStale(WeatherNow w, DateTime nowUtc) => nowUtc - w.FetchedUtc > StaleAfter;

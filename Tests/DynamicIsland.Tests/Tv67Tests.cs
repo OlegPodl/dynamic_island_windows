@@ -105,9 +105,54 @@ public class Tv67Tests
     {
         var s = new AppSettings();
         Assert.True(s.WeatherEnabled);
-        Assert.Null(s.WeatherLatitude);
-        Assert.Null(s.WeatherLongitude);
+        Assert.Null(s.WeatherCity);
     }
+
+    private const string Geo = """{"results":[{"name":"Санкт-Петербург","latitude":59.93863,"longitude":30.31413}]}""";
+
+    [Fact]
+    public void GeocodeUri_OnlyGeoHost_CityEscaped()
+    {
+        var u = WeatherCodes.GeocodeUri("Санкт-Петербург&count=99#x");
+        Assert.Equal("https", u.Scheme);
+        Assert.Equal("geocoding-api.open-meteo.com", u.Host);
+        Assert.Contains("count=1&", u.Query);
+        Assert.DoesNotContain("count=99", u.Query); // город не вылезает в соседние параметры
+        Assert.Equal("", u.Fragment);
+    }
+
+    [Theory]
+    [InlineData("  Москва ", "Москва")]
+    [InlineData("", null)]
+    [InlineData("   ", null)]
+    [InlineData(null, null)]
+    [InlineData("Мос\nква", null)]
+    public void NormalizeCity(string? input, string? expected) => Assert.Equal(expected, WeatherCodes.NormalizeCity(input));
+
+    [Fact]
+    public void NormalizeCity_TooLong_Null() => Assert.Null(WeatherCodes.NormalizeCity(new string('а', 101)));
+
+    [Fact]
+    public void ParseGeocode_FirstResult_Rounded() =>
+        Assert.Equal(new GeoPoint(59.9, 30.3), WeatherCodes.ParseGeocode(Geo));
+
+    [Theory]
+    [InlineData("""{"generationtime_ms":0.5}""")]      // город не найден — results нет
+    [InlineData("""{"results":[]}""")]
+    [InlineData("""{"results":[{"latitude":"x","longitude":1}]}""")]
+    [InlineData("""{"results":[{"latitude":95,"longitude":1}]}""")]
+    [InlineData("""{"results":{"latitude":1}}""")]
+    [InlineData("""[1,2]""")]
+    [InlineData("not json")]
+    public void ParseGeocode_Garbage_Null(string json) => Assert.Null(WeatherCodes.ParseGeocode(json));
+
+    [Theory]
+    [InlineData("""{"current":{"temperature_2m":1,"weather_code":0,"is_day":true}}""")]
+    [InlineData("""{"current":{"temperature_2m":1,"weather_code":0,"is_day":"1"}}""")]
+    public void Parse_NonNumericIsDay_DoesNotThrow(string json) => Assert.NotNull(WeatherCodes.Parse(json, DateTime.UtcNow));
+
+    [Fact]
+    public void Parse_RootArray_Null() => Assert.Null(WeatherCodes.Parse("[1]", DateTime.UtcNow));
 
     // --- Сервис: подставной HTTP, подставное место, кэш во временной папке ---
 
@@ -115,10 +160,12 @@ public class Tv67Tests
     {
         public readonly List<Uri> Calls = new();
         public Func<HttpResponseMessage> Reply = () => new(HttpStatusCode.OK) { Content = new StringContent(Ok, Encoding.UTF8) };
+        public Func<HttpResponseMessage> GeoReply = () => new(HttpStatusCode.OK) { Content = new StringContent(Geo, Encoding.UTF8) };
+        public int GeoCalls => Calls.FindAll(u => u.Host == WeatherCodes.GeoHost).Count;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
         {
             lock (Calls) Calls.Add(r.RequestUri!);
-            return Task.FromResult(Reply());
+            return Task.FromResult(r.RequestUri!.Host == WeatherCodes.GeoHost ? GeoReply() : Reply());
         }
     }
 
@@ -179,10 +226,74 @@ public class Tv67Tests
         Assert.Empty(r.Http.Calls); // ни места, ни запасного — в сеть не ходим
         Assert.Null(s.Current);
 
-        s.SetFallback(59.93, 30.36);
+        s.SetCity("Санкт-Петербург");
         r.Now = r.Now.AddMinutes(30);
         await s.RefreshAsync();
-        Assert.Contains("latitude=59.9&longitude=30.4&", Assert.Single(r.Http.Calls).Query);
+        Assert.Equal(2, r.Http.Calls.Count);
+        Assert.Equal(WeatherCodes.GeoHost, r.Http.Calls[0].Host);              // сначала город → координаты
+        Assert.Contains("latitude=59.9&longitude=30.3&", r.Http.Calls[1].Query); // потом погода по ним
+        Assert.NotNull(s.Current);
+    }
+
+    [Fact]
+    public async Task City_GeocodedOnce_UntilCityChanges_AndSurvivesRestart()
+    {
+        using var r = new Rig { Place = null };
+        using (var s = r.Make())
+        {
+            s.SetCity("Санкт-Петербург");
+            s.SetEnabled(true);
+            await s.RefreshAsync();
+            r.Now = r.Now.AddMinutes(30);
+            await s.RefreshAsync();
+            s.SetCity("  санкт-петербург "); // тот же город — не геокодим
+            r.Now = r.Now.AddMinutes(30);
+            await s.RefreshAsync();
+            Assert.Equal(1, r.Http.GeoCalls);
+        }
+        using (var s2 = r.Make()) // перезапуск: координаты города из кэша
+        {
+            s2.SetCity("Санкт-Петербург");
+            s2.SetEnabled(true);
+            r.Now = r.Now.AddHours(1);
+            await s2.RefreshAsync();
+            Assert.Equal(1, r.Http.GeoCalls);
+
+            s2.SetCity("Казань");
+            await s2.RefreshAsync();
+            Assert.Equal(2, r.Http.GeoCalls);
+            Assert.Contains("name=%D0%9A%D0%B0%D0%B7%D0%B0%D0%BD%D1%8C", r.Http.Calls.FindLast(u => u.Host == WeatherCodes.GeoHost)!.Query);
+        }
+    }
+
+    [Fact]
+    public async Task City_WindowsPlaceWins_NoGeocode()
+    {
+        using var r = new Rig();
+        using var s = r.Make();
+        s.SetCity("Казань");
+        s.SetEnabled(true);
+        await s.RefreshAsync();
+        Assert.Equal(0, r.Http.GeoCalls);
+        Assert.Contains(r.Http.Calls, u => u.Query.Contains("latitude=55.8&longitude=37.6&"));
+    }
+
+    [Fact]
+    public async Task City_NotFoundOrOffline_Silent_RetriedNextCycle()
+    {
+        using var r = new Rig { Place = null };
+        r.Http.GeoReply = () => throw new HttpRequestException("offline");
+        using var s = r.Make();
+        s.SetCity("Казань");
+        s.SetEnabled(true);
+        await s.RefreshAsync();
+        Assert.Null(s.Current);
+        Assert.Equal(1, r.Http.Calls.Count); // погоду без координат не просим
+
+        r.Http.GeoReply = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Geo) };
+        r.Now = r.Now.AddMinutes(30);
+        await s.RefreshAsync();
+        Assert.Equal(2, r.Http.GeoCalls);
         Assert.NotNull(s.Current);
     }
 
