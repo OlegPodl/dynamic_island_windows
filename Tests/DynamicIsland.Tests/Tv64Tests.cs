@@ -19,6 +19,25 @@ public class Tv64Tests
     public void AppName_FromExePath(string? path, string? expected) => Assert.Equal(expected, CaptureUse.AppName(path));
 
     [Fact]
+    public void DisplayName_Description_ElseExe_NetworkNeverRead()
+    {
+        int reads = 0;
+        string? Desc(string _) { reads++; return "Telegram Desktop"; }
+        System.IO.DriveType Local(string _) => System.IO.DriveType.Fixed;
+        System.IO.DriveType Net(string _) => System.IO.DriveType.Network;
+
+        Assert.Equal("Telegram Desktop", CaptureUse.DisplayName(@"C:\T\Telegram.exe", Local, Desc));
+        Assert.Equal("Telegram", CaptureUse.DisplayName(@"C:\T\Telegram.exe", Local, _ => new string('x', 41)));
+        Assert.Equal("Telegram", CaptureUse.DisplayName(@"C:\T\Telegram.exe", Local, _ => throw new System.IO.IOException()));
+        Assert.Equal("Telegram", CaptureUse.DisplayName(@"C:\T\Telegram.exe", Local, _ => "  "));
+        reads = 0;
+        Assert.Equal("Zoom", CaptureUse.DisplayName(@"\\srv\share\Zoom.exe", Local, Desc)); // UNC
+        Assert.Equal("Zoom", CaptureUse.DisplayName(@"Z:\apps\Zoom.exe", Net, Desc));       // сетевой диск
+        Assert.Equal(0, reads);
+        Assert.Null(CaptureUse.DisplayName(null, Local, Desc));
+    }
+
+    [Fact]
     public void Tracker_ReportsOnlyChanges()
     {
         var t = new CaptureTracker();

@@ -21,6 +21,20 @@ public static class CaptureUse
         var name = Path.GetFileNameWithoutExtension(exePath.TrimEnd('\\', '/'));
         return name.Length > 0 ? name : null;
     }
+
+    /// <summary>
+    /// Имя для показа: описание файла («Telegram Desktop», ≤40 симв.), иначе имя exe. exe на сетевом пути (UNC/сетевой диск) —
+    /// только имя exe: описание не читаем, чтобы не ходить в сеть.
+    /// </summary>
+    public static string? DisplayName(string? exePath, Func<string, DriveType> driveType, Func<string, string?> description)
+    {
+        var exe = AppName(exePath);
+        if (exe == null) return null;
+        if (FileShelf.IsNetworkPath(exePath!, driveType)) return exe;
+        string? desc = null;
+        try { desc = description(exePath!)?.Trim(); } catch { }
+        return !string.IsNullOrEmpty(desc) && desc.Length <= 40 ? desc : exe;
+    }
 }
 
 /// <summary>
