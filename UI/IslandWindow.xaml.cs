@@ -258,6 +258,7 @@ public partial class IslandWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _afterResize = null; // закрытое окно не открывает вырезку
         App.UsageChanged -= OnUsageChanged;
         DetachHub();
         DetachVolume();
@@ -1207,6 +1208,9 @@ public partial class IslandWindow : Window
     private const double WindowPadY = 12;
     private Size _targetSize;
 
+    /// <summary>Одноразовое действие после текущего ресайза (TV-63: вырезка после сжатия). Новый ресайз его отменяет.</summary>
+    private Action? _afterResize;
+
     /// <summary>
     /// Анимирует пилюлю к новому размеру. Само окно держим чуть больше пилюли: прозрачное окно Windows
     /// перерисовывает целиком, и чем оно меньше, тем дешевле каждый кадр.
@@ -1214,6 +1218,7 @@ public partial class IslandWindow : Window
     private void AnimateTo(Size size)
     {
         _targetSize = size;
+        _afterResize = null;
         if (_pipHost != null) RelayoutPip(); // экран мог смениться при том же размере: миниатюра в хабе или под пилюлей
 
         // На время анимации окно должно вмещать и старый, и новый размер. «Пружинка» BackEase
@@ -1229,8 +1234,11 @@ public partial class IslandWindow : Window
         widthAnim.Completed += (_, _) =>
         {
             // После анимации ужимаем окно под пилюлю (если за это время не начали новую анимацию)
-            if (_targetSize == size)
-                SetWindowSize(size.Width + WindowPadX, size.Height + WindowPadY);
+            if (_targetSize != size) return;
+            SetWindowSize(size.Width + WindowPadX, size.Height + WindowPadY);
+            var after = _afterResize;
+            _afterResize = null;
+            after?.Invoke();
         };
         Pill.BeginAnimation(WidthProperty, widthAnim);
         Pill.BeginAnimation(HeightProperty, new DoubleAnimation(size.Height, ResizeDuration) { EasingFunction = ease });

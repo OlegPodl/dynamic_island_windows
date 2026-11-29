@@ -307,6 +307,13 @@
                             <TextBlock x:Name="BtText" FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource Tile}" MouseLeftButtonUp="HubScreenshot_Click"
+                            AutomationProperties.AutomationId="HubScreenshotButton" AutomationProperties.Name="Скриншот области">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8C6;" FontSize="16" HorizontalAlignment="Center" />
+                            <TextBlock Text="Скриншот" FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
                     <Border Style="{StaticResource Tile}" MouseLeftButtonUp="HubSettings_Click"
                             AutomationProperties.AutomationId="HubSettingsButton" AutomationProperties.Name="Настройки">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">

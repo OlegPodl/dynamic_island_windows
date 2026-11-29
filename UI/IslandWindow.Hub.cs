@@ -102,6 +102,20 @@ public partial class IslandWindow
     private void HubSettings_Click(object sender, RoutedEventArgs e) =>
         ((App)Application.Current).OpenSettings();
 
+    // ---------- скриншот (TV-63) ----------
+
+    private void HubScreenshot_Click(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true; // клик не должен дойти до самой пилюли
+        try
+        {
+            // Вырезка замораживает кадр: открываем её, когда пилюля досжалась, иначе хаб попадёт в снимок. Без таймеров.
+            GoCompact();
+            _afterResize = () => ScreenClip.Start();
+        }
+        catch (Exception ex) { Log.Write($"hub screenshot failed: {ex.Message}"); }
+    }
+
     // ---------- Pomodoro ----------
 
     private void OnHubPomodoroChanged() => Dispatcher.BeginInvoke(new Action(() =>
