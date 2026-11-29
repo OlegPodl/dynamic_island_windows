@@ -262,6 +262,7 @@ public partial class IslandWindow : Window
         App.UsageChanged -= OnUsageChanged;
         DetachHub();
         DetachCapture();
+        ClosePicker();
         DetachVolume();
         _monitor.Dispose();
         DisposePip();

@@ -14,6 +14,15 @@ internal static class Native
     private const long WS_EX_NOACTIVATE = 0x08000000L;
 
     private static readonly IntPtr HWND_TOPMOST = new(-1);
+
+    // TV-68ui: окно пипетки не попадает в снимки экрана (и в GetPixel по экранному DC) — Windows 10 2004+
+    private const uint WDA_EXCLUDEFROMCAPTURE = 0x00000011;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint dwAffinity);
+
+    public static bool ExcludeFromCapture(IntPtr hwnd) => SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
     private const uint SWP_NOSIZE = 0x0001;
     private const uint SWP_NOMOVE = 0x0002;
     private const uint SWP_NOACTIVATE = 0x0010;

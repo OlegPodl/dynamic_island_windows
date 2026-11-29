@@ -331,6 +331,13 @@
                             <TextBlock x:Name="HubShelfText" Text="Полка" FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource Tile}" MouseLeftButtonUp="HubPicker_Click"
+                            AutomationProperties.AutomationId="HubPickerButton" AutomationProperties.Name="Пипетка: цвет с экрана в буфер">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xEF3C;" FontSize="16" HorizontalAlignment="Center" />
+                            <TextBlock Text="Пипетка" FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
                     <Border Style="{StaticResource Tile}" MouseLeftButtonUp="HubSettings_Click"
                             AutomationProperties.AutomationId="HubSettingsButton" AutomationProperties.Name="Настройки">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
