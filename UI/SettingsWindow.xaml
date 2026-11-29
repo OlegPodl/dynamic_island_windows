@@ -460,12 +460,9 @@
                     </StackPanel>
                 </DockPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                    <TextBlock Text="Если Windows место не даёт: широта" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <TextBox x:Name="WeatherLatBox" Style="{StaticResource FluentTextBox}" Width="72" LostFocus="WeatherCoord_LostFocus"
-                             AutomationProperties.Name="Запасная широта для погоды" />
-                    <TextBlock Text="долгота" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,8,0" />
-                    <TextBox x:Name="WeatherLonBox" Style="{StaticResource FluentTextBox}" Width="72" LostFocus="WeatherCoord_LostFocus"
-                             AutomationProperties.Name="Запасная долгота для погоды" />
+                    <TextBlock Text="Город, если Windows место не даёт" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBox x:Name="WeatherCityBox" Style="{StaticResource FluentTextBox}" Width="160" MaxLength="60" LostFocus="WeatherCity_LostFocus"
+                             AutomationProperties.Name="Город для погоды" />
                 </StackPanel>
             </StackPanel>
         </Border>

@@ -54,8 +54,7 @@ public partial class SettingsWindow : Window
         DownloadBox.IsChecked = settings.ShowDownloadAlerts;
         CaptureBox.IsChecked = settings.CaptureIndicatorEnabled;
         WeatherBox.IsChecked = settings.WeatherEnabled;
-        WeatherLatBox.Text = WeatherView.FormatCoord(settings.WeatherLatitude);
-        WeatherLonBox.Text = WeatherView.FormatCoord(settings.WeatherLongitude);
+        WeatherCityBox.Text = settings.WeatherCity ?? "";
         ScreenshotBox.IsChecked = settings.ShowScreenshotAlerts;
         LockKeysBox.IsChecked = settings.LockKeysHudEnabled;
         NetworkBox.IsChecked = settings.ShowNetworkAlerts;
@@ -179,16 +178,14 @@ public partial class SettingsWindow : Window
         catch (Exception ex) { Log.Write($"weather toggle failed: {ex.GetType().Name}"); }
     }
 
-    // Запасные координаты: пусто — нет; неверный ввод — возвращаем прежнее значение. Обе пустые или обе заданы — иначе запаса нет.
-    private void WeatherCoord_LostFocus(object sender, RoutedEventArgs e)
+    // Запасной город словом: применяем по уходу из поля (не на каждую букву — каждый новый город = запрос геокодера). Пусто — нет.
+    private void WeatherCity_LostFocus(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
-        if (WeatherView.TryParseCoord(WeatherLatBox.Text, 90, out var lat)) _settings.WeatherLatitude = lat;
-        if (WeatherView.TryParseCoord(WeatherLonBox.Text, 180, out var lon)) _settings.WeatherLongitude = lon;
-        WeatherLatBox.Text = WeatherView.FormatCoord(_settings.WeatherLatitude);
-        WeatherLonBox.Text = WeatherView.FormatCoord(_settings.WeatherLongitude);
-        try { ((App)Application.Current).Weather?.SetFallback(_settings.WeatherLatitude, _settings.WeatherLongitude); }
-        catch (Exception ex) { Log.Write($"weather fallback failed: {ex.GetType().Name}"); }
+        _settings.WeatherCity = WeatherView.CleanCity(WeatherCityBox.Text);
+        WeatherCityBox.Text = _settings.WeatherCity ?? "";
+        try { ((App)Application.Current).Weather?.SetCity(_settings.WeatherCity); }
+        catch (Exception ex) { Log.Write($"weather city failed: {ex.GetType().Name}"); }
     }
 
     private void Gamepad_Changed(object sender, RoutedEventArgs e)

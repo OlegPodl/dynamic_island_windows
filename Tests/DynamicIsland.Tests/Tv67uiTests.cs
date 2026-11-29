@@ -31,29 +31,17 @@ public class Tv67uiTests
     }
 
     [Theory]
-    [InlineData("", 90, true, null)]
-    [InlineData("  ", 90, true, null)]
-    [InlineData("55.75", 90, true, 55.75)]
-    [InlineData("55,75", 90, true, 55.75)]
-    [InlineData("-37.8", 90, true, -37.8)]
-    [InlineData("90", 90, true, 90.0)]
-    [InlineData("91", 90, false, null)]
-    [InlineData("-181", 180, false, null)]
-    [InlineData("abc", 90, false, null)]
-    [InlineData("NaN", 90, false, null)]
-    public void TryParseCoord(string text, double max, bool ok, double? expected)
-    {
-        Assert.Equal(ok, WeatherView.TryParseCoord(text, max, out var v));
-        Assert.Equal(expected, v);
-    }
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("   ", null)]
+    [InlineData("  Москва ", "Москва")]
+    [InlineData("Saint Petersburg", "Saint Petersburg")]
+    public void CleanCity(string? text, string? expected) => Assert.Equal(expected, WeatherView.CleanCity(text));
 
     [Fact]
-    public void FormatCoord_RoundTrips()
+    public void CleanCity_CapsLength()
     {
-        Assert.Equal("", WeatherView.FormatCoord(null));
-        Assert.Equal("55.75", WeatherView.FormatCoord(55.75));
-        Assert.True(WeatherView.TryParseCoord(WeatherView.FormatCoord(-0.1), 90, out var v));
-        Assert.Equal(-0.1, v);
+        Assert.Equal(60, WeatherView.CleanCity(new string('я', 200))!.Length);
     }
 
     [Fact]
@@ -87,27 +75,29 @@ public class Tv67uiTests
     }
 
     [Fact]
-    public void App_CreatesWithWindowsLocation_FallbackBeforeEnable_Disposes()
+    public void App_CreatesWithWindowsLocation_CityBeforeEnable_Disposes()
     {
         var a = Src("App.xaml.cs");
         int create = a.IndexOf("_weather = new WeatherService(a => Dispatcher.BeginInvoke(a), location: WindowsLocation.GetAsync);", StringComparison.Ordinal);
         int attach = a.IndexOf("_island.AttachWeather(_weather);", StringComparison.Ordinal);
-        int fallback = a.IndexOf("_weather.SetFallback(Settings.WeatherLatitude, Settings.WeatherLongitude);", StringComparison.Ordinal);
+        int fallback = a.IndexOf("_weather.SetCity(Settings.WeatherCity);", StringComparison.Ordinal);
         int enable = a.IndexOf("_weather.SetEnabled(Settings.WeatherEnabled);", StringComparison.Ordinal);
         Assert.True(create > 0 && attach > create && fallback > attach && enable > fallback);
         Assert.Contains("_weather?.Dispose();", a);
     }
 
     [Fact]
-    public void Settings_ToggleAndCoordsApplyLive()
+    public void Settings_ToggleAndCityApplyLive_NoCoords()
     {
         var c = Src("UI", "SettingsWindow.xaml.cs");
         Assert.Contains("((App)Application.Current).Weather?.SetEnabled(_settings.WeatherEnabled)", c);
-        Assert.Contains("WeatherView.TryParseCoord(WeatherLatBox.Text, 90, out var lat)", c);
-        Assert.Contains("WeatherView.TryParseCoord(WeatherLonBox.Text, 180, out var lon)", c);
-        Assert.Contains("((App)Application.Current).Weather?.SetFallback(_settings.WeatherLatitude, _settings.WeatherLongitude)", c);
+        Assert.Contains("_settings.WeatherCity = WeatherView.CleanCity(WeatherCityBox.Text);", c);
+        Assert.Contains("((App)Application.Current).Weather?.SetCity(_settings.WeatherCity)", c);
+        Assert.DoesNotContain("Latitude", c);
         var x = Src("UI", "SettingsWindow.xaml");
         Assert.Contains("Checked=\"Weather_Changed\" Unchecked=\"Weather_Changed\"", x);
-        Assert.Equal(2, x.Split("LostFocus=\"WeatherCoord_LostFocus\"").Length - 1);
+        Assert.Contains("x:Name=\"WeatherCityBox\"", x);
+        Assert.Contains("LostFocus=\"WeatherCity_LostFocus\"", x); // не на каждую букву — каждый новый город = запрос геокодера
+        Assert.DoesNotContain("широта", x);
     }
 }

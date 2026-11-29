@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 
 namespace DynamicIsland.Core;
 
@@ -28,21 +27,11 @@ public static class WeatherView
     /// <summary>«Облачно, +12°» — подсказка и строка в хабе.</summary>
     public static string Describe(WeatherNow w) => $"{w.Text}, {w.TempText}";
 
-    /// <summary>
-    /// Координата из поля настроек: пусто — null (нет запасной), число в [-max, max] — значение (точка или запятая).
-    /// false — ввод неверный, прежнее значение не трогаем.
-    /// </summary>
-    public static bool TryParseCoord(string? text, double max, out double? value)
+    /// <summary>Поле «Город»: обрезаем пробелы, пусто — null (запасного города нет), не длиннее 60 символов.</summary>
+    public static string? CleanCity(string? text)
     {
-        value = null;
         var t = (text ?? "").Trim();
-        if (t.Length == 0) return true;
-        t = t.Replace(',', '.');
-        if (!double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) return false;
-        if (double.IsNaN(v) || Math.Abs(v) > max) return false;
-        value = v;
-        return true;
+        if (t.Length == 0) return null;
+        return t.Length <= 60 ? t : t[..60];
     }
-
-    public static string FormatCoord(double? v) => v?.ToString("0.####", CultureInfo.InvariantCulture) ?? "";
 }

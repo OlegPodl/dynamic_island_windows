@@ -146,7 +146,7 @@ public partial class App : Application
         _capture.SetEnabled(Settings.CaptureIndicatorEnabled);
         _weather = new WeatherService(a => Dispatcher.BeginInvoke(a), location: WindowsLocation.GetAsync);
         _island.AttachWeather(_weather);
-        _weather.SetFallback(Settings.WeatherLatitude, Settings.WeatherLongitude);
+        _weather.SetCity(Settings.WeatherCity);
         _weather.SetEnabled(Settings.WeatherEnabled);
         _hotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _hotkey.Pressed += TogglePill;

@@ -140,7 +140,7 @@
                     </StackPanel>
                 </Grid>
                 <!-- TV-67ui: погода справа от часов; пока видна, пилюля шире на WeatherView.CompactExtraWidth -->
-                <StackPanel x:Name="CompactWeather" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Left"
+                <StackPanel x:Name="CompactWeather" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="6,0,0,0"
                             VerticalAlignment="Center" Visibility="Collapsed">
                     <TextBlock x:Name="CompactWeatherGlyph" FontFamily="Segoe UI Symbol" FontSize="12" Opacity="0.85" VerticalAlignment="Center" />
                     <TextBlock x:Name="CompactWeatherTemp" FontSize="11" FontWeight="SemiBold" Opacity="0.9" Margin="4,0,0,0" VerticalAlignment="Center" />
