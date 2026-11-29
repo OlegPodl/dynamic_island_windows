@@ -48,7 +48,7 @@ public sealed class AppSettings
     public bool ShowDownloadAlerts { get; set; } = true;
 
     /// <summary>Индикатор камеры/микрофона (TV-64): кто сейчас их использует. Выключено - реестр ConsentStore не слушаем.</summary>
-    public bool CaptureIndicatorEnabled { get; set; } = true;
+    public bool CaptureIndicatorEnabled { get; set; } = false; // TV-64off: на 25H2 ConsentStore не обновляется — выкл, пока нет рабочего источника
 
     /// <summary>Длительность рабочей фазы Pomodoro в минутах (TV-56), 1..180.</summary>
     public int PomodoroWorkMinutes { get; set; } = PomodoroLimits.DefaultWorkMinutes;

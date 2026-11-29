@@ -146,5 +146,5 @@ public class Tv64Tests
     }
 
     [Fact]
-    public void Settings_DefaultOn() => Assert.True(new AppSettings().CaptureIndicatorEnabled);
+    public void Settings_DefaultOff() => Assert.False(new AppSettings().CaptureIndicatorEnabled);
 }
