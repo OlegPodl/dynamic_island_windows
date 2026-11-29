@@ -366,3 +366,17 @@ public class Tv67Tests
         Assert.Single(r.Http.Calls);
     }
 }
+
+public class Tv67BenchTests
+{
+    [Fact]
+    public void BenchCache_SeparateFromOwner_NextToBenchSettings()
+    {
+        var owner = WeatherService.CachePathFor(bench: false);
+        var bench = WeatherService.CachePathFor(bench: true);
+        Assert.NotEqual(owner, bench, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(System.IO.Path.GetDirectoryName(AppSettings.PathFor(bench: true)), System.IO.Path.GetDirectoryName(bench));
+        Assert.EndsWith(System.IO.Path.Combine("DynamicIsland", "weather.json"), owner);
+        Assert.StartsWith(System.IO.Path.GetTempPath(), bench, StringComparison.OrdinalIgnoreCase);
+    }
+}

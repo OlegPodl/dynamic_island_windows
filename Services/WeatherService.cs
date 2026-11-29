@@ -19,8 +19,13 @@ public sealed class WeatherService : IDisposable
     /// <summary>Место из Windows; null — нет разрешения/выключено/не вышло.</summary>
     public delegate Task<GeoPoint?> LocationSource(CancellationToken ct);
 
-    public static readonly string DefaultCachePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicIsland", "weather.json");
+    public static readonly string DefaultCachePath = CachePathFor(BenchMode.IsOn);
+
+    /// <summary>Стендовая копия (DYNAMICISLAND_BENCH) кэширует рядом со своим settings.json во временной папке —
+    /// город и координаты стенда не попадают в кэш пилюли владельца.</summary>
+    internal static string CachePathFor(bool bench) => bench
+        ? Path.Combine(Path.GetDirectoryName(AppSettings.PathFor(true))!, "weather.json")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicIsland", "weather.json");
 
     private static readonly TimeSpan HttpTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan LocationTimeout = TimeSpan.FromSeconds(15);
