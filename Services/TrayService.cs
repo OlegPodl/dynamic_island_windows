@@ -20,6 +20,12 @@ internal sealed class TrayService : IDisposable
         toggle.Tag = "";
         menu.Items.Add(toggle);
         menu.Items.Add("Настройки", null, (_, _) => app.OpenSettings()).Tag = "";
+        // TV-61: как Win+Shift+S. Сначала закрыть меню, вырезку — следующим сообщением, чтобы меню не попало в кадр
+        menu.Items.Add("Скриншот области", null, (_, _) =>
+        {
+            menu.Close();
+            menu.BeginInvoke(() => ScreenClip.Start());
+        }).Tag = ""; // Cut
         menu.Items.Add("Тестовое уведомление", null, (_, _) => app.ShowTestNotification()).Tag = "";
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Выход", null, (_, _) => app.ExitApp()).Tag = "";
