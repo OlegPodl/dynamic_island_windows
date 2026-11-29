@@ -32,6 +32,8 @@
   <Capabilities>
     <uap3:Capability Name="userNotificationListener" />
     <rescap:Capability Name="runFullTrust" />
+    <!-- TV-67: место для погоды (Windows.Devices.Geolocation); без него у пакета Geolocator отвечает Denied -->
+    <DeviceCapability Name="location" />
   </Capabilities>
 
   <Applications>
