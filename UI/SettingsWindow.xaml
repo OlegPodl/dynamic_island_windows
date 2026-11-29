@@ -235,9 +235,22 @@
                     <ControlTemplate TargetType="TextBox">
                         <Border x:Name="Bd" Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource ControlStroke}"
                                 BorderThickness="1,1,1,2" CornerRadius="4" Padding="8,5">
-                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
+                            <Grid>
+                                <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
+                                <!-- Подсказка (TV-76): текст из Tag, пока поле пустое и без фокуса -->
+                                <TextBlock x:Name="Placeholder" Text="{TemplateBinding Tag}" Foreground="{DynamicResource TextSecondary}"
+                                           Margin="2,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="Text" Value="" />
+                                    <Condition Property="IsKeyboardFocused" Value="False" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Placeholder" Property="Visibility" Value="Visible" />
+                            </MultiTrigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}" />
                             </Trigger>
@@ -474,9 +487,12 @@
                 </DockPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <TextBlock Text="Город, если Windows место не даёт" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                    <TextBox x:Name="WeatherCityBox" Style="{StaticResource FluentTextBox}" Width="160" MaxLength="60" LostFocus="WeatherCity_LostFocus"
-                             AutomationProperties.Name="Город для погоды" />
+                    <TextBox x:Name="WeatherCityBox" Style="{StaticResource FluentTextBox}" Width="200" MaxLength="60" LostFocus="WeatherCity_LostFocus"
+                             Tag="Город или «Город, Страна»" AutomationProperties.Name="Город для погоды" />
                 </StackPanel>
+                <!-- TV-76: что с местом — найденный город / откуда место / ошибка (заметно) -->
+                <TextBlock x:Name="WeatherPlaceText" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                           AutomationProperties.AutomationId="WeatherPlaceText" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </Border>
 

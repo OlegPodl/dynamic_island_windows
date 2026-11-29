@@ -39,6 +39,7 @@ public partial class SettingsWindow : Window
             _closed = true;
             _pomoTick.Stop();
             App.Pomodoro.Changed -= OnPomodoroChanged;
+            if (App.Weather is { } w) w.PlaceChanged -= OnPlaceChanged;
             if (_capturing) App.ResumeHotkey();
         };
         Deactivated += (_, _) => { if (_capturing) EndCapture(); };
@@ -55,6 +56,11 @@ public partial class SettingsWindow : Window
         CaptureBox.IsChecked = settings.CaptureIndicatorEnabled;
         WeatherBox.IsChecked = settings.WeatherEnabled;
         WeatherCityBox.Text = settings.WeatherCity ?? "";
+        if (App.Weather is { } weather)
+        {
+            ShowPlace(weather.Place);
+            weather.PlaceChanged += OnPlaceChanged;
+        }
         ScreenshotBox.IsChecked = settings.ShowScreenshotAlerts;
         LockKeysBox.IsChecked = settings.LockKeysHudEnabled;
         LayoutHudBox.IsChecked = settings.KeyboardLayoutHudEnabled;
@@ -90,6 +96,7 @@ public partial class SettingsWindow : Window
             _light = light;
             SettingsTheme.ApplyBrushes(Resources, light, SettingsTheme.MicaSupported);
             SettingsTheme.ApplyWindowChrome(this, light, SettingsTheme.MicaSupported);
+            if (App.Weather is { } w) ShowPlace(w.Place); // цвет ошибки зависит от темы
         }));
     }
 
@@ -185,6 +192,24 @@ public partial class SettingsWindow : Window
         _settings.WeatherEnabled = WeatherBox.IsChecked == true;
         try { ((App)Application.Current).Weather?.SetEnabled(_settings.WeatherEnabled); }
         catch (Exception ex) { Log.Write($"weather toggle failed: {ex.GetType().Name}"); }
+    }
+
+    // TV-76: строка под полем «Город». PlaceChanged приходит в UI-потоке; после закрытия окна не трогаем.
+    private void OnPlaceChanged(WeatherPlace place)
+    {
+        if (_closed) return;
+        try { ShowPlace(place); }
+        catch (Exception ex) { Log.Write($"weather place ui failed: {ex.GetType().Name}"); }
+    }
+
+    private void ShowPlace(WeatherPlace place)
+    {
+        var text = place.Text;
+        WeatherPlaceText.Text = text;
+        WeatherPlaceText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        WeatherPlaceText.FontWeight = place.IsError ? FontWeights.SemiBold : FontWeights.Normal;
+        if (place.IsError) WeatherPlaceText.Foreground = new SolidColorBrush(WeatherView.ErrorColor(_light));
+        else WeatherPlaceText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
     }
 
     // Запасной город словом: применяем по уходу из поля (не на каждую букву — каждый новый город = запрос геокодера). Пусто — нет.

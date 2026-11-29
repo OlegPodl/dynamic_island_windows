@@ -27,6 +27,10 @@ public static class WeatherView
     /// <summary>«Облачно, +12°» — подсказка и строка в хабе.</summary>
     public static string Describe(WeatherNow w) => $"{w.Text}, {w.TempText}";
 
+    /// <summary>Цвет ошибки под полем «Город» (Fluent SystemFillColorCritical): заметен и на светлом, и на тёмном фоне.</summary>
+    public static System.Windows.Media.Color ErrorColor(bool light) =>
+        light ? System.Windows.Media.Color.FromRgb(0xC4, 0x2B, 0x1C) : System.Windows.Media.Color.FromRgb(0xFF, 0x99, 0xA4);
+
     /// <summary>Поле «Город»: обрезаем пробелы, пусто — null (запасного города нет), не длиннее 60 символов.</summary>
     public static string? CleanCity(string? text)
     {
