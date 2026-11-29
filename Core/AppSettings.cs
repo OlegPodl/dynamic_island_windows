@@ -41,6 +41,9 @@ public sealed class AppSettings
     /// <summary>HUD Caps Lock / Num Lock (TV-46): при нажатии клавиши в пилюле Вкл/Выкл. Выключено - клавиатурный ввод не слушаем вообще.</summary>
     public bool LockKeysHudEnabled { get; set; } = true;
 
+    /// <summary>HUD смены раскладки (TV-65): RU/EN при переключении. Включено - сверка раскладки окна ввода раз в 250 мс и при смене окна; выключено - ни таймера, ни хука.</summary>
+    public bool KeyboardLayoutHudEnabled { get; set; } = true;
+
     /// <summary>Сообщения «сеть пропала / появилась» (TV-47). Выключено - состояние сети всё равно слушается, но ничего не показывается.</summary>
     public bool ShowNetworkAlerts { get; set; } = true;
 

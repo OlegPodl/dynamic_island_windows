@@ -1,0 +1,56 @@
+using System;
+using System.Globalization;
+
+namespace DynamicIsland.Core;
+
+/// <summary>Смена раскладки (TV-65): «RU» / «Русский», LANGID из HKL.</summary>
+public readonly record struct LayoutChange(int LangId, string Short, string Name);
+
+/// <summary>Чистые правила раскладки (TV-65). Покрыто тестами.</summary>
+public static class KeyboardLayouts
+{
+    /// <summary>Как часто сверяем раскладку окна в фокусе, пока HUD включён.</summary>
+    public static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>Язык ввода — младшие 16 бит HKL.</summary>
+    public static int LangId(long hkl) => (int)(hkl & 0xFFFF);
+
+    /// <summary>«RU»/«Русский» по LANGID; неизвестный — «0409» и пустое имя не бывает (шестнадцатеричный код).</summary>
+    public static LayoutChange Describe(int langId)
+    {
+        try
+        {
+            var c = CultureInfo.GetCultureInfo(langId);
+            var shortName = c.TwoLetterISOLanguageName.ToUpperInvariant();
+            var name = c.Parent is { } p && !string.IsNullOrEmpty(p.Name) ? p.NativeName : c.NativeName;
+            if (name.Length > 0) name = char.ToUpper(name[0], c) + name[1..];
+            if (shortName.Length == 2) return new LayoutChange(langId, shortName, name);
+        }
+        catch (CultureNotFoundException) { }
+        catch (ArgumentException) { }
+        var hex = langId.ToString("X4", CultureInfo.InvariantCulture);
+        return new LayoutChange(langId, hex, hex);
+    }
+}
+
+/// <summary>Последняя увиденная раскладка: первое значение — точка отсчёта (без события), дальше — только смены языка.</summary>
+public sealed class LayoutTracker
+{
+    private int? _last;
+
+    /// <summary>hkl 0 (окна в фокусе нет / не удалось) — пропуск. true — язык сменился.</summary>
+    public bool OnSample(long hkl, out LayoutChange change)
+    {
+        change = default;
+        if (hkl == 0) return false;
+        int lang = KeyboardLayouts.LangId(hkl);
+        if (_last == null) { _last = lang; return false; }
+        if (_last == lang) return false;
+        _last = lang;
+        change = KeyboardLayouts.Describe(lang);
+        return true;
+    }
+
+    /// <summary>Забыть точку отсчёта (после выключения следующий замер снова станет отсчётом, без HUD).</summary>
+    public void Reset() => _last = null;
+}
