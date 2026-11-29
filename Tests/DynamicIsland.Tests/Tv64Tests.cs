@@ -155,7 +155,7 @@ public class Tv64Tests
     }
 
     [Fact]
-    public void Settings_DefaultOff() => Assert.False(new AppSettings().CaptureIndicatorEnabled);
+    public void Settings_DefaultOn() => Assert.True(new AppSettings().CaptureIndicatorEnabled);
 
     /// <summary>
     /// Живой замер (не в обычном прогоне): DI_LIVE_MIC=1 — дочерний PowerShell пишет с микрофона через MCI,

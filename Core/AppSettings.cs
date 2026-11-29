@@ -50,8 +50,8 @@ public sealed class AppSettings
     /// <summary>Сообщения «загрузка завершена» (TV-49): наблюдатель папки Загрузки, только имена файлов. Выключено - папку не слушаем.</summary>
     public bool ShowDownloadAlerts { get; set; } = true;
 
-    /// <summary>Индикатор камеры/микрофона (TV-64): кто сейчас их использует. Выключено - реестр ConsentStore не слушаем.</summary>
-    public bool CaptureIndicatorEnabled { get; set; } = false; // TV-64off: на 25H2 ConsentStore не обновляется — выкл, пока нет рабочего источника
+    /// <summary>Индикатор камеры/микрофона (TV-64): кто сейчас их использует (сессии записи WASAPI, монитор сенсоров MF). Выключено - подписок нет.</summary>
+    public bool CaptureIndicatorEnabled { get; set; } = true; // TV-74: после TV-64fix снова вкл по умолчанию
 
     /// <summary>Погода (TV-67): Open-Meteo раз в 30 мин. Выключено - ни запросов, ни таймера.</summary>
     public bool WeatherEnabled { get; set; } = true;
