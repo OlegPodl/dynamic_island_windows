@@ -15,13 +15,19 @@ public sealed class FileShelf
     private readonly List<string> _items = new();
     private readonly Func<string, bool> _exists;
 
-    public FileShelf(Func<string, bool>? exists = null) => _exists = exists ?? PathExists;
+    private readonly Func<string, DriveType> _driveType;
+
+    public FileShelf(Func<string, bool>? exists = null, Func<string, DriveType>? driveType = null)
+    {
+        _exists = exists ?? PathExists;
+        _driveType = driveType ?? (root => new DriveInfo(root).DriveType);
+    }
 
     public IReadOnlyList<string> Items => _items;
 
     public static bool PathExists(string path) => File.Exists(path) || Directory.Exists(path);
 
-    /// <summary>Кладёт пути на полку; возвращает, сколько легло. Пустые, относительные и несуществующие пропускаем.</summary>
+    /// <summary>Кладёт пути на полку; возвращает, сколько легло. Пустые, относительные, сетевые и несуществующие пропускаем.</summary>
     public int Add(IEnumerable<string>? paths)
     {
         if (paths == null) return 0;
@@ -29,7 +35,8 @@ public sealed class FileShelf
         foreach (var raw in paths)
         {
             var path = Normalize(raw);
-            if (path == null || !_exists(path)) continue;
+            // Сетевые пути не берём: проверка существования в UI-потоке при недоступной сети висит на таймауте SMB
+            if (path == null || IsNetworkPath(path, _driveType) || !_exists(path)) continue;
             int i = IndexOf(path);
             if (i >= 0) _items.RemoveAt(i); // повтор поднимаем наверх
             _items.Insert(0, path);
@@ -53,6 +60,18 @@ public sealed class FileShelf
     public int Prune()
     {
         return _items.RemoveAll(p => !_exists(p));
+    }
+
+    /// <summary>UNC (\\сервер\шара, \\?\UNC\…) или буква сетевого диска. Не смогли определить — считаем сетевым.</summary>
+    public static bool IsNetworkPath(string path, Func<string, DriveType> driveType)
+    {
+        if (path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal)) return true;
+        try
+        {
+            var root = Path.GetPathRoot(path);
+            return string.IsNullOrEmpty(root) || driveType(root) == DriveType.Network;
+        }
+        catch (Exception) { return true; }
     }
 
     /// <summary>Имя для строки: файл или папка; у корня диска — сам путь.</summary>

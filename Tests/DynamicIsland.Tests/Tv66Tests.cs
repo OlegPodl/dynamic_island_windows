@@ -20,7 +20,27 @@ public class Tv66Tests
     private static (FileShelf shelf, HashSet<string> disk) Make(params string[] onDisk)
     {
         var disk = new HashSet<string>(onDisk, StringComparer.OrdinalIgnoreCase);
-        return (new FileShelf(disk.Contains), disk);
+        return (new FileShelf(disk.Contains, r => r.StartsWith("Z", StringComparison.OrdinalIgnoreCase) ? DriveType.Network : DriveType.Fixed), disk);
+    }
+
+    [Fact]
+    public void Add_RejectsNetworkPaths_WithoutTouchingDisk()
+    {
+        var asked = new List<string>();
+        var s = new FileShelf(p => { asked.Add(p); return true; },
+                              r => r.StartsWith("Z", StringComparison.OrdinalIgnoreCase) ? DriveType.Network : DriveType.Fixed);
+        Assert.Equal(0, s.Add(new[] { @"\\server\share\a.txt", @"\\?\UNC\server\share\b.txt", "//server/share/c.txt", @"Z:\mapped\d.txt" }));
+        Assert.Empty(asked); // до File.Exists не дошли — сеть не дёргаем
+        Assert.Equal(1, s.Add(new[] { @"C:\local.txt" }));
+        Assert.Equal(new[] { @"C:\local.txt" }, asked);
+    }
+
+    [Fact]
+    public void IsNetworkPath_DriveTypeFailure_TreatedAsNetwork()
+    {
+        Assert.True(FileShelf.IsNetworkPath(@"C:\a.txt", _ => throw new IOException()));
+        Assert.False(FileShelf.IsNetworkPath(@"C:\a.txt", _ => DriveType.Fixed));
+        Assert.False(FileShelf.IsNetworkPath(@"E:\a.txt", _ => DriveType.Removable));
     }
 
     [Fact]
