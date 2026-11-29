@@ -53,11 +53,14 @@ public sealed class WeatherService : IDisposable
         _useTimer = timer;
         _cachePath = cachePath ?? DefaultCachePath;
         _location = location;
-        _http = http == null ? new HttpClient() : new HttpClient(http, false);
+        _http = new HttpClient(http ?? CreateHandler(), http == null);
         _http.Timeout = HttpTimeout;
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("DynamicIsland");
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
     }
+
+    /// <summary>Без редиректов: координаты уходят строго на api.open-meteo.com, а не туда, куда перешлют.</summary>
+    internal static SocketsHttpHandler CreateHandler() => new() { AllowAutoRedirect = false };
 
     /// <summary>Что показывать сейчас (не старше 3 ч); null — ничего.</summary>
     public WeatherNow? Current { get { lock (_gate) return Visible(); } }

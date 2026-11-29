@@ -52,6 +52,17 @@ public class Tv67Tests
         Assert.Equal("−3°", w.TempText);
     }
 
+    [Fact]
+    public void Parse_FractionalIsDay_DoesNotThrow()
+    {
+        var w = WeatherCodes.Parse("""{"current":{"temperature_2m":1,"weather_code":0,"is_day":0.0}}""", DateTime.UtcNow);
+        Assert.False(w!.Value.IsDay);
+        Assert.True(WeatherCodes.Parse("""{"current":{"temperature_2m":1,"weather_code":0,"is_day":1.0}}""", DateTime.UtcNow)!.Value.IsDay);
+    }
+
+    [Fact]
+    public void Http_NoRedirects() => Assert.False(WeatherService.CreateHandler().AllowAutoRedirect);
+
     [Theory]
     [InlineData("")]
     [InlineData("{}")]

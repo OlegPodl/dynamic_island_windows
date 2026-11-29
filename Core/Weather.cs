@@ -53,7 +53,7 @@ public static class WeatherCodes
             if (!doc.RootElement.TryGetProperty("current", out var cur)) return null;
             if (!cur.TryGetProperty("temperature_2m", out var t) || t.ValueKind != JsonValueKind.Number) return null;
             if (!cur.TryGetProperty("weather_code", out var c) || !c.TryGetInt32(out var code)) return null;
-            bool day = !cur.TryGetProperty("is_day", out var d) || d.ValueKind != JsonValueKind.Number || d.GetInt32() != 0;
+            bool day = !cur.TryGetProperty("is_day", out var d) || !d.TryGetDouble(out var dd) || dd != 0;
             var temp = t.GetDouble();
             if (double.IsNaN(temp) || temp is < -100 or > 100) return null;
             return new WeatherNow(temp, code, day, fetchedUtc);
