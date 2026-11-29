@@ -13,6 +13,7 @@ public enum IslandScreen
     NotifList,
     AudioList,
     ClipList,
+    Shelf,
 }
 
 /// <summary>

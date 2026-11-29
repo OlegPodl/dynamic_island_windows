@@ -106,6 +106,7 @@
             MouseLeave="Pill_MouseLeave"
             MouseLeftButtonUp="Pill_Click"
             MouseRightButtonUp="Pill_RightClick"
+            AllowDrop="True" DragEnter="Pill_DragOver" DragOver="Pill_DragOver" Drop="Pill_Drop"
             SizeChanged="Pill_SizeChanged">
         <Grid>
             <!-- Свёрнуто, ничего не происходит: дата, время, загрузка ПК (или счётчик уведомлений) -->
@@ -314,6 +315,13 @@
                             <TextBlock Text="Скриншот" FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource Tile}" MouseLeftButtonUp="HubShelf_Click"
+                            AutomationProperties.AutomationId="HubShelfButton" AutomationProperties.Name="Полка файлов">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8B7;" FontSize="16" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="HubShelfText" Text="Полка" FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
                     <Border Style="{StaticResource Tile}" MouseLeftButtonUp="HubSettings_Click"
                             AutomationProperties.AutomationId="HubSettingsButton" AutomationProperties.Name="Настройки">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -450,6 +458,21 @@
                 <Button AutomationProperties.AutomationId="ClipClearButton" AutomationProperties.Name="Очистить историю" Style="{StaticResource IslandButton}" Content="&#xE74D;" HorizontalAlignment="Right"
                         Click="ClipClear_Click" ToolTip="Очистить историю" />
                 <StackPanel x:Name="ClipListPanel" Grid.Row="1" VerticalAlignment="Top" />
+            </Grid>
+
+            <!-- TV-66: полка файлов (только пути); строки создаются в коде, вытаскиваются как FileDrop -->
+            <Grid x:Name="ShelfListLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="16,8,12,8"
+                  Background="Transparent">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Button AutomationProperties.AutomationId="ShelfListBackButton" AutomationProperties.Name="Назад" Style="{StaticResource BackPlate}" Click="Back_Click" ToolTip="Назад в хаб" VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72B;" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" /><TextBlock Text="Полка файлов" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" /></StackPanel>
+                </Button>
+                <Button AutomationProperties.AutomationId="ShelfClearButton" AutomationProperties.Name="Очистить полку" Style="{StaticResource IslandButton}" Content="&#xE74D;" HorizontalAlignment="Right"
+                        Click="ShelfClear_Click" ToolTip="Очистить полку (файлы не удаляются)" />
+                <StackPanel x:Name="ShelfListPanel" Grid.Row="1" VerticalAlignment="Top" />
             </Grid>
 
             <!-- Список аудиовыходов -->
