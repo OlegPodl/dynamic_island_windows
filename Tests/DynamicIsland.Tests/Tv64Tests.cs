@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Concurrent;
-using System.Linq;
+using System.Collections.Generic;
+using System.Diagnostics;
 using DynamicIsland.Core;
+using DynamicIsland.Interop;
 using DynamicIsland.Services;
-using Microsoft.Win32;
 using Xunit;
 
 namespace DynamicIsland.Tests;
@@ -11,85 +12,55 @@ namespace DynamicIsland.Tests;
 public class Tv64Tests
 {
     [Theory]
-    [InlineData(5, 0, true)]
-    [InlineData(5, 7, false)]
-    [InlineData(0, 0, false)] // запись есть, но устройство не открывали
-    public void InUse_StartWithoutStop(long start, long stop, bool expected) =>
-        Assert.Equal(expected, CaptureUse.InUse(start, stop));
-
-    [Theory]
-    [InlineData("C:#Program Files#Zoom#bin#Zoom.exe", true, "Zoom")]
-    [InlineData("C:#Users#me#AppData#Local#Discord#app-1.0#Discord.exe", true, "Discord")]
-    [InlineData("Microsoft.WindowsCamera_8wekyb3d8bbwe", false, "WindowsCamera")]
-    [InlineData("MSTeams_8wekyb3d8bbwe", false, "MSTeams")]
-    [InlineData("", false, "?")]
-    public void AppName_Readable(string key, bool nonPackaged, string expected) =>
-        Assert.Equal(expected, CaptureUse.AppName(key, nonPackaged));
+    [InlineData(@"C:\Program Files\Zoom\bin\Zoom.exe", "Zoom")]
+    [InlineData(@"C:\Users\me\AppData\Roaming\Telegram Desktop\Telegram.exe", "Telegram")]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void AppName_FromExePath(string? path, string? expected) => Assert.Equal(expected, CaptureUse.AppName(path));
 
     [Fact]
     public void Tracker_ReportsOnlyChanges()
     {
         var t = new CaptureTracker();
-        var zoomOn = new CaptureEntry("C:#Zoom.exe", true, 10, 0);
-        var c = t.Update(CaptureDevice.Camera, new[] { zoomOn, new CaptureEntry("Old_x", false, 1, 2) });
-        Assert.Equal(new[] { new CaptureChange(CaptureDevice.Camera, "Zoom", true) }, c);
-        Assert.True(t.IsActive(CaptureDevice.Camera));
-        Assert.False(t.IsActive(CaptureDevice.Microphone));
-
-        Assert.Empty(t.Update(CaptureDevice.Camera, new[] { zoomOn })); // повтор того же — тишина
-
-        c = t.Update(CaptureDevice.Camera, new[] { zoomOn with { Stop = 20 } });
-        Assert.Equal(new[] { new CaptureChange(CaptureDevice.Camera, "Zoom", false) }, c);
+        Assert.Equal(new[] { new CaptureChange(CaptureDevice.Microphone, "Telegram Desktop", true) },
+            t.Update(CaptureDevice.Microphone, new[] { "Telegram Desktop" }));
+        Assert.True(t.IsActive(CaptureDevice.Microphone));
         Assert.False(t.IsActive(CaptureDevice.Camera));
+        Assert.Empty(t.Update(CaptureDevice.Microphone, new[] { "telegram desktop" })); // тот же, регистр не важен
+        Assert.Equal(new[] { new CaptureChange(CaptureDevice.Microphone, "Telegram Desktop", false) },
+            t.Update(CaptureDevice.Microphone, Array.Empty<string>()));
+        Assert.False(t.IsActive(CaptureDevice.Microphone));
     }
 
     [Fact]
-    public void Tracker_DevicesIndependent_AppsSorted()
+    public void Tracker_OffBeforeOn_AppsSorted_DevicesIndependent()
     {
         var t = new CaptureTracker();
-        t.Update(CaptureDevice.Microphone, new[]
-        {
-            new CaptureEntry("C:#b#Zoom.exe", true, 1, 0),
-            new CaptureEntry("C:#a#Discord.exe", true, 1, 0),
-        });
-        Assert.Equal(new[] { "Discord", "Zoom" }, t.Apps(CaptureDevice.Microphone));
-        Assert.Empty(t.Apps(CaptureDevice.Camera));
-        Assert.Empty(t.Update(CaptureDevice.Camera, Array.Empty<CaptureEntry>()));
-        Assert.Equal(2, t.Apps(CaptureDevice.Microphone).Count);
-    }
-
-    // --- Реестр: своя временная ветка в HKCU, живой ConsentStore не трогаем ---
-
-    private sealed class TempStore : IDisposable
-    {
-        public readonly string Root = @"Software\DynamicIslandTests\tv64-" + Guid.NewGuid().ToString("N");
-        public TempStore()
-        {
-            Registry.CurrentUser.CreateSubKey(Root + @"\webcam\NonPackaged")!.Dispose();
-            Registry.CurrentUser.CreateSubKey(Root + @"\microphone")!.Dispose();
-        }
-        public void Set(string sub, long start, long stop)
-        {
-            using var k = Registry.CurrentUser.CreateSubKey(Root + "\\" + sub)!;
-            k.SetValue("LastUsedTimeStart", start, RegistryValueKind.QWord);
-            k.SetValue("LastUsedTimeStop", stop, RegistryValueKind.QWord);
-        }
-        public void Dispose() => Registry.CurrentUser.DeleteSubKeyTree(Root, false);
-    }
-
-    [Fact]
-    public void ReadEntries_PackagedAndNonPackaged()
-    {
-        using var s = new TempStore();
-        s.Set(@"webcam\Microsoft.WindowsCamera_8wekyb3d8bbwe", 5, 0);
-        s.Set(@"webcam\NonPackaged\C:#Zoom#Zoom.exe", 7, 9);
-        using var cam = Registry.CurrentUser.OpenSubKey(s.Root + @"\webcam")!;
-        var list = CaptureIndicatorService.ReadEntries(cam).OrderBy(e => e.Key).ToList();
+        t.Update(CaptureDevice.Camera, new[] { "Zoom" });
+        var c = t.Update(CaptureDevice.Camera, new[] { "Discord", "Teams" });
         Assert.Equal(new[]
         {
-            new CaptureEntry("C:#Zoom#Zoom.exe", true, 7, 9),
-            new CaptureEntry("Microsoft.WindowsCamera_8wekyb3d8bbwe", false, 5, 0),
-        }, list);
+            new CaptureChange(CaptureDevice.Camera, "Zoom", false),
+            new CaptureChange(CaptureDevice.Camera, "Discord", true),
+            new CaptureChange(CaptureDevice.Camera, "Teams", true),
+        }, c);
+        Assert.Equal(new[] { "Discord", "Teams" }, t.Apps(CaptureDevice.Camera));
+        Assert.Empty(t.Apps(CaptureDevice.Microphone));
+    }
+
+    // --- Сервис на подставных источниках ---
+
+    private sealed class FakeSource : ICaptureSource
+    {
+        public FakeSource(CaptureDevice d, bool ok = true) { Device = d; _ok = ok; }
+        private readonly bool _ok;
+        public CaptureDevice Device { get; }
+        public Action? Changed;
+        public string[] Apps = Array.Empty<string>();
+        public bool Disposed;
+        public bool Start(Action changed) { Changed = changed; return _ok; }
+        public IReadOnlyCollection<string> ActiveApps() => Apps;
+        public void Dispose() => Disposed = true;
     }
 
     private static CaptureChange Next(BlockingCollection<CaptureChange> q)
@@ -99,52 +70,102 @@ public class Tv64Tests
     }
 
     [Fact]
-    public void Service_ReportsInitialState_ThenRegistryChanges()
+    public void Service_InitialState_ThenSourceEvents()
     {
-        using var s = new TempStore();
-        s.Set(@"microphone\NonPackaged\C:#Discord.exe", 3, 0); // уже говорит до старта
+        var cam = new FakeSource(CaptureDevice.Camera);
+        var mic = new FakeSource(CaptureDevice.Microphone) { Apps = new[] { "Telegram Desktop" } };
         var q = new BlockingCollection<CaptureChange>();
-        using var svc = new CaptureIndicatorService(a => a(), s.Root);
+        using var svc = new CaptureIndicatorService(a => a(), () => new ICaptureSource[] { cam, mic });
         svc.Changed += q.Add;
 
         svc.SetEnabled(true);
-        Assert.Equal(new CaptureChange(CaptureDevice.Microphone, "Discord", true), Next(q));
-        Assert.True(svc.IsActive(CaptureDevice.Microphone));
+        Assert.Equal(new CaptureChange(CaptureDevice.Microphone, "Telegram Desktop", true), Next(q));
 
-        s.Set(@"webcam\NonPackaged\C:#Zoom#Zoom.exe", 10, 0); // камера включилась — без опроса, по уведомлению реестра
+        cam.Apps = new[] { "Zoom" };
+        cam.Changed!();
         Assert.Equal(new CaptureChange(CaptureDevice.Camera, "Zoom", true), Next(q));
         Assert.Equal(new[] { "Zoom" }, svc.Apps(CaptureDevice.Camera));
 
-        s.Set(@"webcam\NonPackaged\C:#Zoom#Zoom.exe", 10, 11); // выключилась
+        cam.Apps = Array.Empty<string>();
+        cam.Changed!();
         Assert.Equal(new CaptureChange(CaptureDevice.Camera, "Zoom", false), Next(q));
-        Assert.False(svc.IsActive(CaptureDevice.Camera));
+        Assert.True(svc.IsActive(CaptureDevice.Microphone));
     }
 
     [Fact]
-    public void Service_Disabled_NoEvents_AndOffClearsIndicator()
+    public void Service_Off_ClearsIndicator_DisposesSources_NoMoreEvents()
     {
-        using var s = new TempStore();
-        s.Set(@"microphone\Some.App_hash", 3, 0);
+        var mic = new FakeSource(CaptureDevice.Microphone) { Apps = new[] { "Discord" } };
         var q = new BlockingCollection<CaptureChange>();
-        using var svc = new CaptureIndicatorService(a => a(), s.Root);
+        using var svc = new CaptureIndicatorService(a => a(), () => new ICaptureSource[] { mic });
         svc.Changed += q.Add;
-
         svc.SetEnabled(true);
         Assert.True(Next(q).Active);
+
         svc.SetEnabled(false);
-        Assert.Equal(new CaptureChange(CaptureDevice.Microphone, "App", false), Next(q)); // погасили при выключении
-        s.Set(@"webcam\NonPackaged\C:#Zoom.exe", 10, 0);
-        Assert.False(q.TryTake(out _, TimeSpan.FromMilliseconds(700))); // подписок нет — тишина
+        Assert.Equal(new CaptureChange(CaptureDevice.Microphone, "Discord", false), Next(q));
+        Assert.True(mic.Disposed);
+        mic.Apps = new[] { "Zoom" };
+        mic.Changed!();
+        Assert.False(q.TryTake(out _, TimeSpan.FromMilliseconds(500)));
     }
 
     [Fact]
-    public void Service_MissingStore_DoesNotThrow()
+    public void Service_FailedSource_Disposed_OthersWork()
     {
-        using var svc = new CaptureIndicatorService(a => a(), @"Software\DynamicIslandTests\nope-" + Guid.NewGuid().ToString("N"));
+        var cam = new FakeSource(CaptureDevice.Camera, ok: false);
+        var mic = new FakeSource(CaptureDevice.Microphone) { Apps = new[] { "Zoom" } };
+        var q = new BlockingCollection<CaptureChange>();
+        using var svc = new CaptureIndicatorService(a => a(), () => new ICaptureSource[] { cam, mic });
+        svc.Changed += q.Add;
         svc.SetEnabled(true);
-        Assert.False(svc.IsActive(CaptureDevice.Camera));
+        Assert.Equal(CaptureDevice.Microphone, Next(q).Device);
+        Assert.True(cam.Disposed);
+    }
+
+    [Fact]
+    public void RealSources_StartAndStop_DoNotThrow()
+    {
+        // Настоящие WASAPI/MF: подписка и отписка без исключений, даже без устройств
+        using var mic = new MicCaptureSource();
+        using var cam = new CameraCaptureSource();
+        mic.Start(() => { });
+        cam.Start(() => { });
+        Assert.NotNull(mic.ActiveApps());
+        Assert.NotNull(cam.ActiveApps());
     }
 
     [Fact]
     public void Settings_DefaultOff() => Assert.False(new AppSettings().CaptureIndicatorEnabled);
+
+    /// <summary>
+    /// Живой замер (не в обычном прогоне): DI_LIVE_MIC=1 — дочерний PowerShell пишет с микрофона через MCI,
+    /// индикатор должен увидеть его по событию WASAPI, а после выхода — погасить.
+    /// </summary>
+    [Fact]
+    public void Live_Microphone_SeenAndCleared()
+    {
+        if (Environment.GetEnvironmentVariable("DI_LIVE_MIC") != "1") return;
+        var q = new BlockingCollection<CaptureChange>();
+        using var svc = new CaptureIndicatorService(a => a());
+        svc.Changed += q.Add;
+        svc.SetEnabled(true);
+        System.Threading.Thread.Sleep(1000);
+        while (q.TryTake(out _)) { }
+
+        var ps = Process.Start(new ProcessStartInfo("powershell.exe",
+            "-NoProfile -Command \"Add-Type -Namespace W -Name M -MemberDefinition '[DllImport(\\\"winmm.dll\\\",CharSet=CharSet.Unicode)] public static extern int mciSendString(string c, System.Text.StringBuilder r, int n, System.IntPtr h);'; " +
+            "[W.M]::mciSendString('open new type waveaudio alias r', $null, 0, 0); [W.M]::mciSendString('record r', $null, 0, 0); Start-Sleep 3; [W.M]::mciSendString('close r', $null, 0, 0); Start-Sleep 6\"")
+        { UseShellExecute = false, CreateNoWindow = true })!;
+        var on = Next(q);
+        Assert.Equal(CaptureDevice.Microphone, on.Device);
+        Assert.True(on.Active);
+        Assert.Contains("PowerShell", on.App, StringComparison.OrdinalIgnoreCase);
+        // Запись закрыта, а процесс ещё жив 6 с: «выкл» должно прийти по смене состояния сессии, а не по выходу процесса
+        var off = Next(q);
+        Assert.False(off.Active);
+        Assert.Equal(on.App, off.App);
+        Assert.False(ps.HasExited);
+        ps.WaitForExit(15000);
+    }
 }
