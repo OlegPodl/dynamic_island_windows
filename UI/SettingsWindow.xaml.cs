@@ -57,6 +57,7 @@ public partial class SettingsWindow : Window
         WeatherCityBox.Text = settings.WeatherCity ?? "";
         ScreenshotBox.IsChecked = settings.ShowScreenshotAlerts;
         LockKeysBox.IsChecked = settings.LockKeysHudEnabled;
+        LayoutHudBox.IsChecked = settings.KeyboardLayoutHudEnabled;
         NetworkBox.IsChecked = settings.ShowNetworkAlerts;
         ClipboardBox.IsChecked = settings.ClipboardHistoryEnabled;
         ClipSizeSlider.Value = Math.Clamp(settings.ClipboardHistorySize, 5, 50);
@@ -130,6 +131,14 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.ShowPowerAlerts = PowerAlertsBox.IsChecked == true; // сервис читает настройку при каждом событии
+    }
+
+    private void LayoutHud_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.KeyboardLayoutHudEnabled = LayoutHudBox.IsChecked == true;
+        try { ((App)Application.Current).Layout?.SetEnabled(_settings.KeyboardLayoutHudEnabled); }
+        catch (Exception ex) { Log.Write($"layout toggle failed: {ex.GetType().Name}"); }
     }
 
     private void LockKeys_Changed(object sender, RoutedEventArgs e)

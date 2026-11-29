@@ -10,7 +10,7 @@ namespace DynamicIsland.UI;
 public partial class IslandWindow
 {
     private bool _hudActive;
-    private HudKind _hudKind;
+    private HudKind? _hudKind; // null — HUD раскладки (TV-65ui): клик по нему ничего не переключает
     private SystemHudService? _hudService;
 
     internal void AttachHud(SystemHudService hud)
@@ -22,7 +22,7 @@ public partial class IslandWindow
     // TV-44ui: клик по пилюле, пока показан HUD громкости = вкл/выкл звук. HUD обновится по событию Shown (без таймеров).
     private bool TryHudClick()
     {
-        if (!_hudActive || _state != IslandState.Notification || !HudView.ClickTogglesMute(_hudKind) || _hudService == null) return false;
+        if (!_hudActive || _state != IslandState.Notification || _hudKind is not HudKind k || !HudView.ClickTogglesMute(k) || _hudService == null) return false;
         try { _hudService.ToggleOutputMute(); }
         catch (Exception ex) { Log.Write($"hud mute failed: {ex.Message}"); }
         return true;
@@ -37,27 +37,54 @@ public partial class IslandWindow
         catch (Exception ex) { Log.Write($"hud failed: {ex.Message}"); }
     }
 
-    private void ShowHud(HudEvent ev)
+    private void ShowHud(HudEvent ev) =>
+        ShowHudCore(ev.Kind, HudView.Title(ev.Kind), HudView.Body(ev), HudFilter.Glyph(ev), HudView.Fill(ev), bar: !HudView.IsLock(ev.Kind));
+
+    // ---------- TV-65ui: смена раскладки — тот же HUD, что Caps/Num: «RU»/«EN» крупно, имя языка ниже, без полосы ----------
+
+    private KeyboardLayoutService? _layout;
+
+    internal void AttachLayout(KeyboardLayoutService layout)
+    {
+        _layout = layout;
+        layout.Changed += OnLayoutChanged;
+    }
+
+    private void DetachLayout()
+    {
+        if (_layout != null) _layout.Changed -= OnLayoutChanged;
+        _layout = null;
+    }
+
+    private void OnLayoutChanged(LayoutChange ch)
+    {
+        try { ShowHudCore(null, ch.Short, ch.Name, LayoutGlyph, 0, bar: false); }
+        catch (Exception ex) { Log.Write($"layout hud failed: {ex.GetType().Name}"); }
+    }
+
+    internal const string LayoutGlyph = ""; // Keyboard (Segoe Fluent Icons)
+
+    private void ShowHudCore(HudKind? kind, string title, string body, string glyph, double fill, bool bar)
     {
         if (Dormant) return;
         bool update = _hudActive && _state == IslandState.Notification;
         // Не перебиваем уведомление и раскрытую пилюлю (наведение, плеер): HUD — только поверх свёрнутой
         if (!update && (_state != IslandState.Compact || _hovered)) return;
 
-        _hudKind = ev.Kind;
+        _hudKind = kind;
         NotifApp.Visibility = Visibility.Collapsed;
-        NotifTitle.Text = HudView.Title(ev.Kind);
-        NotifBody.Text = HudView.Body(ev);
+        NotifTitle.Text = title;
+        NotifBody.Text = body;
         NotifBody.Visibility = Visibility.Visible;
         NotifIconBrush.ImageSource = null;
-        NotifGlyph.Text = HudFilter.Glyph(ev);
-        HudScale.ScaleX = HudView.Fill(ev);
-        HudBar.Visibility = HudView.IsLock(ev.Kind) ? Visibility.Collapsed : Visibility.Visible;
+        NotifGlyph.Text = glyph;
+        HudScale.ScaleX = fill;
+        HudBar.Visibility = bar ? Visibility.Visible : Visibility.Collapsed;
 
         if (!update)
         {
             _hudActive = true;
-            _current = new IslandItem { Title = HudView.Title(ev.Kind), Duration = HudView.Duration };
+            _current = new IslandItem { Title = title, Duration = HudView.Duration };
             _pendingFinish = false;
             _state = IslandState.Notification;
             _clockTimer.Stop();

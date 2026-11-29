@@ -28,6 +28,7 @@ public partial class App : Application
     private ClipboardHistoryService? _clipboard;
     private CaptureIndicatorService? _capture;
     private WeatherService? _weather;
+    private KeyboardLayoutService? _layout;
     private IslandWindow? _island;
     private SettingsWindow? _settingsWindow;
     private GlobalHotkey? _hotkey;
@@ -42,6 +43,8 @@ public partial class App : Application
     public CaptureIndicatorService? Capture => _capture;
     /// <summary>Погода (TV-67).</summary>
     public WeatherService? Weather => _weather;
+    /// <summary>HUD смены раскладки (TV-65).</summary>
+    public KeyboardLayoutService? Layout => _layout;
     public ScreenshotAlertsService? Screenshots => _shots;
     public LockKeysService? LockKeys => _lockKeys;
 
@@ -141,6 +144,9 @@ public partial class App : Application
         _lockKeys = new LockKeysService(Dispatcher);
         _lockKeys.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.LockKeysHudEnabled);
         _island.AttachLockKeys(_lockKeys);
+        _layout = new KeyboardLayoutService(a => Dispatcher.BeginInvoke(a));
+        _island.AttachLayout(_layout);
+        _layout.SetEnabled(Settings.KeyboardLayoutHudEnabled);
         _capture = new CaptureIndicatorService(a => Dispatcher.BeginInvoke(a));
         _island.AttachCapture(_capture);
         _capture.SetEnabled(Settings.CaptureIndicatorEnabled);
@@ -280,6 +286,7 @@ public partial class App : Application
         _dl?.Dispose();
         _shots?.Dispose();
         _lockKeys?.Dispose();
+        _layout?.Dispose();
         _net?.Dispose();
         _powerAlerts?.Dispose();
         _btBattery?.Dispose();

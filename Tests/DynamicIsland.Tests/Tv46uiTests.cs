@@ -38,7 +38,9 @@ public class Tv46uiTests
     public void Hud_HidesBarForLockKeys()
     {
         var h = Src("UI", "IslandWindow.Hud.cs");
-        Assert.Contains("HudView.IsLock(ev.Kind) ? Visibility.Collapsed : Visibility.Visible", h);
+        // TV-65ui: общий ShowHudCore; для Caps/Num полоса выключается параметром bar
+        Assert.Contains("bar: !HudView.IsLock(ev.Kind)", h);
+        Assert.Contains("HudBar.Visibility = bar ? Visibility.Visible : Visibility.Collapsed;", h);
         Assert.Contains("lk.Shown += OnHud", h);
     }
 }

@@ -264,6 +264,7 @@ public partial class IslandWindow : Window
         DetachCapture();
         ClosePicker();
         DetachWeather();
+        DetachLayout();
         DetachVolume();
         _monitor.Dispose();
         DisposePip();

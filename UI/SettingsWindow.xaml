@@ -397,6 +397,19 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE8C1;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                <CheckBox x:Name="LayoutHudBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                          Checked="LayoutHud_Changed" Unchecked="LayoutHud_Changed"
+                          AutomationProperties.Name="Раскладка клавиатуры" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Раскладка клавиатуры" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="Показывать в пилюле «RU»/«EN» при смене языка ввода" Style="{StaticResource Caption}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE839;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="NetworkBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                           Checked="Network_Changed" Unchecked="Network_Changed"
