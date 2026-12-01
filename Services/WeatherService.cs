@@ -92,6 +92,9 @@ public sealed class WeatherService : IDisposable
         }
     }
 
+    /// <summary>Через сколько первый цикл после включения (для тестов).</summary>
+    internal TimeSpan FirstRefreshDue { get; private set; }
+
     /// <summary>Включить/выключить из настроек (WeatherEnabled).</summary>
     public void SetEnabled(bool enabled)
     {
@@ -111,10 +114,13 @@ public sealed class WeatherService : IDisposable
             var age = _weather is WeatherNow w ? _utcNow() - w.FetchedUtc : TimeSpan.MaxValue;
             due = age < WeatherCodes.Refresh ? WeatherCodes.Refresh - age : TimeSpan.Zero;
             PublishIfChanged();
-            // Статус места из кэша сразу, не дожидаясь цикла (свежий кэш откладывает запрос до 30 мин)
+            // Статус места из кэша сразу, не дожидаясь цикла (свежий кэш откладывает запрос до 30 мин) — те же правила, что в цикле
             if (_windowsPoint != null) SetPlace(new(WeatherPlaceKind.Windows));
-            else if (_city != null && string.Equals(_city, _cityResolved, StringComparison.OrdinalIgnoreCase))
+            else if (_city == null) SetPlace(new(WeatherPlaceKind.LocationOff)); // TV-79: пустой город — сразу «выключено», не пусто
+            else if (string.Equals(_city, _cityResolved, StringComparison.OrdinalIgnoreCase))
                 SetPlace(new(WeatherPlaceKind.City, _cityDisplay));
+            else due = TimeSpan.Zero; // TV-79: город не из кэша — искать сразу, а не через 30 мин со статусом «пусто»
+            FirstRefreshDue = due;
             if (_useTimer) _timer = new Timer(_ => _ = RefreshAsync(), null, due, Timeout.InfiniteTimeSpan);
         }
     }

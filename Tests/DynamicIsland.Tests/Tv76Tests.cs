@@ -254,4 +254,42 @@ public class Tv76Tests
         s.SetEnabled(false);
         Assert.Equal(WeatherPlaceKind.Unknown, r.Places[^1].Kind);
     }
+
+    // --- TV-79: после перезапуска со свежим кэшем строка статуса места не пустая ---
+
+    [Fact]
+    public async Task Tv79_Restart_EmptyCity_FreshCache_LocationOffAtOnce()
+    {
+        using var r = new Rig();
+        using (var s = r.Make()) { s.SetCity("Париж"); s.SetEnabled(true); await s.RefreshAsync(); } // свежий weather.json
+        using var s2 = r.Make();
+        s2.SetCity("");
+        s2.SetEnabled(true); // цикл отложен до 30 мин — статус должен прийти сразу
+        Assert.True(s2.FirstRefreshDue > TimeSpan.Zero);
+        Assert.Equal(WeatherPlaceKind.LocationOff, s2.Place.Kind);
+        Assert.Equal(WeatherPlaceKind.LocationOff, r.Places[^1].Kind);
+    }
+
+    [Fact]
+    public async Task Tv79_Restart_NewCityNotInCache_SearchesAtOnce()
+    {
+        using var r = new Rig();
+        using (var s = r.Make()) { s.SetCity("Париж"); s.SetEnabled(true); await s.RefreshAsync(); }
+        using var s2 = r.Make();
+        s2.SetCity("Москва"); // в кэше Париж — искать сразу, а не через 30 мин
+        s2.SetEnabled(true);
+        Assert.Equal(TimeSpan.Zero, s2.FirstRefreshDue);
+    }
+
+    [Fact]
+    public async Task Tv79_Restart_SameCity_FreshCache_WaitsAsBefore()
+    {
+        using var r = new Rig();
+        using (var s = r.Make()) { s.SetCity("Париж"); s.SetEnabled(true); await s.RefreshAsync(); }
+        using var s2 = r.Make();
+        s2.SetCity("Париж");
+        s2.SetEnabled(true);
+        Assert.True(s2.FirstRefreshDue > TimeSpan.Zero); // кэш свежий — сеть не дёргаем
+        Assert.Equal(WeatherPlaceKind.City, s2.Place.Kind);
+    }
 }
