@@ -26,7 +26,7 @@ public class Tv60Tests
     {
         var app = File.ReadAllText(RepoFile("App.xaml.cs"));
         Assert.DoesNotContain("Queue.Suppress", app);
-        Assert.Contains("SetAutoHidden(Interop.FullscreenState.IsBusy())", app);
+        Assert.Contains("_island.SetAutoHidden(hide);", app); // TV-77: решение — замер + подавление миганий
     }
 
     [Fact]

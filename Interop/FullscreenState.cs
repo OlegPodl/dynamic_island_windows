@@ -1,30 +1,62 @@
+using System;
 using System.Runtime.InteropServices;
+using System.Text;
+using DynamicIsland.Core;
 
 namespace DynamicIsland.Interop;
 
+/// <summary>Один замер «занят ли пользователь полноэкранным» (TV-77): код системы и что за окно спереди — для решения и для журнала.</summary>
+internal readonly record struct FullscreenProbe(int State, bool Hide, string? Class, ScreenRect Foreground, ScreenRect Monitor);
+
 /// <summary>
-/// Занят ли пользователь полноэкранным приложением (игра, видео, презентация).
-/// Вопрос задаётся по требованию — когда пришло уведомление; таймеров и опроса нет.
+/// Занят ли пользователь полноэкранным приложением (игра, видео, презентация) на мониторе пилюли.
+/// Вопрос задаётся таймером раз в 2 с, пока включено «прятать в полноэкранном».
 /// </summary>
 internal static class FullscreenState
 {
-    // QUERY_USER_NOTIFICATION_STATE: 1 — экран заблокирован/нет сессии, 2 — полноэкранное, 3 — Direct3D-полноэкранное,
-    // 4 — режим презентации, 5 — можно беспокоить, 6 — тихие часы, 7 — приложение UWP.
-    internal const int QUNS_BUSY = 2;
-    internal const int QUNS_RUNNING_D3D_FULL_SCREEN = 3;
-    internal const int QUNS_PRESENTATION_MODE = 4;
+    internal const int QUNS_BUSY = FullscreenRules.Busy;
+    internal const int QUNS_RUNNING_D3D_FULL_SCREEN = FullscreenRules.D3DFullScreen;
+    internal const int QUNS_PRESENTATION_MODE = FullscreenRules.Presentation;
 
-    [DllImport("shell32.dll")]
-    private static extern int SHQueryUserNotificationState(out int state);
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int L, T, R, B; }
+    [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+
+    [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr mon, ref MONITORINFO mi);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, StringBuilder sb, int n);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 
     /// <summary>Какие состояния считаем «не беспокоить». Чистая функция — покрыта тестом.</summary>
-    internal static bool IsBusyState(int state) =>
-        state is QUNS_BUSY or QUNS_RUNNING_D3D_FULL_SCREEN or QUNS_PRESENTATION_MODE;
+    internal static bool IsBusyState(int state) => FullscreenRules.IsBusyState(state);
 
-    /// <summary>true — сейчас полноэкранное приложение. При ошибке запроса — false (лучше показать лишнее, чем потерять).</summary>
-    public static bool IsBusy()
+    /// <summary>Замер для пилюли pill. При любой ошибке — «не прятать» (лучше показать лишнее, чем потерять пилюлю).</summary>
+    public static FullscreenProbe Probe(IntPtr pill)
     {
-        try { return SHQueryUserNotificationState(out int s) == 0 && IsBusyState(s); }
-        catch { return false; }
+        try
+        {
+            if (SHQueryUserNotificationState(out int s) != 0) return default;
+            if (!IsBusyState(s)) return new FullscreenProbe(s, false, null, default, default);
+            var fg = GetForegroundWindow();
+            var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            const uint MONITOR_DEFAULTTONEAREST = 2;
+            if (!GetMonitorInfo(MonitorFromWindow(pill, MONITOR_DEFAULTTONEAREST), ref mi)) return new FullscreenProbe(s, false, null, default, default);
+            var mon = new ScreenRect(mi.rcMonitor.L, mi.rcMonitor.T, mi.rcMonitor.R, mi.rcMonitor.B);
+            ScreenRect win = default;
+            string? cls = null;
+            bool own = false;
+            if (fg != IntPtr.Zero && GetWindowRect(fg, out var r))
+            {
+                win = new ScreenRect(r.L, r.T, r.R, r.B);
+                var sb = new StringBuilder(256);
+                cls = GetClassName(fg, sb, sb.Capacity) > 0 ? sb.ToString() : null;
+                GetWindowThreadProcessId(fg, out uint pid);
+                own = pid == (uint)Environment.ProcessId;
+            }
+            return new FullscreenProbe(s, FullscreenRules.ShouldHide(s, win, mon, cls, own), cls, win, mon);
+        }
+        catch { return default; }
     }
 }

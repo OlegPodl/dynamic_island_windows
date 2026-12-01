@@ -182,7 +182,7 @@ public partial class App : Application
 
     private System.Windows.Threading.DispatcherTimer? _fsTimer;
 
-    /// <summary>TV-60: пока включено «прятать в полноэкранном» — раз в 2 с спрашиваем систему; выключено — таймера нет.</summary>
+    /// <summary>TV-60: пока включено «прятать в полноэкранном» — раз в 2 с спрашиваем систему (TV-77: и сверяем окно с монитором пилюли); выключено — таймера нет.</summary>
     public void ApplyFullscreenHide()
     {
         if (Settings.QuietDuringFullscreen)
@@ -190,16 +190,33 @@ public partial class App : Application
             if (_fsTimer == null)
             {
                 _fsTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-                _fsTimer.Tick += (_, _) => _island?.SetAutoHidden(Interop.FullscreenState.IsBusy());
+                _fsTimer.Tick += (_, _) => FullscreenTick();
             }
-            _island?.SetAutoHidden(Interop.FullscreenState.IsBusy());
+            FullscreenTick();
             _fsTimer.Start();
         }
         else
         {
             _fsTimer?.Stop();
+            _fsDebounce.Reset();
             _island?.SetAutoHidden(false);
         }
+    }
+
+    private readonly FullscreenDebounce _fsDebounce = new();
+
+    /// <summary>TV-77: замер полноэкранного на мониторе пилюли; прятать после 2 замеров подряд, переход — в журнал с кодом и окном.</summary>
+    private void FullscreenTick()
+    {
+        if (_island == null) return;
+        var p = Interop.FullscreenState.Probe(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
+        bool was = _fsDebounce.Hidden;
+        bool hide = _fsDebounce.Next(p.Hide);
+        if (hide != was)
+            Log.Write(hide
+                ? $"fullscreen: hide (state {p.State}, fg {p.Class} {p.Foreground}, monitor {p.Monitor})"
+                : $"fullscreen: show (state {p.State}, fg {p.Class})");
+        _island.SetAutoHidden(hide);
     }
 
     /// <summary>Назначенное сейчас сочетание и ошибка последней попытки (для окна настроек).</summary>
