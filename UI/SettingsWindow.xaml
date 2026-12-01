@@ -488,7 +488,7 @@
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <TextBlock Text="Город, если Windows место не даёт" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,10,0" />
                     <TextBox x:Name="WeatherCityBox" Style="{StaticResource FluentTextBox}" Width="200" MaxLength="60" LostFocus="WeatherCity_LostFocus"
-                             Tag="Город или «Город, Страна»" AutomationProperties.Name="Город для погоды" />
+                             Tag="Город, Страна" AutomationProperties.Name="Город для погоды" />
                 </StackPanel>
                 <!-- TV-76: что с местом — найденный город / откуда место / ошибка (заметно) -->
                 <TextBlock x:Name="WeatherPlaceText" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"

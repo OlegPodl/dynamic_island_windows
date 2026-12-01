@@ -56,10 +56,21 @@ public class Tv76uiTests
     }
 
     [Fact]
+    public void Xaml_CityPlaceholderFitsBox() // TV-80: подсказка не обрезается полем 200 px
+    {
+        var x = Src("UI", "SettingsWindow.xaml");
+        int box = x.IndexOf("x:Name=\"WeatherCityBox\"", StringComparison.Ordinal);
+        int tag = x.IndexOf("Tag=\"", box, StringComparison.Ordinal) + 5;
+        string hint = x.Substring(tag, x.IndexOf('"', tag) - tag);
+        Assert.Contains("Width=\"200\"", x.Substring(box, tag - box));
+        Assert.True(hint.Length <= 16, $"подсказка «{hint}» длиннее 16 знаков — не влезет в 200 px");
+    }
+
+    [Fact]
     public void Xaml_PlaceholderAndStatusLine()
     {
         var x = Src("UI", "SettingsWindow.xaml");
-        Assert.Contains("Tag=\"Город или «Город, Страна»\"", x);
+        Assert.Contains("Tag=\"Город, Страна\"", x); // TV-80: короткая подсказка влезает в поле 200 px
         Assert.Contains("<TextBlock x:Name=\"Placeholder\" Text=\"{TemplateBinding Tag}\"", x);
         Assert.Contains("<Condition Property=\"Text\" Value=\"\" />", x);
         Assert.Contains("<Condition Property=\"IsKeyboardFocused\" Value=\"False\" />", x);
