@@ -24,8 +24,9 @@ internal static class FocusLayout
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, IntPtr pid);
     [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
     [DllImport("user32.dll")] private static extern IntPtr GetKeyboardLayout(uint thread);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, System.Text.StringBuilder sb, int n);
 
-    /// <summary>HKL окна ввода и окно переднего плана (TV-78: смена окна — не смена раскладки); HKL 0 — окна в фокусе нет.</summary>
+    /// <summary>HKL окна ввода и класс окна переднего плана (TV-78: окнам оболочки не верим); HKL 0 — окна в фокусе нет.</summary>
     public static DynamicIsland.Core.LayoutSample Current()
     {
         var fg = GetForegroundWindow();
@@ -37,6 +38,7 @@ internal static class FocusLayout
             uint focusThread = GetWindowThreadProcessId(gti.hwndFocus, IntPtr.Zero);
             if (focusThread != 0) thread = focusThread;
         }
-        return new DynamicIsland.Core.LayoutSample(GetKeyboardLayout(thread).ToInt64(), fg.ToInt64());
+        var cls = new System.Text.StringBuilder(64);
+        return new DynamicIsland.Core.LayoutSample(GetKeyboardLayout(thread).ToInt64(), GetClassName(fg, cls, cls.Capacity) > 0 ? cls.ToString() : null);
     }
 }

@@ -5,73 +5,68 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-78: HUD раскладки не вылезает на Alt+Tab — раскладка своя у каждого окна, смена окна не смена языка.</summary>
+/// <summary>
+/// TV-78, правило владельца: HUD раскладки — только если язык реально сменился (и при переходе в окно с другой раскладкой).
+/// Ложный HUD на Alt+Tab между окнами с одинаковой раскладкой давали окна оболочки со своей устаревшей раскладкой.
+/// </summary>
 public class Tv78Tests
 {
     private const long Ru = 0x04190419, En = 0x04090409;
-    private const long Notepad = 0x100, Chrome = 0x200, Switcher = 0x300, Flyout = 0x400;
 
     [Fact]
-    public void AltTab_ToWindowWithOtherLanguage_NoHud()
+    public void AltTab_SameLayout_ThroughShellWindows_NoHud()
     {
         var t = new LayoutTracker();
-        Assert.False(t.OnSample(new(Ru, Notepad), 0, out _));
-        Assert.False(t.OnSample(new(Ru, Switcher), 100, out _));   // переключатель Alt+Tab
-        Assert.False(t.OnSample(new(En, Chrome), 400, out _));     // окно с другой раскладкой — не смена
-        Assert.False(t.OnSample(new(Ru, Notepad), 9000, out _));   // и обратно — тоже
+        Assert.False(t.OnSample(new LayoutSample(Ru, "Notepad"), out _));
+        Assert.False(t.OnSample(new LayoutSample(En, "XamlExplorerHostIslandWindow"), out _)); // переключатель Alt+Tab
+        Assert.False(t.OnSample(new LayoutSample(En, "ForegroundStaging"), out _));
+        Assert.False(t.OnSample(new LayoutSample(En, "Progman"), out _));                      // рабочий стол (замер: EN при RU у всех)
+        Assert.False(t.OnSample(new LayoutSample(Ru, "Chrome_WidgetWin_1"), out _));            // то же RU — HUD нет
     }
 
     [Fact]
-    public void AltTab_Direct_NoHud()
+    public void AltTab_ToWindowWithOtherLayout_Hud()
     {
         var t = new LayoutTracker();
-        t.OnSample(new(Ru, Notepad), 0, out _);
-        Assert.False(t.OnSample(new(En, Chrome), 50, out _));
-        Assert.False(t.OnSample(new(Ru, Notepad), 100, out _));    // быстро туда-обратно: в блокноте язык не менялся
-    }
-
-    [Fact]
-    public void SwitchInSameWindow_AfterAltTab_Hud()
-    {
-        var t = new LayoutTracker();
-        t.OnSample(new(Ru, Notepad), 0, out _);
-        t.OnSample(new(En, Chrome), 100, out _);
-        Assert.True(t.OnSample(new(Ru, Chrome), 5000, out var c)); // переключил язык в самом Chrome
-        Assert.Equal("RU", c.Short);
-    }
-
-    [Fact]
-    public void BackFromShortFlyout_WithChangedLanguage_Hud()
-    {
-        // Win+Space: всплывашка ненадолго становится передним окном, язык меняется в блокноте
-        var t = new LayoutTracker();
-        t.OnSample(new(Ru, Notepad), 0, out _);
-        Assert.False(t.OnSample(new(Ru, Flyout), 3000, out _));
-        Assert.True(t.OnSample(new(En, Notepad), 3600, out var c));
+        t.OnSample(new LayoutSample(Ru, "Notepad"), out _);
+        t.OnSample(new LayoutSample(En, "XamlExplorerHostIslandWindow"), out _);
+        Assert.True(t.OnSample(new LayoutSample(En, "FLUTTER_RUNNER_WIN32_WINDOW"), out var c)); // язык правда другой — показываем
         Assert.Equal("EN", c.Short);
     }
 
     [Fact]
-    public void BackAfterLongStay_NotTransient_NoHud()
+    public void SwitchInSameWindow_Hud()
     {
         var t = new LayoutTracker();
-        t.OnSample(new(Ru, Notepad), 0, out _);
-        t.OnSample(new(Ru, Chrome), 100, out _);
-        Assert.False(t.OnSample(new(En, Notepad), 100 + 5000, out _)); // Chrome был долго — это Alt+Tab, не всплывашка
+        t.OnSample(new LayoutSample(Ru, "Notepad"), out _);
+        Assert.True(t.OnSample(new LayoutSample(En, "Notepad"), out var c));
+        Assert.Equal("EN", c.Short);
     }
 
+    [Theory]
+    [InlineData("Progman", true)]
+    [InlineData("WorkerW", true)]
+    [InlineData("Shell_TrayWnd", true)]
+    [InlineData("Shell_SecondaryTrayWnd", true)]
+    [InlineData("ForegroundStaging", true)]
+    [InlineData("XamlExplorerHostIslandWindow", true)]
+    [InlineData("MultitaskingViewFrame", true)]
+    [InlineData("CabinetWClass", false)] // проводник — в нём печатают
+    [InlineData(null, false)]
+    public void ShellWindows(string? cls, bool shell) => Assert.Equal(shell, LayoutTracker.IsShellWindow(cls));
+
     [Fact]
-    public void Service_AltTabNoHud_SameWindowHud()
+    public void Service_SkipsShellWindow()
     {
-        var now = new LayoutSample(Ru, Notepad);
-        long clock = 0;
+        var now = new LayoutSample(Ru, "Notepad");
         var got = new List<LayoutChange>();
-        using var s = new KeyboardLayoutService(a => a(), () => now, osHooks: false, clockMs: () => clock);
+        using var s = new KeyboardLayoutService(a => a(), () => now, osHooks: false);
         s.Changed += got.Add;
-        s.SetEnabled(true);                    // отсчёт
-        clock = 5000; now = new(En, Chrome); s.Sample();
+        s.SetEnabled(true);
+        now = new(En, "Progman"); s.Sample();
+        now = new(Ru, "Chrome_WidgetWin_1"); s.Sample();
         Assert.Empty(got);
-        clock = 9000; now = new(Ru, Chrome); s.Sample();
-        Assert.Equal("RU", Assert.Single(got).Short);
+        now = new(En, "Chrome_WidgetWin_1"); s.Sample();
+        Assert.Equal("EN", Assert.Single(got).Short);
     }
 }
