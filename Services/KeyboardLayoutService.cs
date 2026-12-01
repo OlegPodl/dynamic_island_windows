@@ -15,7 +15,8 @@ public sealed class KeyboardLayoutService : IDisposable
     private const uint EVENT_SYSTEM_FOREGROUND = 0x0003, WINEVENT_OUTOFCONTEXT = 0x0000, WINEVENT_SKIPOWNPROCESS = 0x0002;
 
     private readonly Action<Action> _post;
-    private readonly Func<long> _sample;
+    private readonly Func<LayoutSample> _sample;
+    private readonly Func<long> _clockMs;
     private readonly bool _useOsHooks;
     private readonly object _gate = new();
     private readonly LayoutTracker _tracker = new();
@@ -27,11 +28,15 @@ public sealed class KeyboardLayoutService : IDisposable
     /// <summary>Язык ввода сменился. Через post (в UI-потоке).</summary>
     public event Action<LayoutChange>? Changed;
 
-    public KeyboardLayoutService(Action<Action> post) : this(post, FocusLayout.Current, true) { }
+    public KeyboardLayoutService(Action<Action> post) : this(post, FocusLayout.Current, true, () => Environment.TickCount64) { }
 
+    /// <summary>Для тестов: замер без окна (окно считается тем же).</summary>
     internal KeyboardLayoutService(Action<Action> post, Func<long> sample, bool osHooks)
+        : this(post, () => new LayoutSample(sample(), 0), osHooks, () => Environment.TickCount64) { }
+
+    internal KeyboardLayoutService(Action<Action> post, Func<LayoutSample> sample, bool osHooks, Func<long> clockMs)
     {
-        _post = post; _sample = sample; _useOsHooks = osHooks;
+        _post = post; _sample = sample; _useOsHooks = osHooks; _clockMs = clockMs;
     }
 
     /// <summary>Включить/выключить из настроек (KeyboardLayoutHudEnabled). Включение HUD не показывает — только отсчёт.</summary>
@@ -61,17 +66,18 @@ public sealed class KeyboardLayoutService : IDisposable
 
     private void OnForeground(IntPtr h, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time) => Sample();
 
-    /// <summary>Один замер: раскладка окна ввода → при смене языка событие.</summary>
+    /// <summary>Один замер: раскладка окна ввода → при смене языка в том же окне событие (TV-78: Alt+Tab — не смена).</summary>
     internal void Sample()
     {
         try
         {
             lock (_gate) if (!_on || _disposed) return; // запоздавший тик после выключения ОС не трогает
-            long hkl = _sample();
+            var sample = _sample();
+            long now = _clockMs();
             LayoutChange change;
             lock (_gate)
             {
-                if (!_on || _disposed || !_tracker.OnSample(hkl, out change)) return;
+                if (!_on || _disposed || !_tracker.OnSample(sample, now, out change)) return;
             }
             _post(() =>
             {
