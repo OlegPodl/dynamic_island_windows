@@ -215,7 +215,7 @@ public partial class App : Application
         if (hide != was)
             Log.Write(hide
                 ? $"fullscreen: hide (state {p.State}, fg {p.Class} {p.Foreground}, monitor {p.Monitor})"
-                : $"fullscreen: show (state {p.State}, fg {p.Class})");
+                : $"fullscreen: show (state {p.State})");
         _island.SetAutoHidden(hide);
     }
 

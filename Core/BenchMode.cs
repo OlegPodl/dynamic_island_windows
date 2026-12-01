@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 namespace DynamicIsland.Core;
 
@@ -24,6 +25,9 @@ public static class BenchMode
         foreach (var c in id) if (!char.IsAsciiLetterOrDigit(c)) return "";
         return "." + id;
     }
+
+    /// <summary>Папка стендовой копии во временной каталоге: её settings.json, weather.json и log.txt (TV-81) — файлы владельца не трогаются.</summary>
+    public static string Dir => Path.Combine(Path.GetTempPath(), "DynamicIsland.Bench" + Suffix(Environment.GetEnvironmentVariable));
 
     /// <summary>Для тестов: источник переменных окружения подставляется.</summary>
     public static bool IsOnIn(Func<string, string?> env)

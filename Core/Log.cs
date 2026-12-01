@@ -50,8 +50,16 @@ public static class Log
 
     public static readonly string DefaultPath = ComputeDefaultPath();
 
-    internal static string ComputeDefaultPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicIsland", "log.txt");
+    internal static string ComputeDefaultPath() => PathFor(BenchMode.IsOn);
+
+    /// <summary>
+    /// TV-81: стендовая копия (DYNAMICISLAND_BENCH) пишет журнал рядом со своим settings.json во временной папке —
+    /// строки стенда не попадают в журнал пилюли владельца. Путь по-прежнему не берётся из окружения (кроме флага стенда,
+    /// который выбирает лишь подпапку в %TEMP% с фиксированным именем файла).
+    /// </summary>
+    internal static string PathFor(bool bench) => bench
+        ? Path.Combine(BenchMode.Dir, "log.txt")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicIsland", "log.txt");
 
     public static string FilePath { get; private set; } = DefaultPath;
 
