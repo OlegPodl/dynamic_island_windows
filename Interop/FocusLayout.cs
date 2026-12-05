@@ -40,12 +40,29 @@ internal static class FocusLayout
             uint focusThread = GetWindowThreadProcessId(gti.hwndFocus, IntPtr.Zero);
             if (focusThread != 0) { thread = focusThread; focus = gti.hwndFocus; }
         }
-        return new DynamicIsland.Core.LayoutSample(GetKeyboardLayout(thread).ToInt64(), ClassOf(fg), pid, focus, fg);
+        return new DynamicIsland.Core.LayoutSample(GetKeyboardLayout(thread).ToInt64(), ClassOf(fg), pid, focus, fg, PerWindowInput());
     }
+
+    private const uint SPI_GETTHREADLOCALINPUTSETTINGS = 0x104E;
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern bool GetSystemFlag(uint action, uint param, out int value, uint winIni);
+
+    /// <summary>
+    /// TV-82: «своя раскладка у каждого окна» (параметры ввода Windows). false — один язык на все приложения (по умолчанию);
+    /// так же считаем, если спросить не удалось.
+    /// </summary>
+    internal static bool PerWindowInput() => GetSystemFlag(SPI_GETTHREADLOCALINPUTSETTINGS, 0, out int on, 0) && on != 0;
 
     /// <summary>TV-82: для строки журнала — имя процесса окна и класс окна с фокусом.</summary>
     public static DynamicIsland.Core.LayoutOrigin Origin(DynamicIsland.Core.LayoutSample s) =>
-        new(ProcessName(s.ProcessId), s.FocusWindow == IntPtr.Zero ? null : ClassOf(s.FocusWindow));
+        new(SameOwner(s) ? ProcessName(s.ProcessId) : null, s.FocusWindow == IntPtr.Zero ? null : ClassOf(s.FocusWindow));
+
+    /// <summary>Пока шли к журналу, окно могло закрыться, а pid — достаться чужому процессу: тогда имени не пишем.</summary>
+    private static bool SameOwner(DynamicIsland.Core.LayoutSample s)
+    {
+        if (s.Window == IntPtr.Zero) return true; // замер без окна — сверять не с чем
+        GetWindowThread(s.Window, out uint now);
+        return now == s.ProcessId;
+    }
 
     private static string? ProcessName(uint pid)
     {

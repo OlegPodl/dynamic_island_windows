@@ -54,7 +54,8 @@ public static class KeyboardLayouts
 /// Замер раскладки: HKL окна ввода и класс окна переднего плана (null — неизвестно). Процесс окна и окно с фокусом
 /// (0 — фокуса нет, раскладка взята у окна переднего плана) нужны только строке журнала (TV-82).
 /// </summary>
-public readonly record struct LayoutSample(long Hkl, string? WindowClass, uint ProcessId = 0, IntPtr FocusWindow = default, IntPtr Window = default);
+public readonly record struct LayoutSample(long Hkl, string? WindowClass, uint ProcessId = 0, IntPtr FocusWindow = default, IntPtr Window = default,
+    bool PerWindowInput = false);
 
 /// <summary>Откуда замер (TV-82): имя процесса окна переднего плана и класс окна с фокусом (null — нет или неизвестно).</summary>
 public readonly record struct LayoutOrigin(string? Process, string? FocusClass);
@@ -67,8 +68,8 @@ public readonly record struct LayoutOrigin(string? Process, string? FocusClass);
 /// давал ложный HUD «EN», а следом «RU».
 /// TV-82: в режиме одного языка на все приложения поток неактивного окна держит старую раскладку, и система досинхронизирует
 /// его лишь после активации (замер: Firefox EN, пока не активирован, при RU у активного; владелец: HUD на Telegram → Firefox ложный).
-/// Поэтому сразу после смены окна (или окна с фокусом) новому языку не верим <see cref="SettleAfterSwitch"/>: досинхронизация
-/// успевает вернуть прежний язык, а настоящая смена держится и показывается.
+/// Там смена окна сама язык не меняет: всё, что <see cref="SettleAfterSwitch"/> после смены окна (или окна с фокусом), не судим,
+/// а первый замер после выдержки молча становится отсчётом. Режим «своя раскладка у окна» — правило владельца как есть, сразу.
 /// </summary>
 public sealed class LayoutTracker
 {
@@ -78,7 +79,7 @@ public sealed class LayoutTracker
         "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "TaskSwitcherWnd",
     };
 
-    /// <summary>Сколько после смены окна не судим о новом языке (TV-82).</summary>
+    /// <summary>Сколько после смены окна система досинхронизирует поток и язык не судим (TV-82, режим одного языка).</summary>
     public static readonly TimeSpan SettleAfterSwitch = TimeSpan.FromMilliseconds(400);
 
     private int? _last;
@@ -99,17 +100,20 @@ public sealed class LayoutTracker
     public bool OnSample(LayoutSample s, long nowMs, out LayoutChange change)
     {
         change = default;
-        if (s.Hkl == 0 || IsShellWindow(s.WindowClass))
-        {
-            _at = default; // следующее обычное окно активируется заново — тоже ждём досинхронизации
-            return false;
-        }
+        // Проход через оболочку не трогает и окно: возврат в то же окно — не переход, смена языка там (Win+Space) видна сразу.
+        if (s.Hkl == 0 || IsShellWindow(s.WindowClass)) return false;
         int lang = KeyboardLayouts.LangId(s.Hkl);
         var at = (s.Window, s.FocusWindow);
-        if (at != _at) { _at = at; _switchedAt = nowMs; }
+        if (at != _at) { _at = at; _switchedAt = s.PerWindowInput ? null : nowMs; }
         if (_last == null) { _last = lang; _switchedAt = null; return false; }
+        if (_switchedAt is long since)
+        {
+            if (nowMs - since < (long)SettleAfterSwitch.TotalMilliseconds) return false;
+            _switchedAt = null;
+            _last = lang; // новый отсчёт после досинхронизации — без HUD
+            return false;
+        }
         if (_last == lang) return false;
-        if (_switchedAt is long since && nowMs - since < (long)SettleAfterSwitch.TotalMilliseconds) return false;
         _last = lang;
         change = KeyboardLayouts.Describe(lang);
         return true;
