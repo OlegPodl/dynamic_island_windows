@@ -16,6 +16,8 @@ public sealed class KeyboardLayoutService : IDisposable
 
     private readonly Action<Action> _post;
     private readonly Func<LayoutSample> _sample;
+    /// <summary>Имя процесса и класс фокуса — спрашиваем только при смене языка, не на каждом замере (TV-82).</summary>
+    internal Func<LayoutSample, LayoutOrigin> Origin { get; init; } = FocusLayout.Origin;
     private readonly bool _useOsHooks;
     private readonly object _gate = new();
     private readonly LayoutTracker _tracker = new();
@@ -73,17 +75,29 @@ public sealed class KeyboardLayoutService : IDisposable
             lock (_gate) if (!_on || _disposed) return; // запоздавший тик после выключения ОС не трогает
             var sample = _sample();
             LayoutChange change;
+            int from;
             lock (_gate)
             {
-                if (!_on || _disposed || !_tracker.OnSample(sample, out change)) return;
+                if (!_on || _disposed) return;
+                from = _tracker.LastLang ?? 0;
+                if (!_tracker.OnSample(sample, out change)) return;
             }
             _post(() =>
             {
                 try { if (!_disposed) Changed?.Invoke(change); }
                 catch (Exception ex) { Log.Write($"layout changed failed: {ex.Message}"); }
             });
+            LogChange(from, change.LangId, sample); // после HUD: журнал его не задерживает
         }
         catch (Exception ex) { Log.Write($"layout sample failed: {ex.Message}"); }
+    }
+
+    private void LogChange(int from, int to, LayoutSample sample)
+    {
+        LayoutOrigin origin = default;
+        try { origin = Origin(sample); }
+        catch (Exception ex) { Log.Write($"layout origin failed: {ex.GetType().Name}"); }
+        Log.Write(KeyboardLayouts.LogLine(from, to, sample.WindowClass, origin));
     }
 
     private void Unhook()

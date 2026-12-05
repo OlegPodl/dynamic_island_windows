@@ -22,6 +22,7 @@ internal static class FocusLayout
 
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, IntPtr pid);
+    [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] private static extern uint GetWindowThread(IntPtr hwnd, out uint pid);
     [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
     [DllImport("user32.dll")] private static extern IntPtr GetKeyboardLayout(uint thread);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, System.Text.StringBuilder sb, int n);
@@ -31,14 +32,32 @@ internal static class FocusLayout
     {
         var fg = GetForegroundWindow();
         if (fg == IntPtr.Zero) return default;
-        uint thread = GetWindowThreadProcessId(fg, IntPtr.Zero);
+        uint thread = GetWindowThread(fg, out uint pid);
+        IntPtr focus = IntPtr.Zero;
         var gti = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
         if (GetGUIThreadInfo(thread, ref gti) && gti.hwndFocus != IntPtr.Zero)
         {
             uint focusThread = GetWindowThreadProcessId(gti.hwndFocus, IntPtr.Zero);
-            if (focusThread != 0) thread = focusThread;
+            if (focusThread != 0) { thread = focusThread; focus = gti.hwndFocus; }
         }
-        var cls = new System.Text.StringBuilder(64);
-        return new DynamicIsland.Core.LayoutSample(GetKeyboardLayout(thread).ToInt64(), GetClassName(fg, cls, cls.Capacity) > 0 ? cls.ToString() : null);
+        return new DynamicIsland.Core.LayoutSample(GetKeyboardLayout(thread).ToInt64(), ClassOf(fg), pid, focus);
+    }
+
+    /// <summary>TV-82: для строки журнала — имя процесса окна и класс окна с фокусом.</summary>
+    public static DynamicIsland.Core.LayoutOrigin Origin(DynamicIsland.Core.LayoutSample s) =>
+        new(ProcessName(s.ProcessId), s.FocusWindow == IntPtr.Zero ? null : ClassOf(s.FocusWindow));
+
+    private static string? ProcessName(uint pid)
+    {
+        if (pid == 0) return null;
+        try { using var p = System.Diagnostics.Process.GetProcessById((int)pid); return p.ProcessName; }
+        catch (ArgumentException) { return null; }          // процесс уже завершился
+        catch (InvalidOperationException) { return null; }
+    }
+
+    private static string? ClassOf(IntPtr h)
+    {
+        var cls = new System.Text.StringBuilder(128);
+        return GetClassName(h, cls, cls.Capacity) > 0 ? cls.ToString() : null;
     }
 }

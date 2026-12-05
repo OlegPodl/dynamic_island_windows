@@ -15,6 +15,23 @@ public static class KeyboardLayouts
     /// <summary>Язык ввода — младшие 16 бит HKL.</summary>
     public static int LangId(long hkl) => (int)(hkl & 0xFFFF);
 
+    /// <summary>
+    /// TV-82: строка журнала на каждый HUD раскладки — язык до и после (LANGID), класс окна, процесс, класс фокуса.
+    /// Без заголовков и текста окон. Имена задаёт чужое приложение: управляющие символы убираем, длину режем.
+    /// </summary>
+    public static string LogLine(int fromLang, int toLang, string? windowClass, LayoutOrigin origin) =>
+        string.Create(CultureInfo.InvariantCulture,
+            $"layout: hud {fromLang:X4} -> {toLang:X4} cls={Clean(windowClass, "?")} proc={Clean(origin.Process, "?")} focus={Clean(origin.FocusClass, "none")}");
+
+    private static string Clean(string? s, string empty)
+    {
+        if (string.IsNullOrEmpty(s)) return empty;
+        var chars = s.Length > 80 ? s.AsSpan(0, 80).ToArray() : s.ToCharArray();
+        for (int i = 0; i < chars.Length; i++)
+            if (char.IsControl(chars[i]) || chars[i] is '\u2028' or '\u2029') chars[i] = '?';
+        return new string(chars);
+    }
+
     /// <summary>«RU»/«Русский» по LANGID; неизвестный — «0409» и пустое имя не бывает (шестнадцатеричный код).</summary>
     public static LayoutChange Describe(int langId)
     {
@@ -33,8 +50,14 @@ public static class KeyboardLayouts
     }
 }
 
-/// <summary>Замер раскладки: HKL окна ввода и класс окна переднего плана (null — неизвестно).</summary>
-public readonly record struct LayoutSample(long Hkl, string? WindowClass);
+/// <summary>
+/// Замер раскладки: HKL окна ввода и класс окна переднего плана (null — неизвестно). Процесс окна и окно с фокусом
+/// (0 — фокуса нет, раскладка взята у окна переднего плана) нужны только строке журнала (TV-82).
+/// </summary>
+public readonly record struct LayoutSample(long Hkl, string? WindowClass, uint ProcessId = 0, IntPtr FocusWindow = default);
+
+/// <summary>Откуда замер (TV-82): имя процесса окна переднего плана и класс окна с фокусом (null — нет или неизвестно).</summary>
+public readonly record struct LayoutOrigin(string? Process, string? FocusClass);
 
 /// <summary>
 /// Последняя увиденная раскладка: первое значение — точка отсчёта (без события), дальше — только смены языка.
@@ -52,6 +75,9 @@ public sealed class LayoutTracker
     };
 
     private int? _last;
+
+    /// <summary>LANGID точки отсчёта (null — замеров ещё не было): «язык до» для журнала.</summary>
+    public int? LastLang => _last;
 
     /// <summary>Окно оболочки без ввода — его раскладке не верим.</summary>
     public static bool IsShellWindow(string? cls) => cls != null && Array.IndexOf(ShellClasses, cls) >= 0;
