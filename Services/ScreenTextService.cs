@@ -34,14 +34,7 @@ public static class ScreenTextService
             if (!ScreenTextRules.IsValidSize(area.Width, area.Height)) return ScreenTextResult.Of(ScreenTextStatus.Failed);
             try
             {
-                ct.ThrowIfCancellationRequested();
-                var engine = CreateEngine();
-                if (engine == null) return ScreenTextResult.Of(ScreenTextStatus.NoLanguage);
-                using var shot = capture(area);
-                int scale = ScreenTextRules.Scale(shot.Width, shot.Height, (int)OcrEngine.MaxImageDimension);
-                using var frame = ToSoftware(shot, scale);
-                var read = await engine.RecognizeAsync(frame).AsTask(ct).ConfigureAwait(false);
-                return ScreenTextRules.FromLines(read.Lines.Select(l => l.Text));
+                return await ReadAsync(area, capture, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
@@ -49,12 +42,36 @@ public static class ScreenTextService
                 Log.Write($"screen text failed: {ex.GetType().Name}"); // только тип: в сообщении может оказаться содержимое
                 return ScreenTextResult.Of(ScreenTextStatus.Failed);
             }
-            finally
-            {
-                if ((long)area.Width * area.Height > ScreenTextRules.TrimAfterPixels)
-                    GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
-            }
+            finally { ReleaseMemory(); } // после выхода из ReadAsync: движок, кадр и результат уже никто не держит
         }, ct);
+
+    private static async Task<ScreenTextResult> ReadAsync(Rectangle area, Func<Rectangle, Bitmap> capture, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var engine = CreateEngine(); // лениво: движок живёт только на время вызова
+        if (engine == null) return ScreenTextResult.Of(ScreenTextStatus.NoLanguage);
+        using var shot = capture(area);
+        int scale = ScreenTextRules.Scale(shot.Width, shot.Height, (int)OcrEngine.MaxImageDimension);
+        using var frame = ToSoftware(shot, scale);
+        var read = await engine.RecognizeAsync(frame).AsTask(ct).ConfigureAwait(false);
+        return ScreenTextRules.FromLines(read.Lines.Select(l => l.Text));
+    }
+
+    /// <summary>
+    /// Возвращаем память распознавания системе: объекты WinRT отпускаются только финализаторами, буферы кадра — сборкой.
+    /// Владельцу важна лёгкая пилюля, а вызов редкий и по нажатию.
+    /// </summary>
+    private static void ReleaseMemory()
+    {
+        Interlocked.Increment(ref _releases);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
+    }
+
+    /// <summary>Для тестов: сколько раз возвращали память.</summary>
+    internal static int Releases => Volatile.Read(ref _releases);
+    private static int _releases;
 
     private static OcrEngine? CreateEngine()
     {

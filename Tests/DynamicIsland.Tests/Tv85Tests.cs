@@ -103,6 +103,16 @@ public class Tv85Tests
     }
 
     [Fact]
+    public async Task Recognize_ReleasesMemory_EvenAfterSmallFrameAndFailure()
+    {
+        if (!HasOcr) return;
+        int before = ScreenTextService.Releases;
+        await ScreenTextService.RecognizeAsync(new Rectangle(0, 0, 40, 20), a => Draw(a.Width, a.Height));
+        await ScreenTextService.RecognizeAsync(new Rectangle(0, 0, 40, 20), _ => throw new InvalidOperationException());
+        Assert.Equal(before + 2, ScreenTextService.Releases);
+    }
+
+    [Fact]
     public async Task Recognize_Cancelled_Throws()
     {
         using var cts = new CancellationTokenSource();

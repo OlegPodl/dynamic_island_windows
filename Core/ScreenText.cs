@@ -21,9 +21,6 @@ public static class ScreenTextRules
     /// <summary>До этой площади увеличиваем вдвое: мелкий интерфейсный шрифт без этого читается с ошибками (замер: 12 px).</summary>
     public const long UpscaleMaxPixels = 2_000_000;
 
-    /// <summary>После кадра крупнее возвращаем память системе (замер: 4K держал +33 МБ до агрессивной сборки).</summary>
-    public const long TrimAfterPixels = 1_000_000;
-
     public static bool IsValidSize(int width, int height) => width > 0 && height > 0 && (long)width * height <= MaxPixels;
 
     /// <summary>Во сколько раз увеличить кадр перед распознаванием; maxSide — предел движка по стороне.</summary>
