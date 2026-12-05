@@ -26,12 +26,28 @@ internal static class TestLog
 
     public static string ReadAll()
     {
-        try { return File.ReadAllText(FilePath); } catch (IOException) { return ""; }
+        try
+        {
+            // Читаем, не мешая пишущим: File.ReadAllText не делит доступ на запись — параллельный тест терял строку,
+            // а читатель получал "" (редкое падение Tv82 на полном прогоне)
+            using var f = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var r = new StreamReader(f);
+            return r.ReadToEnd();
+        }
+        catch (IOException) { return ""; }
     }
 }
 
 public class LogPathTests
 {
+    [Fact]
+    public void ReadAll_WhileSomeoneWrites_StillReads()
+    {
+        Log.Write("tests: shared read");
+        using var writer = new FileStream(TestLog.FilePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+        Assert.Contains("tests: shared read", TestLog.ReadAll());
+    }
+
     [Fact]
     public void TestsWriteToTheirOwnLog()
     {
