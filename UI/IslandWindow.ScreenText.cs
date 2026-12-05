@@ -7,8 +7,8 @@ using DynamicIsland.Services;
 
 namespace DynamicIsland.UI;
 
-// TV-85: плитка «Текст» в хабе. Пилюля сворачивается, открывается рамка выделения; распознанный текст — в буфер,
-// мимо историй буфера, в пилюле только короткое подтверждение. Текст не пишется в журнал и не показывается.
+// TV-85: плитка «Текст» в хабе и горячая клавиша. Открывается рамка выделения; распознанный текст — обычной записью в буфер
+// (решение владельца: виден в истории пилюли и в Win+V), в пилюле только короткое подтверждение. В журнал текст не пишется.
 public partial class IslandWindow
 {
     private ScreenTextOverlay? _textOverlay;
@@ -17,10 +17,16 @@ public partial class IslandWindow
     private void HubScreenText_Click(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true; // клик не должен дойти до самой пилюли
+        StartScreenText();
+    }
+
+    /// <summary>Из плитки хаба и по горячей клавише. Раскрытую пилюлю сворачиваем, уведомление не перебиваем.</summary>
+    internal void StartScreenText()
+    {
         if (_textOverlay != null || _textRecognition != null) return;
         try
         {
-            GoCompact();
+            if (_state == IslandState.Hover) GoCompact();
             _textOverlay = new ScreenTextOverlay(OnTextArea);
             _textOverlay.Show();
             _textOverlay.Activate(); // фокус — для Esc
@@ -41,7 +47,7 @@ public partial class IslandWindow
         {
             var result = await ScreenTextService.RecognizeAsync(a.X, a.Y, a.Width, a.Height, cts.Token);
             if (cts.IsCancellationRequested) return;
-            bool copied = result.Status == ScreenTextStatus.Ok && ClipboardNative.WritePrivateText(_hwnd, result.Text);
+            bool copied = result.Status == ScreenTextStatus.Ok && ClipboardNative.WriteText(_hwnd, result.Text);
             ShowTextToast(result.Status, copied);
         }
         catch (OperationCanceledException) { }

@@ -75,6 +75,9 @@ public sealed class AppSettings
     /// <summary>Глобальное сочетание «скрыть/показать пилюлю», например "Win+Alt+I". Пусто — выключено.</summary>
     public string ToggleHotkey { get; set; } = HotkeyGesture.DefaultText;
 
+    /// <summary>Глобальное сочетание «текст с экрана» (TV-85). Пусто — выключено.</summary>
+    public string ScreenTextHotkey { get; set; } = HotkeyGesture.ScreenTextDefaultText;
+
     private static readonly string FilePath = PathFor(BenchMode.IsOn);
 
     /// <summary>
@@ -108,6 +111,7 @@ public sealed class AppSettings
         {
             var s = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
             s.ToggleHotkey ??= ""; // явный null в файле — как «выключено»
+            s.ScreenTextHotkey ??= "";
             return s;
         }
         catch (JsonException)

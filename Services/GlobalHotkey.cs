@@ -6,14 +6,17 @@ using DynamicIsland.Core;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// Одно глобальное сочетание через RegisterHotKey: Windows присылает WM_HOTKEY в окно пилюли.
+/// Одно глобальное сочетание (на экземпляр) через RegisterHotKey: Windows присылает WM_HOTKEY в окно пилюли.
 /// Ни хуков клавиатуры, ни опроса — в простое ноль работы.
 /// </summary>
 internal sealed class GlobalHotkey : IDisposable
 {
     private const int WM_HOTKEY = 0x0312;
     private const uint MOD_NOREPEAT = 0x4000; // зажатая клавиша не шлёт повторы
-    private const int HotkeyId = 0x4449;      // «DI»; своё окно — свои id
+    public const int ToggleId = 0x4449;       // «DI»; своё окно — свои id
+    public const int ScreenTextId = 0x444A;   // TV-85
+
+    private readonly int _id;
 
     private readonly IntPtr _hwnd;
     private readonly HwndSource? _source;
@@ -28,8 +31,9 @@ internal sealed class GlobalHotkey : IDisposable
     /// <summary>Почему не удалось в последний раз; null — всё в порядке.</summary>
     public string? Error { get; private set; }
 
-    public GlobalHotkey(IntPtr hwnd)
+    public GlobalHotkey(IntPtr hwnd, int id = ToggleId)
     {
+        _id = id;
         _hwnd = hwnd;
         _source = HwndSource.FromHwnd(hwnd);
         _source?.AddHook(WndProc);
@@ -54,7 +58,7 @@ internal sealed class GlobalHotkey : IDisposable
             return false;
         }
 
-        if (!RegisterHotKey(_hwnd, HotkeyId, (uint)gesture.Modifiers | MOD_NOREPEAT, (uint)gesture.VirtualKey))
+        if (!RegisterHotKey(_hwnd, _id, (uint)gesture.Modifiers | MOD_NOREPEAT, (uint)gesture.VirtualKey))
         {
             int err = Marshal.GetLastWin32Error();
             Error = err == 1409 // ERROR_HOTKEY_ALREADY_REGISTERED
@@ -82,14 +86,14 @@ internal sealed class GlobalHotkey : IDisposable
 
     private void Unregister()
     {
-        if (_registered) UnregisterHotKey(_hwnd, HotkeyId);
+        if (_registered) UnregisterHotKey(_hwnd, _id);
         _registered = false;
         Current = null;
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WM_HOTKEY && wParam.ToInt32() == HotkeyId)
+        if (msg == WM_HOTKEY && wParam.ToInt32() == _id)
         {
             handled = true;
             Pressed?.Invoke();

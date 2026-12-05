@@ -39,24 +39,50 @@ public class Tv85uiTests
     }
 
     [Fact]
-    public void RecognizedText_GoesOnlyToPrivateClipboard()
+    public void RecognizedText_GoesOnlyToOrdinaryClipboard() // решение владельца: виден в истории пилюли и в Win+V
     {
         var w = Src("UI", "IslandWindow.ScreenText.cs");
-        Assert.Contains("ClipboardNative.WritePrivateText(_hwnd, result.Text)", w);
+        Assert.Contains("ClipboardNative.WriteText(_hwnd, result.Text)", w);
         Assert.Equal(1, w.Split("result.Text").Length - 1); // ни в тост, ни в журнал
-        Assert.DoesNotContain("WriteText(_hwnd", w);
         Assert.DoesNotContain("ex.Message", w);
+        Assert.DoesNotContain("PrivateMarks", Src("Interop", "ClipboardNative.cs"));
     }
 
     [Fact]
-    public void PrivateClipboard_MarksBeforeText_AndOurHistorySkipsIt()
+    public void Hotkey_DefaultAndOldSettings()
     {
-        var n = Src("Interop", "ClipboardNative.cs");
-        var m = n[n.IndexOf("public static bool WritePrivateText", StringComparison.Ordinal)..];
-        Assert.True(m.IndexOf("foreach (var name in PrivateMarks)", StringComparison.Ordinal)
-                    < m.IndexOf("SetClipboardData(CF_UNICODETEXT, h)", StringComparison.Ordinal));
-        Assert.Contains("\"ExcludeClipboardContentFromMonitorProcessing\", \"CanIncludeInClipboardHistory\", \"CanUploadToCloudClipboard\"", n);
-        Assert.False(ClipboardHistory.ShouldCapture(true, 0));
+        Assert.Equal("Win+Alt+O", new AppSettings().ScreenTextHotkey);
+        Assert.Equal(HotkeyGesture.ScreenTextDefault, HotkeyGesture.Parse(HotkeyGesture.ScreenTextDefaultText));
+        Assert.NotEqual(HotkeyGesture.Default, HotkeyGesture.ScreenTextDefault);
+        Assert.Equal("Win+Alt+O", AppSettings.FromJson("{\"ToggleHotkey\":\"Win+Alt+I\"}").ScreenTextHotkey);
+        Assert.Equal("", AppSettings.FromJson("{\"ScreenTextHotkey\":null}").ScreenTextHotkey);
+        Assert.Equal("", AppSettings.FromJson("{\"ScreenTextHotkey\":\"\"}").ScreenTextHotkey);
+    }
+
+    [Fact]
+    public void Hotkey_SecondRegistration_OwnId_StartsOverlay_SuspendedTogether()
+    {
+        var a = Src("App.xaml.cs");
+        Assert.Contains("GlobalHotkey.ScreenTextId);", a);
+        Assert.Contains("_textHotkey.Pressed += () => _island?.StartScreenText();", a);
+        Assert.Contains("_textHotkey.Set(HotkeyGesture.Parse(Settings.ScreenTextHotkey));", a);
+        Assert.Contains("_textHotkey?.Dispose();", a);
+        Assert.Contains("public void SuspendHotkey() { _hotkey?.Suspend(); _textHotkey?.Suspend(); }", a);
+        var g = Src("Services", "GlobalHotkey.cs");
+        Assert.Contains("wParam.ToInt32() == _id", g);
+        Assert.Contains("RegisterHotKey(_hwnd, _id,", g);
+    }
+
+    [Fact]
+    public void Settings_ChangeHotkey_AndRefuseDuplicate()
+    {
+        var c = Src("UI", "SettingsWindow.xaml.cs");
+        Assert.Contains("if (TakenByOther(gesture, _capturingText)) return;", c);
+        Assert.Contains("if (!TakenByOther(gesture, text)) Assign(text, gesture);", c);
+        Assert.Contains("if (text) App.SetTextHotkey(gesture);", c);
+        var x = Src("UI", "SettingsWindow.xaml");
+        Assert.Contains("x:Name=\"TextHotkeyButton\"", x);
+        Assert.Contains("Click=\"TextHotkeyOff_Click\"", x);
     }
 
     [Fact]

@@ -72,51 +72,6 @@ internal static class ClipboardNative
         finally { CloseClipboard(); }
     }
 
-    /// <summary>
-    /// Кладёт текст с пометками «не запоминать» (TV-85): мимо истории пилюли, журнала Win+V и облачного буфера.
-    /// Пометки ставятся до текста: не встали — текст не кладём вовсе.
-    /// </summary>
-    public static bool WritePrivateText(IntPtr hwnd, string text)
-    {
-        var h = Alloc((text + "\0").ToCharArray());
-        if (h == IntPtr.Zero) return false;
-        if (!OpenWithRetry(hwnd)) { GlobalFree(h); return false; }
-        try
-        {
-            EmptyClipboard();
-            foreach (var name in PrivateMarks)
-            {
-                var mark = Alloc(new char[2]); // DWORD 0
-                uint format = RegisterClipboardFormat(name);
-                if (mark == IntPtr.Zero || format == 0 || SetClipboardData(format, mark) == IntPtr.Zero)
-                {
-                    if (mark != IntPtr.Zero) GlobalFree(mark);
-                    GlobalFree(h);
-                    return false;
-                }
-            }
-            if (SetClipboardData(CF_UNICODETEXT, h) == IntPtr.Zero) { GlobalFree(h); return false; }
-            return true;
-        }
-        finally { CloseClipboard(); }
-    }
-
-    internal static readonly string[] PrivateMarks =
-    {
-        "ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard",
-    };
-
-    private static IntPtr Alloc(char[] chars)
-    {
-        var h = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)(chars.Length * sizeof(char)));
-        if (h == IntPtr.Zero) return IntPtr.Zero;
-        var p = GlobalLock(h);
-        if (p == IntPtr.Zero) { GlobalFree(h); return IntPtr.Zero; }
-        Marshal.Copy(chars, 0, p, chars.Length);
-        GlobalUnlock(h);
-        return h;
-    }
-
     private static int? ReadDword(uint format)
     {
         if (format == 0 || !IsClipboardFormatAvailable(format)) return null;

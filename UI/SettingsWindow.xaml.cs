@@ -431,12 +431,29 @@ public partial class SettingsWindow : Window
 
     private void HotkeyButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_capturing) { EndCapture(); return; }
+        BeginCapture(text: false);
+    }
+
+    private void TextHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(text: true);
+
+    private bool _capturingText; // какое сочетание ловим: «текст с экрана» (TV-85) или «скрыть пилюлю»
+
+    private Button CaptureButton => _capturingText ? TextHotkeyButton : HotkeyButton;
+
+    private void BeginCapture(bool text)
+    {
+        if (_capturing)
+        {
+            bool same = _capturingText == text;
+            EndCapture();
+            if (same) return;
+        }
         _capturing = true;
+        _capturingText = text;
         App.SuspendHotkey(); // иначе Windows перехватит текущее сочетание и окно его не увидит
-        HotkeyButton.Content = "Нажмите…";
-        HotkeyHint.Text = "Сочетание с Ctrl, Alt или Win. Esc — отмена";
-        HideStatus();
+        CaptureButton.Content = "Нажмите…";
+        (text ? TextHotkeyHint : HotkeyHint).Text = "Сочетание с Ctrl, Alt или Win. Esc — отмена";
+        (text ? TextHotkeyStatus : HotkeyStatus).Visibility = Visibility.Collapsed;
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -461,28 +478,48 @@ public partial class SettingsWindow : Window
         if (IsModifierKey(key))
         {
             // Пока зажаты только модификаторы — показываем, что уже набрано
-            HotkeyButton.Content = mods == HotkeyModifiers.None ? "Нажмите…" : new HotkeyGesture(mods, 0).ToString().Replace("0x00", "…");
+            CaptureButton.Content = mods == HotkeyModifiers.None ? "Нажмите…" : new HotkeyGesture(mods, 0).ToString().Replace("0x00", "…");
             return;
         }
 
         int vk = KeyInterop.VirtualKeyFromKey(key);
         if (!HotkeyGesture.IsSupportedKey(vk))
         {
-            ShowStatus("Эту клавишу назначить нельзя — выберите букву, цифру или F1–F24", error: true);
+            ShowCaptureError("Эту клавишу назначить нельзя — выберите букву, цифру или F1–F24");
             return;
         }
 
         var gesture = new HotkeyGesture(mods, vk);
         if (!gesture.IsValid)
         {
-            ShowStatus("Добавьте Ctrl, Alt или Win — иначе клавиша перестанет печатать в других программах", error: true);
+            ShowCaptureError("Добавьте Ctrl, Alt или Win — иначе клавиша перестанет печатать в других программах");
             return;
         }
 
+        if (TakenByOther(gesture, _capturingText)) return; // ловим дальше
         _capturing = false;
-        App.SetHotkey(gesture);
+        Assign(_capturingText, gesture);
+    }
+
+    /// <summary>Одно сочетание на два действия не назначить: Windows отдала бы его только первому.</summary>
+    private bool TakenByOther(HotkeyGesture gesture, bool text)
+    {
+        if (HotkeyGesture.Parse(text ? _settings.ToggleHotkey : _settings.ScreenTextHotkey) != gesture) return false;
+        var other = text ? "Скрыть или показать пилюлю" : "Текст с экрана";
+        ShowStatus(text ? TextHotkeyStatus : HotkeyStatus, $"{gesture} уже назначено на «{other}» — выберите другое", error: true);
+        return true;
+    }
+
+    private void Assign(bool text, HotkeyGesture? gesture)
+    {
+        if (text) App.SetTextHotkey(gesture);
+        else App.SetHotkey(gesture);
+        App.ResumeHotkey(); // второе сочетание было снято на время ввода
         UpdateHotkeyView();
     }
+
+    private void ShowCaptureError(string message) =>
+        ShowStatus(_capturingText ? TextHotkeyStatus : HotkeyStatus, message, error: true);
 
     private static bool IsModifierKey(Key k) => k is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
         or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;
@@ -494,48 +531,63 @@ public partial class SettingsWindow : Window
         UpdateHotkeyView();
     }
 
-    private void HotkeyReset_Click(object sender, RoutedEventArgs e)
+    private void HotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(text: false, HotkeyGesture.Default);
+
+    private void TextHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(text: true, HotkeyGesture.ScreenTextDefault);
+
+    private void Reset(bool text, HotkeyGesture gesture)
     {
-        _capturing = false;
-        App.SetHotkey(HotkeyGesture.Default);
-        UpdateHotkeyView();
+        if (_capturing) EndCapture();
+        if (!TakenByOther(gesture, text)) Assign(text, gesture);
     }
 
-    private void HotkeyOff_Click(object sender, RoutedEventArgs e)
+    private void HotkeyOff_Click(object sender, RoutedEventArgs e) => Off(text: false);
+
+    private void TextHotkeyOff_Click(object sender, RoutedEventArgs e) => Off(text: true);
+
+    private void Off(bool text)
     {
-        _capturing = false;
-        App.SetHotkey(null);
-        UpdateHotkeyView();
+        if (_capturing) EndCapture();
+        Assign(text, null);
     }
 
-    /// <summary>Кнопка показывает сохранённое сочетание; ниже — работает ли оно сейчас.</summary>
+    /// <summary>Кнопки показывают сохранённые сочетания; ниже — работают ли они сейчас.</summary>
     private void UpdateHotkeyView()
     {
         HotkeyHint.Text = "Нажмите кнопку справа, затем нужное сочетание";
-        var saved = HotkeyGesture.Parse(_settings.ToggleHotkey);
-        HotkeyButton.Content = saved?.ToString() ?? "Не задано";
-        HotkeyOffButton.Visibility = saved != null ? Visibility.Visible : Visibility.Collapsed;
-        HotkeyResetButton.Visibility = saved == HotkeyGesture.Default ? Visibility.Collapsed : Visibility.Visible;
+        TextHotkeyHint.Text = "Выделить область и скопировать текст";
+        ShowHotkey(HotkeyGesture.Parse(_settings.ToggleHotkey), HotkeyGesture.Default, App.CurrentHotkey, App.HotkeyError,
+            HotkeyButton, HotkeyOffButton, HotkeyResetButton, HotkeyStatus,
+            "Сочетание выключено — скрыть пилюлю можно из меню значка в трее");
+        ShowHotkey(HotkeyGesture.Parse(_settings.ScreenTextHotkey), HotkeyGesture.ScreenTextDefault, App.CurrentTextHotkey, App.TextHotkeyError,
+            TextHotkeyButton, TextHotkeyOffButton, TextHotkeyResetButton, TextHotkeyStatus,
+            "Сочетание выключено — «Текст» есть плиткой в пилюле");
+    }
+
+    private void ShowHotkey(HotkeyGesture? saved, HotkeyGesture standard, HotkeyGesture? current, string? error,
+        Button button, Button off, Button reset, TextBlock status, string offText)
+    {
+        button.Content = saved?.ToString() ?? "Не задано";
+        off.Visibility = saved != null ? Visibility.Visible : Visibility.Collapsed;
+        reset.Visibility = saved == standard ? Visibility.Collapsed : Visibility.Visible;
 
         if (BenchMode.IsOn)
-            ShowStatus($"Стендовый режим ({BenchMode.Variable}=1): сочетание и автозапуск отключены, настройки — во временной папке", error: true);
+            ShowStatus(status, $"Стендовый режим ({BenchMode.Variable}=1): сочетание и автозапуск отключены, настройки — во временной папке", error: true);
         else if (saved == null)
-            ShowStatus("Сочетание выключено — скрыть пилюлю можно из меню значка в трее", error: false);
-        else if (App.HotkeyError is { } err)
-            ShowStatus($"Не работает: {err}. Выберите другое сочетание", error: true);
-        else if (App.CurrentHotkey == saved)
-            ShowStatus($"Работает в любом окне: {saved}", error: false, ok: true);
+            ShowStatus(status, offText, error: false);
+        else if (error is { } err)
+            ShowStatus(status, $"Не работает: {err}. Выберите другое сочетание", error: true);
+        else if (current == saved)
+            ShowStatus(status, $"Работает в любом окне: {saved}", error: false, ok: true);
         else
-            HideStatus();
+            status.Visibility = Visibility.Collapsed;
     }
 
-    private void ShowStatus(string text, bool error, bool ok = false)
+    private static void ShowStatus(TextBlock status, string text, bool error, bool ok = false)
     {
-        HotkeyStatus.Text = (error ? "⚠ " : ok ? "✓ " : "") + text;
-        HotkeyStatus.SetResourceReference(TextBlock.ForegroundProperty,
+        status.Text = (error ? "⚠ " : ok ? "✓ " : "") + text;
+        status.SetResourceReference(TextBlock.ForegroundProperty,
             error ? "Danger" : ok ? "Success" : "TextSecondary");
-        HotkeyStatus.Visibility = Visibility.Visible;
+        status.Visibility = Visibility.Visible;
     }
-
-    private void HideStatus() => HotkeyStatus.Visibility = Visibility.Collapsed;
 }

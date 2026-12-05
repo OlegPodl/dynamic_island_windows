@@ -633,6 +633,31 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE8D2;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="TextHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                MinWidth="120" Click="TextHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                AutomationProperties.Name="Сочетание клавиш: текст с экрана" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Текст с экрана" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="TextHotkeyHint" Style="{StaticResource Caption}"
+                                       Text="Выделить область и скопировать текст" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock x:Name="TextHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="TextHotkeyResetButton" Content="Вернуть Win+Alt+O" Style="{StaticResource LinkButton}"
+                                Click="TextHotkeyReset_Click" Margin="0,0,16,0" />
+                        <Button x:Name="TextHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                Click="TextHotkeyOff_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="AutoStartBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                           Checked="AutoStart_Changed" Unchecked="AutoStart_Changed"
