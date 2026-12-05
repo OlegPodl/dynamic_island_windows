@@ -181,3 +181,27 @@ public class Tv82SettleTests
         Assert.Null(o.Process);
     }
 }
+
+/// <summary>TV-82: режим ввода читаем только при смене окна или фокуса (замечание pentester, минимум CPU).</summary>
+public class Tv82InputModeTests
+{
+    [Fact]
+    public void AskedOnlyWhenWindowOrFocusChanges()
+    {
+        int asked = 0;
+        bool mode = false;
+        var c = new InputModeCache(() => { asked++; return mode; });
+        Assert.False(c.Get(1, 2));
+        mode = true;
+        Assert.False(c.Get(1, 2));
+        Assert.Equal(1, asked);
+        Assert.True(c.Get(1, 3));
+        mode = false;
+        Assert.False(c.Get(4, 3));
+        Assert.False(c.Get(4, 3));
+        Assert.Equal(3, asked);
+    }
+
+    [Fact]
+    public void FirstCall_NoWindow_StillAsks() => Assert.True(new InputModeCache(() => true).Get(IntPtr.Zero, IntPtr.Zero));
+}

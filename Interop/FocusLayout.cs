@@ -40,8 +40,10 @@ internal static class FocusLayout
             uint focusThread = GetWindowThreadProcessId(gti.hwndFocus, IntPtr.Zero);
             if (focusThread != 0) { thread = focusThread; focus = gti.hwndFocus; }
         }
-        return new DynamicIsland.Core.LayoutSample(GetKeyboardLayout(thread).ToInt64(), ClassOf(fg), pid, focus, fg, PerWindowInput());
+        return new DynamicIsland.Core.LayoutSample(GetKeyboardLayout(thread).ToInt64(), ClassOf(fg), pid, focus, fg, InputMode.Get(fg, focus));
     }
+
+    private static readonly InputModeCache InputMode = new(PerWindowInput);
 
     private const uint SPI_GETTHREADLOCALINPUTSETTINGS = 0x104E;
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern bool GetSystemFlag(uint action, uint param, out int value, uint winIni);
