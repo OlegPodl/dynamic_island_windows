@@ -21,6 +21,8 @@ public sealed class KeyboardLayoutService : IDisposable
     private readonly bool _useOsHooks;
     private readonly object _gate = new();
     private readonly LayoutTracker _tracker = new();
+    /// <summary>Монотонные миллисекунды (TV-82: выдержка после смены окна).</summary>
+    internal Func<long> Clock { get; init; } = () => Environment.TickCount64;
     private Native.WinEventDelegate? _proc; // держим делегат, пока висит хук
     private IntPtr _hook;
     private Timer? _timer;
@@ -80,7 +82,7 @@ public sealed class KeyboardLayoutService : IDisposable
             {
                 if (!_on || _disposed) return;
                 from = _tracker.LastLang ?? 0;
-                if (!_tracker.OnSample(sample, out change)) return;
+                if (!_tracker.OnSample(sample, Clock(), out change)) return;
             }
             _post(() =>
             {

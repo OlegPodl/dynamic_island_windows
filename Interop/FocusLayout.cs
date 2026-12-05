@@ -40,7 +40,7 @@ internal static class FocusLayout
             uint focusThread = GetWindowThreadProcessId(gti.hwndFocus, IntPtr.Zero);
             if (focusThread != 0) { thread = focusThread; focus = gti.hwndFocus; }
         }
-        return new DynamicIsland.Core.LayoutSample(GetKeyboardLayout(thread).ToInt64(), ClassOf(fg), pid, focus);
+        return new DynamicIsland.Core.LayoutSample(GetKeyboardLayout(thread).ToInt64(), ClassOf(fg), pid, focus, fg);
     }
 
     /// <summary>TV-82: для строки журнала — имя процесса окна и класс окна с фокусом.</summary>

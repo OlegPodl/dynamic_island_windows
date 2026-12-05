@@ -17,20 +17,20 @@ public class Tv78Tests
     public void AltTab_SameLayout_ThroughShellWindows_NoHud()
     {
         var t = new LayoutTracker();
-        Assert.False(t.OnSample(new LayoutSample(Ru, "Notepad"), out _));
-        Assert.False(t.OnSample(new LayoutSample(En, "XamlExplorerHostIslandWindow"), out _)); // переключатель Alt+Tab
-        Assert.False(t.OnSample(new LayoutSample(En, "ForegroundStaging"), out _));
-        Assert.False(t.OnSample(new LayoutSample(En, "Progman"), out _));                      // рабочий стол (замер: EN при RU у всех)
-        Assert.False(t.OnSample(new LayoutSample(Ru, "Chrome_WidgetWin_1"), out _));            // то же RU — HUD нет
+        Assert.False(t.OnSample(new LayoutSample(Ru, "Notepad"), 0, out _));
+        Assert.False(t.OnSample(new LayoutSample(En, "XamlExplorerHostIslandWindow"), 0, out _)); // переключатель Alt+Tab
+        Assert.False(t.OnSample(new LayoutSample(En, "ForegroundStaging"), 0, out _));
+        Assert.False(t.OnSample(new LayoutSample(En, "Progman"), 0, out _));                      // рабочий стол (замер: EN при RU у всех)
+        Assert.False(t.OnSample(new LayoutSample(Ru, "Chrome_WidgetWin_1"), 0, out _));            // то же RU — HUD нет
     }
 
     [Fact]
     public void AltTab_ToWindowWithOtherLayout_Hud()
     {
         var t = new LayoutTracker();
-        t.OnSample(new LayoutSample(Ru, "Notepad"), out _);
-        t.OnSample(new LayoutSample(En, "XamlExplorerHostIslandWindow"), out _);
-        Assert.True(t.OnSample(new LayoutSample(En, "FLUTTER_RUNNER_WIN32_WINDOW"), out var c)); // язык правда другой — показываем
+        t.OnSample(new LayoutSample(Ru, "Notepad"), 0, out _);
+        t.OnSample(new LayoutSample(En, "XamlExplorerHostIslandWindow"), 0, out _);
+        Assert.True(t.OnSample(new LayoutSample(En, "FLUTTER_RUNNER_WIN32_WINDOW"), 0, out var c)); // язык правда другой — показываем
         Assert.Equal("EN", c.Short);
     }
 
@@ -38,8 +38,8 @@ public class Tv78Tests
     public void SwitchInSameWindow_Hud()
     {
         var t = new LayoutTracker();
-        t.OnSample(new LayoutSample(Ru, "Notepad"), out _);
-        Assert.True(t.OnSample(new LayoutSample(En, "Notepad"), out var c));
+        t.OnSample(new LayoutSample(Ru, "Notepad"), 0, out _);
+        Assert.True(t.OnSample(new LayoutSample(En, "Notepad"), 0, out var c));
         Assert.Equal("EN", c.Short);
     }
 

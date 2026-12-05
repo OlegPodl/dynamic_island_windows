@@ -79,3 +79,87 @@ public class Tv82Tests
         Assert.Null(o.FocusClass);
     }
 }
+
+/// <summary>TV-82: сразу после смены окна поток может отдавать старую раскладку — владелец видел ложный HUD на Telegram → Firefox.</summary>
+public class Tv82SettleTests
+{
+    private const long Ru = 0x04190419, En = 0x04090409;
+    private static readonly long Settle = (long)LayoutTracker.SettleAfterSwitch.TotalMilliseconds;
+
+    private static LayoutSample At(long hkl, int window, int focus = 0, string cls = "App") =>
+        new(hkl, cls, 0, focus, window);
+
+    private static LayoutTracker Baseline()
+    {
+        var t = new LayoutTracker();
+        Assert.False(t.OnSample(At(Ru, 1), 1000, out _));
+        return t;
+    }
+
+    [Fact]
+    public void StaleLayoutAfterSwitch_ThenSynced_NoHud()
+    {
+        var t = Baseline();
+        Assert.False(t.OnSample(At(En, 2), 5000, out _));                // миг активации: старая раскладка
+        Assert.False(t.OnSample(At(En, 2), 5000 + Settle - 1, out _));
+        Assert.False(t.OnSample(At(Ru, 2), 5000 + Settle, out _));       // досинхронизировалась
+        Assert.False(t.OnSample(At(Ru, 2), 9000, out _));
+    }
+
+    [Fact]
+    public void RealOtherLanguageAfterSwitch_ShownAfterSettle()
+    {
+        var t = Baseline();
+        Assert.False(t.OnSample(At(En, 2), 5000, out _));
+        Assert.True(t.OnSample(At(En, 2), 5000 + Settle, out var c));    // правило tg 412: держится — показываем
+        Assert.Equal("EN", c.Short);
+    }
+
+    [Fact]
+    public void SameWindow_SwitchShownAtOnce()
+    {
+        var t = Baseline();
+        Assert.True(t.OnSample(At(En, 1), 1010, out _));                 // первое окно — отсчёт, не переход
+        Assert.False(t.OnSample(At(En, 2), 5000, out _));
+        Assert.True(t.OnSample(At(Ru, 2), 9000, out _));
+    }
+
+    [Fact]
+    public void FocusMovedInsideWindow_AlsoSettles()
+    {
+        var t = Baseline();
+        Assert.False(t.OnSample(At(En, 1, focus: 7), 5000, out _));
+        Assert.False(t.OnSample(At(Ru, 1), 5100, out _));
+    }
+
+    [Fact]
+    public void BackToSameWindowThroughShell_Settles()
+    {
+        var t = Baseline();
+        Assert.False(t.OnSample(At(En, 3, cls: "XamlExplorerHostIslandWindow"), 4000, out _));
+        Assert.False(t.OnSample(At(En, 1), 5000, out _));
+        Assert.False(t.OnSample(At(Ru, 1), 5250, out _));
+    }
+
+    [Fact]
+    public void Service_UsesClock()
+    {
+        long now = 1000;
+        var s1 = At(Ru, 1);
+        var got = new List<LayoutChange>();
+        using var s = new KeyboardLayoutService(a => a(), () => s1, osHooks: false) { Clock = () => now, Origin = _ => default };
+        s.Changed += got.Add;
+        s.SetEnabled(true);
+        s1 = At(En, 2); now = 5000; s.Sample();
+        Assert.Empty(got);
+        now = 5000 + Settle; s.Sample();
+        Assert.Single(got);
+    }
+
+    [Fact]
+    public void Real_Current_CarriesWindow()
+    {
+        var s = FocusLayout.Current();
+        if (s.Hkl != 0) Assert.NotEqual(IntPtr.Zero, s.Window); // без окна переднего плана судить нечем
+    }
+}
