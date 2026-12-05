@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -31,7 +32,7 @@ public static class ScreenTextService
     internal static Task<ScreenTextResult> RecognizeAsync(Rectangle area, Func<Rectangle, Bitmap> capture, CancellationToken ct = default) =>
         Task.Run(async () =>
         {
-            if (!ScreenTextRules.IsValidSize(area.Width, area.Height)) return ScreenTextResult.Of(ScreenTextStatus.Failed);
+            if (!ScreenTextRules.IsValidSize(area.Width, area.Height, (int)OcrEngine.MaxImageDimension)) return ScreenTextResult.Of(ScreenTextStatus.Failed);
             try
             {
                 return await ReadAsync(area, capture, ct).ConfigureAwait(false);
@@ -54,7 +55,24 @@ public static class ScreenTextService
         int scale = ScreenTextRules.Scale(shot.Width, shot.Height, (int)OcrEngine.MaxImageDimension);
         using var frame = ToSoftware(shot, scale);
         var read = await engine.RecognizeAsync(frame).AsTask(ct).ConfigureAwait(false);
-        return ScreenTextRules.FromLines(read.Lines.Select(l => l.Text));
+        var lines = read.Lines.Select(l => (IReadOnlyList<OcrToken>)Tokens(l)).ToList();
+        // Второй проход — только когда есть что перепроверять: не больше одного лишнего распознавания того же кадра
+        if (!IsRussian(engine) || !ScreenTextRules.NeedsLatinPass(lines) || CreateLatinEngine() is not { } latin)
+            return ScreenTextRules.FromLines(read.Lines.Select(l => l.Text));
+        var english = await latin.RecognizeAsync(frame).AsTask(ct).ConfigureAwait(false);
+        return ScreenTextRules.FromLines(ScreenTextRules.MergeLatin(lines, english.Lines.SelectMany(Tokens).ToList()));
+    }
+
+    private static List<OcrToken> Tokens(OcrLine line) =>
+        line.Words.Select(w => new OcrToken(w.Text, w.BoundingRect.X, w.BoundingRect.Y, w.BoundingRect.Width, w.BoundingRect.Height)).ToList();
+
+    private static bool IsRussian(OcrEngine engine) => engine.RecognizerLanguage.LanguageTag.StartsWith("ru", StringComparison.OrdinalIgnoreCase);
+
+    private static OcrEngine? CreateLatinEngine()
+    {
+        var tag = OcrEngine.AvailableRecognizerLanguages.Select(l => l.LanguageTag)
+            .FirstOrDefault(t => t.StartsWith("en", StringComparison.OrdinalIgnoreCase));
+        return tag == null ? null : OcrEngine.TryCreateFromLanguage(new Language(tag));
     }
 
     /// <summary>
@@ -94,13 +112,25 @@ public static class ScreenTextService
 
     private static SoftwareBitmap ToSoftware(Bitmap source, int scale)
     {
-        using var scaled = new Bitmap(source.Width * scale, source.Height * scale, PixelFormat.Format32bppPArgb);
-        using (var g = Graphics.FromImage(scaled))
-        {
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.DrawImage(source, new Rectangle(0, 0, scaled.Width, scaled.Height));
-        }
+        var scaled = Scaled(source, scale);
+        try { return Copy(scaled); }
+        finally { if (!ReferenceEquals(scaled, source)) scaled.Dispose(); }
+    }
+
+    /// <summary>Без увеличения — тот же кадр, без лишней копии в памяти.</summary>
+    internal static Bitmap Scaled(Bitmap source, int scale)
+    {
+        if (scale == 1) return source;
+        var scaled = new Bitmap(source.Width * scale, source.Height * scale, PixelFormat.Format32bppPArgb);
+        using var g = Graphics.FromImage(scaled);
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.DrawImage(source, new Rectangle(0, 0, scaled.Width, scaled.Height));
+        return scaled;
+    }
+
+    private static SoftwareBitmap Copy(Bitmap scaled)
+    {
         var data = scaled.LockBits(new Rectangle(0, 0, scaled.Width, scaled.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
         try
         {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Linq;
@@ -12,11 +13,12 @@ using Xunit;
 namespace DynamicIsland.Tests;
 
 /// <summary>TV-85: распознавание текста с области экрана. Экран в тестах не снимаем — кадр рисуем сами.</summary>
+[Collection("ocr")] // счётчик ReleaseMemory общий: распознающие тесты не параллелим
 public class Tv85Tests
 {
     private static bool HasOcr => OcrEngine.AvailableRecognizerLanguages.Count > 0;
 
-    private static Bitmap Draw(int w, int h, params string[] lines)
+    internal static Bitmap Draw(int w, int h, params string[] lines)
     {
         var b = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
         using var g = Graphics.FromImage(b);
@@ -130,5 +132,83 @@ public class Tv85Tests
         var r = await ScreenTextService.RecognizeAsync(new Rectangle(0, 0, 500, 60), a => Draw(a.Width, a.Height, "quick brown password"));
         Assert.Contains("brown password", r.Text);
         Assert.DoesNotContain("brown password", TestLog.ReadAll());
+    }
+}
+
+/// <summary>TV-85: второй проход английским — «banana» русский движок читает как «Ьапапа».</summary>
+[Collection("ocr")]
+public class Tv85LatinPassTests
+{
+    private static List<OcrToken> Line(double y, params string[] words) =>
+        words.Select((w, i) => new OcrToken(w, i * 100, y, 90, 20)).ToList();
+
+    private static string Merge(string[] ru, string[] en) =>
+        Assert.Single(ScreenTextRules.MergeLatin(new[] { Line(0, ru) }, Line(0, en)));
+
+    [Fact]
+    public void ImpossibleRussianWord_Replaced() => Assert.Equal("banana", Merge(new[] { "Ьапапа" }, new[] { "banana" }));
+
+    [Fact]
+    public void MixedAlphabets_Replaced() => Assert.Equal("peak", Merge(new[] { "реak" }, new[] { "peak" }));
+
+    [Fact]
+    public void LookalikeInLatinLine_Replaced() => Assert.Equal("open cop file", Merge(new[] { "open", "сор", "file" }, new[] { "open", "cop", "file" }));
+
+    [Theory]
+    [InlineData("сор", "cop")]       // одинокое русское слово из двойников — не трогаем
+    [InlineData("привет", "npMBeT")] // есть буквы без двойников
+    public void RussianAlone_Kept(string ru, string en) => Assert.Equal(ru, Merge(new[] { ru }, new[] { en }));
+
+    [Fact]
+    public void RussianLine_Kept() =>
+        Assert.Equal("зайти на Mac", Merge(new[] { "зайти", "на", "Mac" }, new[] { "3a\u00fcTM", "ha", "Mac" }));
+
+    [Theory]
+    [InlineData("на", "Ha")]       // регистр не сходится
+    [InlineData("она", "o4a")]     // цифра
+    [InlineData("она", "ohha")]    // другое число букв
+    [InlineData("она", "она")]     // кириллица
+    public void ImplausibleEnglish_Kept(string ru, string en) => Assert.Equal(ru + " file", Merge(new[] { ru, "file" }, new[] { en, "file" }));
+
+    [Fact]
+    public void OtherPlace_Kept()
+    {
+        var ru = new[] { Line(0, "Ьапапа") };
+        Assert.Equal("Ьапапа", Assert.Single(ScreenTextRules.MergeLatin(ru, Line(100, "banana"))));
+        Assert.Equal("Ьапапа", Assert.Single(ScreenTextRules.MergeLatin(ru, new[] { new OcrToken("banana", 60, 0, 90, 20) })));
+    }
+
+    [Fact]
+    public void SecondPass_OnlyWhenSomethingSuspect()
+    {
+        Assert.False(ScreenTextRules.NeedsLatinPass(new[] { Line(0, "привет", "мир"), Line(30, "hello") }));
+        Assert.True(ScreenTextRules.NeedsLatinPass(new[] { Line(0, "привет"), Line(30, "Ьапапа") }));
+    }
+
+    [Fact]
+    public async Task Real_BananaPassword()
+    {
+        var langs = OcrEngine.AvailableRecognizerLanguages.Select(l => l.LanguageTag).ToArray();
+        if (!langs.Any(l => l.StartsWith("ru")) || !langs.Any(l => l.StartsWith("en"))) return; // нет обоих языков — судить нечем
+        var r = await ScreenTextService.RecognizeAsync(new Rectangle(0, 0, 500, 60), a => Tv85Tests.Draw(a.Width, a.Height, "banana password"));
+        Assert.Equal("banana password", r.Text);
+    }
+
+    [Fact]
+    public async Task TooWideForEngine_NoCapture()
+    {
+        int shots = 0;
+        var r = await ScreenTextService.RecognizeAsync(new Rectangle(0, 0, (int)OcrEngine.MaxImageDimension + 1, 10), _ => { shots++; return new Bitmap(1, 1); });
+        Assert.Equal(ScreenTextStatus.Failed, r.Status);
+        Assert.Equal(0, shots);
+    }
+
+    [Fact]
+    public void NoUpscale_NoCopy()
+    {
+        using var b = new Bitmap(10, 10);
+        Assert.Same(b, ScreenTextService.Scaled(b, 1));
+        using var twice = ScreenTextService.Scaled(b, 2);
+        Assert.Equal(20, twice.Width);
     }
 }
