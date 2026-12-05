@@ -363,6 +363,13 @@
                             <Viewbox StretchDirection="DownOnly" Margin="0,3,0,0" HorizontalAlignment="Center"><TextBlock Text="Пипетка" FontSize="10" HorizontalAlignment="Center" /></Viewbox>
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubScreenText_Click"
+                            AutomationProperties.AutomationId="HubScreenTextButton" AutomationProperties.Name="Текст с экрана в буфер">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8D2;" FontSize="16" HorizontalAlignment="Center" />
+                            <Viewbox StretchDirection="DownOnly" Margin="0,3,0,0" HorizontalAlignment="Center"><TextBlock Text="Текст" FontSize="10" HorizontalAlignment="Center" /></Viewbox>
+                        </StackPanel>
+                    </Border>
                     <Border Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubSettings_Click"
                             AutomationProperties.AutomationId="HubSettingsButton" AutomationProperties.Name="Настройки">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">

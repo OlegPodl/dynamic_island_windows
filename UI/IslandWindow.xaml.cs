@@ -263,6 +263,7 @@ public partial class IslandWindow : Window
         DetachHub();
         DetachCapture();
         ClosePicker();
+        CloseScreenText();
         DetachWeather();
         DetachLayout();
         DetachVolume();
