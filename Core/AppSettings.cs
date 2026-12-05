@@ -69,7 +69,7 @@ public sealed class AppSettings
     /// <summary>Задержка перед разворачиванием пилюли по наведению, мс (TV-59), 0..3000; 0 — сразу.</summary>
     public int HoverDelayMs { get; set; } = HoverDelay.DefaultMs;
 
-    /// <summary>Цвет текста пилюли, например "#FFFFFF".</summary>
+    /// <summary>Цвет текста пилюли, например "#FFFFFF"; он же выбирает тему — фон подбирается к нему (TV-83, PillThemes).</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 
     /// <summary>Глобальное сочетание «скрыть/показать пилюлю», например "Win+Alt+I". Пусто — выключено.</summary>

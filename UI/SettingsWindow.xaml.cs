@@ -373,25 +373,28 @@ public partial class SettingsWindow : Window
 
     private void Test_Click(object sender, RoutedEventArgs e) => App.ShowTestNotification();
 
-    // ---------- цвет текста ----------
+    // ---------- тема пилюли (TV-83) ----------
 
-    private static readonly (string Hex, string Name)[] Presets =
+    private static SolidColorBrush Solid(byte r, byte g, byte b)
     {
-        ("#FFFFFF", "Белый"), ("#D9D9D9", "Серый"), ("#FFD60A", "Жёлтый"), ("#FF9F0A", "Оранжевый"),
-        ("#FF6B6B", "Красный"), ("#FF8FD8", "Розовый"), ("#BF8CFF", "Фиолетовый"), ("#64D2FF", "Голубой"),
-        ("#5EEAD4", "Бирюзовый"), ("#7CFC8A", "Зелёный"),
-    };
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     private void BuildColorSwatches()
     {
         var style = (Style)FindResource("Swatch");
-        foreach (var (hex, name) in Presets)
+        foreach (var t in PillThemes.Presets)
         {
-            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-            brush.Freeze();
-            var swatch = new Button { Style = style, Background = brush, ToolTip = $"{name} {hex}" };
-            AutomationProperties_SetName(swatch, $"Цвет текста: {name}");
-            swatch.Click += (_, _) => ColorBox.Text = hex; // TextChanged применит цвет
+            var hex = t.TextHex;
+            var swatch = new Button
+            {
+                Style = style, Content = "Аа", ToolTip = $"{t.Name} {hex}",
+                Background = Solid(t.BgR, t.BgG, t.BgB), Foreground = Solid(t.TextR, t.TextG, t.TextB), // образец показывает пару
+            };
+            AutomationProperties_SetName(swatch, $"Тема пилюли: {t.Name}");
+            swatch.Click += (_, _) => ColorBox.Text = hex; // TextChanged применит тему
             ColorPanel.Children.Add(swatch);
         }
     }
@@ -411,11 +414,13 @@ public partial class SettingsWindow : Window
         {
             return; // пока не дописан — ничего не меняем
         }
-        ColorPreview.Background = new SolidColorBrush(color);
+        var theme = PillThemes.For(color.R, color.G, color.B);
+        ColorPreview.Background = Solid(theme.BgR, theme.BgG, theme.BgB);
+        ColorPreviewText.Foreground = Solid(color.R, color.G, color.B);
         var hex = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
         foreach (var child in ColorPanel.Children)
             if (child is Button b)
-                b.Tag = b.Background is SolidColorBrush sb && sb.Color.R == color.R && sb.Color.G == color.G && sb.Color.B == color.B
+                b.Tag = b.Foreground is SolidColorBrush sb && sb.Color.R == color.R && sb.Color.G == color.G && sb.Color.B == color.B
                     ? "selected" : null;
         if (!_ready) return;
         _settings.TextColor = hex;

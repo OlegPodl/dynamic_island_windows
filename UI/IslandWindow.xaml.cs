@@ -292,11 +292,13 @@ public partial class IslandWindow : Window
     public void ApplySettings(AppSettings s)
     {
         var alpha = (byte)Math.Round(Math.Clamp(s.Opacity, 0.2, 1.0) * 255);
-        var brush = new SolidColorBrush(Color.FromArgb(alpha, 0, 0, 0));
-        brush.Freeze();
-        Pill.Background = brush;
+        // TV-83: выбранный цвет — тема: и текст, и фон пилюли
+        var text = MakeTextBrush(s.TextColor);
+        var theme = PillThemes.For(text.Color.R, text.Color.G, text.Color.B);
+        _pillDefaultBackground = Frozen(Color.FromArgb(alpha, theme.BgR, theme.BgG, theme.BgB));
+        Pill.Background = _coverBackground ?? _pillDefaultBackground; // цвет от обложки (TV-25) главнее темы, пока она есть
 
-        Resources["IslandText"] = MakeTextBrush(s.TextColor);
+        Resources["IslandText"] = text;
 
         _hoverDelayMs = HoverDelay.Clamp(s.HoverDelayMs);
         if (_hoverDelayMs == 0) CancelExpandWait();
@@ -1476,7 +1478,8 @@ public partial class IslandWindow : Window
     // Считается один раз на смену обложки (уменьшенная копия 16×16), кисти заморожены, анимации нет.
 
     private ImageSource? _accentFor;
-    private Brush? _pillDefaultBackground;
+    private Brush? _pillDefaultBackground; // фон темы (ApplySettings)
+    private Brush? _coverBackground;       // фон от обложки, пока она красит пилюлю
 
     private void ApplyCoverAccent(ImageSource? cover)
     {
@@ -1490,12 +1493,13 @@ public partial class IslandWindow : Window
         if (accent is { } a)
         {
             var hi = Frozen(Color.FromRgb(a.HiR, a.HiG, a.HiB));
-            Pill.Background = Frozen(Color.FromArgb(0xEB, a.BgR, a.BgG, a.BgB));
+            Pill.Background = _coverBackground = Frozen(Color.FromArgb(0xEB, a.BgR, a.BgG, a.BgB));
             foreach (var bar in new[] { Eq1, Eq2, Eq3, Eq4 }) bar.Fill = hi;
             MediaProgressFill.Background = hi;
         }
         else
         {
+            _coverBackground = null;
             Pill.Background = _pillDefaultBackground;
             foreach (var bar in new[] { Eq1, Eq2, Eq3, Eq4 }) bar.ClearValue(System.Windows.Shapes.Shape.FillProperty);
             MediaProgressFill.Background = Brushes.White;
