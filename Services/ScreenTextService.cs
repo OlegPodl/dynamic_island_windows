@@ -1,0 +1,96 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading;
+using System.Threading.Tasks;
+using DynamicIsland.Core;
+using Windows.Globalization;
+using Windows.Graphics.Imaging;
+using Windows.Media.Ocr;
+
+namespace DynamicIsland.Services;
+
+/// <summary>
+/// Текст с экрана (TV-85), ядро: снять прямоугольник и распознать офлайн (Windows.Media.Ocr). Оверлей выделения — frontend.
+/// Без фоновой работы: движок и кадр живут только на время вызова. Буфер обмена не трогает — его кладёт вызывающий.
+/// Распознанный текст и кадр не пишутся ни в журнал, ни на диск.
+/// </summary>
+public static class ScreenTextService
+{
+    /// <summary>
+    /// Прямоугольник в физических пикселях виртуального экрана (левее/выше основного монитора — отрицательные).
+    /// Оверлей выделения должен быть уже закрыт. Работа идёт не в UI-потоке; кроме отмены, исключений нет.
+    /// </summary>
+    public static Task<ScreenTextResult> RecognizeAsync(int x, int y, int width, int height, CancellationToken ct = default) =>
+        RecognizeAsync(new Rectangle(x, y, width, height), CaptureScreen, ct);
+
+    internal static Task<ScreenTextResult> RecognizeAsync(Rectangle area, Func<Rectangle, Bitmap> capture, CancellationToken ct = default) =>
+        Task.Run(async () =>
+        {
+            if (!ScreenTextRules.IsValidSize(area.Width, area.Height)) return ScreenTextResult.Of(ScreenTextStatus.Failed);
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                var engine = CreateEngine();
+                if (engine == null) return ScreenTextResult.Of(ScreenTextStatus.NoLanguage);
+                using var shot = capture(area);
+                int scale = ScreenTextRules.Scale(shot.Width, shot.Height, (int)OcrEngine.MaxImageDimension);
+                using var frame = ToSoftware(shot, scale);
+                var read = await engine.RecognizeAsync(frame).AsTask(ct).ConfigureAwait(false);
+                return ScreenTextRules.FromLines(read.Lines.Select(l => l.Text));
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                Log.Write($"screen text failed: {ex.GetType().Name}"); // только тип: в сообщении может оказаться содержимое
+                return ScreenTextResult.Of(ScreenTextStatus.Failed);
+            }
+            finally
+            {
+                if ((long)area.Width * area.Height > ScreenTextRules.TrimAfterPixels)
+                    GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
+            }
+        }, ct);
+
+    private static OcrEngine? CreateEngine()
+    {
+        var installed = OcrEngine.AvailableRecognizerLanguages.Select(l => l.LanguageTag).ToArray();
+        var tag = ScreenTextRules.PickLanguage(installed, OcrEngine.TryCreateFromUserProfileLanguages()?.RecognizerLanguage.LanguageTag);
+        return tag == null ? null : OcrEngine.TryCreateFromLanguage(new Language(tag));
+    }
+
+    private static Bitmap CaptureScreen(Rectangle area)
+    {
+        var shot = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppPArgb);
+        try
+        {
+            using var g = Graphics.FromImage(shot);
+            g.CopyFromScreen(area.Location, Point.Empty, area.Size);
+            return shot;
+        }
+        catch { shot.Dispose(); throw; }
+    }
+
+    private static SoftwareBitmap ToSoftware(Bitmap source, int scale)
+    {
+        using var scaled = new Bitmap(source.Width * scale, source.Height * scale, PixelFormat.Format32bppPArgb);
+        using (var g = Graphics.FromImage(scaled))
+        {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.DrawImage(source, new Rectangle(0, 0, scaled.Width, scaled.Height));
+        }
+        var data = scaled.LockBits(new Rectangle(0, 0, scaled.Width, scaled.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+        try
+        {
+            var bytes = new byte[scaled.Width * scaled.Height * 4];
+            Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
+            return SoftwareBitmap.CreateCopyFromBuffer(bytes.AsBuffer(), BitmapPixelFormat.Bgra8, scaled.Width, scaled.Height, BitmapAlphaMode.Premultiplied);
+        }
+        finally { scaled.UnlockBits(data); }
+    }
+}
