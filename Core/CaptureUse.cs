@@ -5,13 +5,13 @@ using System.Linq;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Камера или микрофон (TV-64).</summary>
+/// <summary>Камера или микрофон.</summary>
 public enum CaptureDevice { Camera, Microphone }
 
 /// <summary>Изменение: приложение App начало (Active) или перестало использовать устройство.</summary>
 public readonly record struct CaptureChange(CaptureDevice Device, string App, bool Active);
 
-/// <summary>Чистые правила индикатора (TV-64). Покрыто тестами.</summary>
+/// <summary>Чистые правила индикатора. Покрыто тестами.</summary>
 public static class CaptureUse
 {
     /// <summary>Имя для показа из пути exe: «C:\Program Files\Zoom\bin\Zoom.exe» → «Zoom». Пусто — null.</summary>

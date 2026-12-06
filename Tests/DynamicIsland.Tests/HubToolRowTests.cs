@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>Ряд инструментов хаба (8-9 плиток): подписи не обрезаются — узкие поля и Viewbox DownOnly (замечание qa к d20da17).</summary>
+/// <summary>Ряд инструментов хаба (8-9 плиток): подписи не обрезаются — узкие поля и Viewbox DownOnly.</summary>
 public class HubToolRowTests
 {
     private static string Root([CallerFilePath] string here = "") =>

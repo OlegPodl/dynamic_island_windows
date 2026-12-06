@@ -5,7 +5,7 @@ namespace DynamicIsland.Core;
 
 /// <summary>
 /// Стендовый запуск копии пилюли (замеры, скриншоты): DYNAMICISLAND_BENCH=1.
-/// Такая копия не трогает автозапуск владельца в реестре и не занимает глобальное сочетание клавиш.
+/// Такая копия не трогает автозапуск пользователя в реестре и не занимает глобальное сочетание клавиш.
 /// Раньше стендовые копии читали общий settings.json с AutoStart=true и переписывали HKCU\…\Run на себя.
 /// </summary>
 public static class BenchMode
@@ -14,7 +14,7 @@ public static class BenchMode
 
     public static bool IsOn => IsOnIn(Environment.GetEnvironmentVariable);
 
-    /// <summary>Стендовая копия живёт рядом с пилюлей владельца: свои имена мьютекса и канала.</summary>
+    /// <summary>Стендовая копия живёт рядом с рабочей пилюлей: свои имена мьютекса и канала.</summary>
     public static string Scoped(string name) => IsOn ? name + ".Bench" + Suffix(Environment.GetEnvironmentVariable) : name;
 
     /// <summary>DYNAMICISLAND_BENCH_ID: несколько стендов рядом (у разных ролей) не делят мьютекс и канал. Только буквы и цифры, до 16 знаков.</summary>
@@ -26,7 +26,7 @@ public static class BenchMode
         return "." + id;
     }
 
-    /// <summary>Папка стендовой копии во временной каталоге: её settings.json, weather.json и log.txt (TV-81) — файлы владельца не трогаются.</summary>
+    /// <summary>Папка стендовой копии во временной каталоге: её settings.json, weather.json и log.txt — файлы пользователя не трогаются.</summary>
     public static string Dir => Path.Combine(Path.GetTempPath(), "DynamicIsland.Bench" + Suffix(Environment.GetEnvironmentVariable));
 
     /// <summary>Для тестов: источник переменных окружения подставляется.</summary>

@@ -8,7 +8,7 @@ using DynamicIsland.Core;
 
 namespace DynamicIsland.Interop;
 
-/// <summary>Источник «кто держит устройство» (TV-64). Start — подписка на события ОС; ActiveApps — текущий снимок.</summary>
+/// <summary>Источник «кто держит устройство». Start — подписка на события ОС; ActiveApps — текущий снимок.</summary>
 internal interface ICaptureSource : IDisposable
 {
     CaptureDevice Device { get; }

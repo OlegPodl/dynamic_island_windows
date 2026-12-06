@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-85ui: рамка выделения → текст в буфер мимо историй, в пилюле только подтверждение.</summary>
+/// <summary>рамка выделения → текст в буфер мимо историй, в пилюле только подтверждение.</summary>
 public class Tv85uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>
@@ -39,7 +39,7 @@ public class Tv85uiTests
     }
 
     [Fact]
-    public void RecognizedText_GoesOnlyToOrdinaryClipboard() // решение владельца: виден в истории пилюли и в Win+V
+    public void RecognizedText_GoesOnlyToOrdinaryClipboard() // намеренно: виден в истории пилюли и в Win+V
     {
         var w = Src("UI", "IslandWindow.ScreenText.cs");
         Assert.Contains("ClipboardNative.WriteText(_hwnd, result.Text)", w);

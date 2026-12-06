@@ -5,7 +5,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-46ui: подключение HUD Caps/Num Lock и галочка в настройках.</summary>
+/// <summary>подключение HUD Caps/Num Lock и галочка в настройках.</summary>
 public class Tv46uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>
@@ -38,7 +38,7 @@ public class Tv46uiTests
     public void Hud_HidesBarForLockKeys()
     {
         var h = Src("UI", "IslandWindow.Hud.cs");
-        // TV-65ui: общий ShowHudCore; для Caps/Num полоса выключается параметром bar
+        // общий ShowHudCore; для Caps/Num полоса выключается параметром bar
         Assert.Contains("bar: !HudView.IsLock(ev.Kind)", h);
         Assert.Contains("HudBar.Visibility = bar ? Visibility.Visible : Visibility.Collapsed;", h);
         Assert.Contains("lk.Shown += OnHud", h);

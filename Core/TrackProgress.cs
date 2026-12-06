@@ -3,7 +3,7 @@ using System;
 namespace DynamicIsland.Core;
 
 /// <summary>
-/// Позиция в треке для полосы прогресса (TV-24). Чистая математика без ввода-вывода: система отдаёт позицию
+/// Позиция в треке для полосы прогресса. Чистая математика без ввода-вывода: система отдаёт позицию
 /// редко (при смене состояния), между событиями её дорисовываем по часам — таймера в сервисе нет.
 /// </summary>
 public sealed record TrackProgress(TimeSpan Start, TimeSpan End, TimeSpan Position, DateTimeOffset UpdatedAt, bool IsPlaying, bool CanSeek)

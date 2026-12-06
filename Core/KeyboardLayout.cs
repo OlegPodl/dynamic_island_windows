@@ -3,10 +3,10 @@ using System.Globalization;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Смена раскладки (TV-65): «RU» / «Русский», LANGID из HKL.</summary>
+/// <summary>Смена раскладки: «RU» / «Русский», LANGID из HKL.</summary>
 public readonly record struct LayoutChange(int LangId, string Short, string Name);
 
-/// <summary>Чистые правила раскладки (TV-65). Покрыто тестами.</summary>
+/// <summary>Чистые правила раскладки. Покрыто тестами.</summary>
 public static class KeyboardLayouts
 {
     /// <summary>Как часто сверяем раскладку окна в фокусе, пока HUD включён.</summary>
@@ -16,7 +16,7 @@ public static class KeyboardLayouts
     public static int LangId(long hkl) => (int)(hkl & 0xFFFF);
 
     /// <summary>
-    /// TV-82: строка журнала на каждый HUD раскладки — язык до и после (LANGID), класс окна, процесс, класс фокуса.
+    /// строка журнала на каждый HUD раскладки — язык до и после (LANGID), класс окна, процесс, класс фокуса.
     /// Без заголовков и текста окон. Имена задаёт чужое приложение: управляющие символы убираем, длину режем.
     /// </summary>
     public static string LogLine(int fromLang, int toLang, string? windowClass, LayoutOrigin origin) =>
@@ -52,24 +52,24 @@ public static class KeyboardLayouts
 
 /// <summary>
 /// Замер раскладки: HKL окна ввода и класс окна переднего плана (null — неизвестно). Процесс окна и окно с фокусом
-/// (0 — фокуса нет, раскладка взята у окна переднего плана) нужны только строке журнала (TV-82).
+/// (0 — фокуса нет, раскладка взята у окна переднего плана) нужны только строке журнала.
 /// </summary>
 public readonly record struct LayoutSample(long Hkl, string? WindowClass, uint ProcessId = 0, IntPtr FocusWindow = default, IntPtr Window = default,
     bool PerWindowInput = false);
 
-/// <summary>Откуда замер (TV-82): имя процесса окна переднего плана и класс окна с фокусом (null — нет или неизвестно).</summary>
+/// <summary>Откуда замер: имя процесса окна переднего плана и класс окна с фокусом (null — нет или неизвестно).</summary>
 public readonly record struct LayoutOrigin(string? Process, string? FocusClass);
 
 /// <summary>
 /// Последняя увиденная раскладка: первое значение — точка отсчёта (без события), дальше — только смены языка.
-/// Правило владельца (TV-78): HUD — только если язык реально сменился, в том числе при переходе в окно с другой раскладкой.
+/// По замыслу HUD — только если язык реально сменился, в том числе при переходе в окно с другой раскладкой.
 /// Окна оболочки, в которые не печатают (рабочий стол, панель задач, переключатель Alt+Tab), пропускаем: их поток
 /// держит свою, давно устаревшую раскладку (замер: Progman — EN при RU у всех окон), и проход через них на Alt+Tab/Win+D
 /// давал ложный HUD «EN», а следом «RU».
-/// TV-82: в режиме одного языка на все приложения поток неактивного окна держит старую раскладку, и система досинхронизирует
-/// его лишь после активации (замер: Firefox EN, пока не активирован, при RU у активного; владелец: HUD на Telegram → Firefox ложный).
+/// в режиме одного языка на все приложения поток неактивного окна держит старую раскладку, и система досинхронизирует
+/// его лишь после активации (замер: Firefox EN, пока не активирован, при RU у активного; HUD на Telegram → Firefox был бы ложным).
 /// Там смена окна сама язык не меняет: всё, что <see cref="SettleAfterSwitch"/> после смены окна (или окна с фокусом), не судим,
-/// а первый замер после выдержки молча становится отсчётом. Режим «своя раскладка у окна» — правило владельца как есть, сразу.
+/// а первый замер после выдержки молча становится отсчётом. Режим «своя раскладка у окна» — судим как есть, сразу.
 /// </summary>
 public sealed class LayoutTracker
 {
@@ -79,7 +79,7 @@ public sealed class LayoutTracker
         "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "TaskSwitcherWnd",
     };
 
-    /// <summary>Сколько после смены окна система досинхронизирует поток и язык не судим (TV-82, режим одного языка).</summary>
+    /// <summary>Сколько после смены окна система досинхронизирует поток и язык не судим (режим одного языка).</summary>
     public static readonly TimeSpan SettleAfterSwitch = TimeSpan.FromMilliseconds(400);
 
     private int? _last;

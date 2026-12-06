@@ -8,7 +8,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-59: задержка разворачивания пилюли, клики сквозь неё во время ожидания.</summary>
+/// <summary>задержка разворачивания пилюли, клики сквозь неё во время ожидания.</summary>
 public class Tv59Tests
 {
     private static string Root([CallerFilePath] string here = "") =>

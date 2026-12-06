@@ -4,7 +4,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-25: цвет пилюли от обложки — читаемость и поведение на серых/пустых обложках.</summary>
+/// <summary>цвет пилюли от обложки — читаемость и поведение на серых/пустых обложках.</summary>
 public class CoverAccentTests
 {
     private static byte[] Solid(byte r, byte g, byte b, byte a = 255, int pixels = 256)

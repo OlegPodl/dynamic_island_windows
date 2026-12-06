@@ -41,7 +41,7 @@ public partial class IslandWindow : Window
 
     private readonly IslandQueue _queue;
     private readonly DispatcherTimer _collapseTimer;
-    private readonly DispatcherTimer _expandTimer = new(); // одноразовый: задержка перед разворачиванием (TV-59)
+    private readonly DispatcherTimer _expandTimer = new(); // одноразовый: задержка перед разворачиванием
     private int _hoverDelayMs = HoverDelay.DefaultMs;
     private readonly DispatcherTimer _notifTimer;
     private readonly DispatcherTimer _clockTimer;
@@ -71,7 +71,7 @@ public partial class IslandWindow : Window
     private bool _screenOff;            // монитор погас
     private bool _locked;               // сеанс заблокирован
     private bool _userHidden;           // скрыта горячей клавишей или из трея
-    private bool _autoHidden;           // прячется сама: полноэкранное приложение (TV-60)
+    private bool _autoHidden;           // прячется сама: полноэкранное приложение
     private bool _autoShown;            // в полноэкранном пилюлю показали вручную (Alt+I) — до выхода или следующего Alt+I
     private bool AutoActive => _autoHidden && !_autoShown;
     private bool Dormant => _screenOff || _locked || _userHidden || (AutoActive && _state != IslandState.Notification); // пилюлю никто не видит — анимации и опрос не нужны
@@ -293,11 +293,11 @@ public partial class IslandWindow : Window
     public void ApplySettings(AppSettings s)
     {
         var alpha = (byte)Math.Round(Math.Clamp(s.Opacity, 0.2, 1.0) * 255);
-        // TV-83: выбранный цвет — тема: и текст, и фон пилюли
+        // выбранный цвет — тема: и текст, и фон пилюли
         var text = MakeTextBrush(s.TextColor);
         var theme = PillThemes.For(text.Color.R, text.Color.G, text.Color.B);
         _pillDefaultBackground = Frozen(Color.FromArgb(alpha, theme.BgR, theme.BgG, theme.BgB));
-        Pill.Background = _coverBackground ?? _pillDefaultBackground; // цвет от обложки (TV-25) главнее темы, пока она есть
+        Pill.Background = _coverBackground ?? _pillDefaultBackground; // цвет от обложки главнее темы, пока она есть
 
         Resources["IslandText"] = text;
 
@@ -1222,7 +1222,7 @@ public partial class IslandWindow : Window
     private const double WindowPadY = 12;
     private Size _targetSize;
 
-    /// <summary>Одноразовое действие после текущего ресайза (TV-63: вырезка после сжатия). Новый ресайз его отменяет.</summary>
+    /// <summary>Одноразовое действие после текущего ресайза (вырезка после сжатия). Новый ресайз его отменяет.</summary>
     private Action? _afterResize;
 
     /// <summary>
@@ -1372,7 +1372,7 @@ public partial class IslandWindow : Window
     private static readonly TimeSpan EqualizerRunTime = TimeSpan.FromSeconds(10);
 
 
-    // ---------- полоса прогресса трека (TV-24) ----------
+    // ---------- полоса прогресса трека ----------
 
     // Таймер идёт только пока трек играет, раскрытый плеер виден и пилюля не спит; в остальных видах его нет
     private DispatcherTimer? _progressTimer;
@@ -1475,7 +1475,7 @@ public partial class IslandWindow : Window
         UpdateProgress();
     }
 
-    // ---------- цвет пилюли от обложки (TV-25) ----------
+    // ---------- цвет пилюли от обложки ----------
     // Считается один раз на смену обложки (уменьшенная копия 16×16), кисти заморожены, анимации нет.
 
     private ImageSource? _accentFor;
@@ -1554,11 +1554,11 @@ public partial class IslandWindow : Window
         double distance = textWidth + MarqueeGap;
         var scroll = TimeSpan.FromSeconds(distance / MarqueeSpeed);
         var pause = TimeSpan.FromSeconds(1.5);
-        // Постоянно, пока виден свёрнутый плеер (решение владельца). Кадров не чаще 30 в секунду:
+        // Постоянно, пока виден свёрнутый плеер (по замыслу). Кадров не чаще 30 в секунду:
         // каждый кадр перерисовывает всё прозрачное окно (~1,5 мс CPU).
         var anim = new DoubleAnimationUsingKeyFrames
         {
-            RepeatBehavior = RepeatBehavior.Forever, // решение владельца (TV-21): крутится постоянно, пока видна
+            RepeatBehavior = RepeatBehavior.Forever, // по замыслу: крутится постоянно, пока видна
         };
         anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
         anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(pause)));

@@ -5,7 +5,7 @@ using DynamicIsland.Interop;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// Пипетка (TV-68), ядро: снять цвет под курсором и положить HEX в буфер обмена. UI-оверлей (лупа, клик) — frontend.
+/// Пипетка, ядро: снять цвет под курсором и положить HEX в буфер обмена. UI-оверлей (лупа, клик).
 /// Без фоновой работы: всё по вызову. Вызывать в UI-потоке (буфер обмена открывается с окном пилюли).
 /// </summary>
 public static class ColorPickerService

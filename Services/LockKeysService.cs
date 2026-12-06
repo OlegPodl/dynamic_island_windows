@@ -7,7 +7,7 @@ using DynamicIsland.Interop;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// HUD Caps Lock / Num Lock (TV-46). Raw Input в окно пилюли, пока включено в настройках; выключено — не подписаны вовсе.
+/// HUD Caps Lock / Num Lock. Raw Input в окно пилюли, пока включено в настройках; выключено — не подписаны вовсе.
 /// Ни таймеров, ни опроса. Создавать и Dispose в UI-потоке.
 /// </summary>
 public sealed class LockKeysService : IDisposable

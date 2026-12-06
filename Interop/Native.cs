@@ -15,7 +15,7 @@ internal static class Native
 
     private static readonly IntPtr HWND_TOPMOST = new(-1);
 
-    // TV-68ui: окно пипетки не попадает в снимки экрана (и в GetPixel по экранному DC) — Windows 10 2004+
+    // окно пипетки не попадает в снимки экрана (и в GetPixel по экранному DC) — Windows 10 2004+
     private const uint WDA_EXCLUDEFROMCAPTURE = 0x00000011;
 
     [DllImport("user32.dll")]
@@ -103,7 +103,7 @@ internal static class Native
 
     private const long WS_EX_TRANSPARENT = 0x00000020L;
 
-    /// <summary>Пока включено, клики и наведение проходят сквозь окно в то, что под ним (TV-59).</summary>
+    /// <summary>Пока включено, клики и наведение проходят сквозь окно в то, что под ним.</summary>
     public static void SetClickThrough(IntPtr hwnd, bool on)
     {
         long ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();

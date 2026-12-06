@@ -6,7 +6,7 @@ namespace DynamicIsland.Core;
 
 public enum ScreenTextStatus { Ok, NoText, NoLanguage, Failed }
 
-/// <summary>Итог распознавания области экрана (TV-85). Text непустой только при Ok.</summary>
+/// <summary>Итог распознавания области экрана. Text непустой только при Ok.</summary>
 public readonly record struct ScreenTextResult(ScreenTextStatus Status, string Text)
 {
     public static ScreenTextResult Of(ScreenTextStatus status) => new(status, "");
@@ -15,7 +15,7 @@ public readonly record struct ScreenTextResult(ScreenTextStatus Status, string T
 /// <summary>Распознанное слово и его прямоугольник в кадре.</summary>
 public readonly record struct OcrToken(string Text, double X, double Y, double Width, double Height);
 
-/// <summary>Чистые правила распознавания текста с экрана (TV-85). Покрыто тестами.</summary>
+/// <summary>Чистые правила распознавания текста с экрана. Покрыто тестами.</summary>
 public static class ScreenTextRules
 {
     /// <summary>Область крупнее не распознаём (два монитора 4K с запасом): кадр целиком лежит в памяти.</summary>

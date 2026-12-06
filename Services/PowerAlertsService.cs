@@ -8,7 +8,7 @@ using DynamicIsland.Interop;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// Уведомления о питании (TV-40): зарядка подключена/отключена, 20% и 10%. Bluetooth-наушники — BtBatteryService (TV-42).
+/// Уведомления о питании: зарядка подключена/отключена, 20% и 10%. Bluetooth-наушники — BtBatteryService.
 /// Только события Windows: WM_POWERBROADCAST (процент заряда и источник питания) ; ни таймера, ни опроса. На ПК без батареи питание не слушаем. Создавать и Dispose в UI-потоке.
 /// </summary>
 public sealed class PowerAlertsService : IDisposable

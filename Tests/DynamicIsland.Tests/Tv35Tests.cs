@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-35: оформление меню трея.</summary>
+/// <summary>оформление меню трея.</summary>
 public class Tv35Tests
 {
     private static string Root([CallerFilePath] string here = "") =>

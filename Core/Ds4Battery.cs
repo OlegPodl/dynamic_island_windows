@@ -3,7 +3,7 @@ using System;
 namespace DynamicIsland.Core;
 
 /// <summary>
-/// Заряд геймпада DualShock 4 из HID-отчёта (TV-43). Чистая логика без Win32 — покрыта тестами.
+/// Заряд геймпада DualShock 4 из HID-отчёта. Чистая логика без Win32 — покрыта тестами.
 /// По Bluetooth заряд есть только в расширенном отчёте 0x11: байт 32, биты 0-3 — уровень, бит 4 — кабель (зарядка).
 /// </summary>
 public static class Ds4Battery

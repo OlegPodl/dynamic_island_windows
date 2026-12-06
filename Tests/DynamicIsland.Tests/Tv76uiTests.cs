@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-76ui: строка статуса под полем «Город» (найдено / ошибка заметно), подсказка в поле, отписка при закрытии.</summary>
+/// <summary>строка статуса под полем «Город» (найдено / ошибка заметно), подсказка в поле, отписка при закрытии.</summary>
 public class Tv76uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>
@@ -56,7 +56,7 @@ public class Tv76uiTests
     }
 
     [Fact]
-    public void Xaml_CityPlaceholderFitsBox() // TV-80: подсказка не обрезается полем 200 px
+    public void Xaml_CityPlaceholderFitsBox() // подсказка не обрезается полем 200 px
     {
         var x = Src("UI", "SettingsWindow.xaml");
         int box = x.IndexOf("x:Name=\"WeatherCityBox\"", StringComparison.Ordinal);
@@ -70,7 +70,7 @@ public class Tv76uiTests
     public void Xaml_PlaceholderAndStatusLine()
     {
         var x = Src("UI", "SettingsWindow.xaml");
-        Assert.Contains("Tag=\"Город, Страна\"", x); // TV-80: короткая подсказка влезает в поле 200 px
+        Assert.Contains("Tag=\"Город, Страна\"", x); // короткая подсказка влезает в поле 200 px
         Assert.Contains("<TextBlock x:Name=\"Placeholder\" Text=\"{TemplateBinding Tag}\"", x);
         Assert.Contains("<Condition Property=\"Text\" Value=\"\" />", x);
         Assert.Contains("<Condition Property=\"IsKeyboardFocused\" Value=\"False\" />", x);

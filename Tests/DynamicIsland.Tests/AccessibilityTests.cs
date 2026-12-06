@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-10: у каждой кнопки пилюли есть имя и идентификатор для экранного диктора и UI Automation.</summary>
+/// <summary>у каждой кнопки пилюли есть имя и идентификатор для экранного диктора и UI Automation.</summary>
 public class AccessibilityTests
 {
     private static readonly XNamespace Wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";

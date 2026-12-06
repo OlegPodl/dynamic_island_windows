@@ -7,7 +7,7 @@ using Windows.Devices.Geolocation;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// Место из службы определения местоположения Windows (TV-67): один запрос, без подписки на PositionChanged.
+/// Место из службы определения местоположения Windows: один запрос, без подписки на PositionChanged.
 /// Берём уже известную позицию не старше суток, если есть. Нет разрешения/выключено — null.
 /// </summary>
 public static class WindowsLocation

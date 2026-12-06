@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace DynamicIsland.Core;
 
-/// <summary>TV-64ui: подписи индикатора камеры/микрофона (чистые функции — покрыты тестами).</summary>
+/// <summary>подписи индикатора камеры/микрофона (чистые функции — покрыты тестами).</summary>
 public static class CaptureView
 {
     /// <summary>Камера — зелёная, микрофон — оранжевый (как привыкли по телефонам).</summary>

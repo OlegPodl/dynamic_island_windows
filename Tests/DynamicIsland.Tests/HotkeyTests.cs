@@ -3,7 +3,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-17: сочетание «скрыть/показать», его сохранение и переключение видимости.</summary>
+/// <summary>сочетание «скрыть/показать», его сохранение и переключение видимости.</summary>
 public class HotkeyTests
 {
     [Theory]

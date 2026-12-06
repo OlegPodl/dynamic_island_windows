@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-65ui: HUD смены раскладки — тот же слой, что Caps/Num; «RU» крупно, имя языка ниже, без полосы; галочка.</summary>
+/// <summary>HUD смены раскладки — тот же слой, что Caps/Num; «RU» крупно, имя языка ниже, без полосы; галочка.</summary>
 public class Tv65uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-47ui: подключение уведомлений о сети и галочка в настройках.</summary>
+/// <summary>подключение уведомлений о сети и галочка в настройках.</summary>
 public class Tv47uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

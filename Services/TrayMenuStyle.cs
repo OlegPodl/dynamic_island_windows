@@ -17,7 +17,7 @@ internal readonly record struct TrayPalette(Color Back, Color Border, Color Text
 }
 
 /// <summary>
-/// Оформление меню трея под Windows 11 (TV-35): скругления (DWM), тема по системе, Segoe UI Variable, иконки Segoe Fluent Icons.
+/// Оформление меню трея под Windows 11: скругления (DWM), тема по системе, Segoe UI Variable, иконки Segoe Fluent Icons.
 /// Остаётся штатным ContextMenuStrip — без новых окон и библиотек; тему читаем при каждом открытии меню, без подписок и таймеров.
 /// </summary>
 internal static class TrayMenuStyle

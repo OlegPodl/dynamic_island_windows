@@ -53,8 +53,8 @@ public static class Log
     internal static string ComputeDefaultPath() => PathFor(BenchMode.IsOn);
 
     /// <summary>
-    /// TV-81: стендовая копия (DYNAMICISLAND_BENCH) пишет журнал рядом со своим settings.json во временной папке —
-    /// строки стенда не попадают в журнал пилюли владельца. Путь по-прежнему не берётся из окружения (кроме флага стенда,
+    /// стендовая копия (DYNAMICISLAND_BENCH) пишет журнал рядом со своим settings.json во временной папке —
+    /// строки стенда не попадают в журнал рабочей пилюли. Путь по-прежнему не берётся из окружения (кроме флага стенда,
     /// который выбирает лишь подпапку в %TEMP% с фиксированным именем файла).
     /// </summary>
     internal static string PathFor(bool bench) => bench
@@ -66,7 +66,7 @@ public static class Log
     internal static void RedirectForTests(string dir) => FilePath = Path.Combine(dir, "log.txt");
 
     /// <summary>
-    /// Имя мьютекса для файла журнала: свой у каждого пути (журнал тестов не ждёт пилюлю владельца).
+    /// Имя мьютекса для файла журнала: свой у каждого пути (журнал тестов не ждёт рабочую пилюлю).
     /// Хэш FNV-1a, а не string.GetHashCode: тот случаен в каждом процессе, и процессы не совпали бы.
     /// </summary>
     internal static string MutexName(string path)

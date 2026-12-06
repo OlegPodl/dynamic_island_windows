@@ -9,7 +9,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-61: «Скриншот области» в меню трея = Win+Shift+S через системную вырезку.</summary>
+/// <summary>«Скриншот области» в меню трея = Win+Shift+S через системную вырезку.</summary>
 public class Tv61Tests
 {
     private static string Root([CallerFilePath] string here = "") =>

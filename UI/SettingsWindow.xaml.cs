@@ -194,7 +194,7 @@ public partial class SettingsWindow : Window
         catch (Exception ex) { Log.Write($"weather toggle failed: {ex.GetType().Name}"); }
     }
 
-    // TV-76: строка под полем «Город». PlaceChanged приходит в UI-потоке; после закрытия окна не трогаем.
+    // строка под полем «Город». PlaceChanged приходит в UI-потоке; после закрытия окна не трогаем.
     private void OnPlaceChanged(WeatherPlace place)
     {
         if (_closed) return;
@@ -261,8 +261,8 @@ public partial class SettingsWindow : Window
         ((App)System.Windows.Application.Current).ApplyFullscreenHide();
     }
 
-    // ---------- лимит подписки (TV-29ui) ----------
-    // statusLine в settings.json Claude Code прописывается ТОЛЬКО по этой кнопке (решение владельца): ни при старте, ни из API.
+    // ---------- лимит подписки ----------
+    // statusLine в settings.json Claude Code прописывается ТОЛЬКО по этой кнопке (намеренно): ни при старте, ни из API.
 
     private void StatusLine_Click(object sender, RoutedEventArgs e)
     {
@@ -280,7 +280,7 @@ public partial class SettingsWindow : Window
         _ => "Не удалось записать настройки Claude Code — подробности в журнале",
     };
 
-    // ---------- быстрый запуск (TV-28ui) ----------
+    // ---------- быстрый запуск ----------
     // Run вызывается ТОЛЬКО отсюда, из клика по кнопке команды: ни LocalApi, ни уведомления, ни хуки его не зовут.
     // Тикающих таймеров нет — список читается при открытии окна и по кнопке «Обновить».
 
@@ -373,7 +373,7 @@ public partial class SettingsWindow : Window
 
     private void Test_Click(object sender, RoutedEventArgs e) => App.ShowTestNotification();
 
-    // ---------- тема пилюли (TV-83) ----------
+    // ---------- тема пилюли ----------
 
     private static SolidColorBrush Solid(byte r, byte g, byte b)
     {
@@ -436,7 +436,7 @@ public partial class SettingsWindow : Window
 
     private void TextHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(text: true);
 
-    private bool _capturingText; // какое сочетание ловим: «текст с экрана» (TV-85) или «скрыть пилюлю»
+    private bool _capturingText; // какое сочетание ловим: «текст с экрана» или «скрыть пилюлю»
 
     private Button CaptureButton => _capturingText ? TextHotkeyButton : HotkeyButton;
 

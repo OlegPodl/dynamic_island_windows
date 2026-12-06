@@ -9,7 +9,7 @@ using DynamicIsland.Services;
 
 namespace DynamicIsland.UI;
 
-// TV-52: хаб — главный экран раскрытой пилюли из плиток. Без своих таймеров: часы хаба (1 с) тикают только пока он на экране,
+// хаб — главный экран раскрытой пилюли из плиток. Без своих таймеров: часы хаба (1 с) тикают только пока он на экране,
 // данные плиток обновляются по событиям и на этом тике.
 public partial class IslandWindow
 {
@@ -102,7 +102,7 @@ public partial class IslandWindow
     private void HubSettings_Click(object sender, RoutedEventArgs e) =>
         ((App)Application.Current).OpenSettings();
 
-    // ---------- скриншот (TV-63) ----------
+    // ---------- скриншот ----------
 
     private void HubScreenshot_Click(object sender, MouseButtonEventArgs e)
     {

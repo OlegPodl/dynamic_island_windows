@@ -4,7 +4,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-24: математика полосы прогресса трека.</summary>
+/// <summary>математика полосы прогресса трека.</summary>
 public class TrackProgressTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 11, 17, 12, 0, 0, TimeSpan.Zero);
@@ -65,7 +65,7 @@ public class TrackProgressTests
         Assert.Equal(expected, TrackProgress.Format(TimeSpan.FromSeconds(seconds)));
 }
 
-/// <summary>TV-24: после перемотки показываем цель, а не пришедший следом снимок со старой позицией.</summary>
+/// <summary>после перемотки показываем цель, а не пришедший следом снимок со старой позицией.</summary>
 public class TrackProgressSeekTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 11, 17, 12, 0, 0, TimeSpan.Zero);

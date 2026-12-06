@@ -6,7 +6,7 @@ using DynamicIsland.Interop;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// HUD смены раскладки (TV-65, вариант В по решению владельца): документированного события смены раскладки без хука клавиатуры
+/// HUD смены раскладки (намеренно выбран вариант В): документированного события смены раскладки без хука клавиатуры
 /// нет, поэтому сверяем раскладку окна ввода раз в 250 мс (3 системных вызова) и сразу при смене окна (EVENT_SYSTEM_FOREGROUND).
 /// Таймер и хук живут только пока HUD включён. Start/SetEnabled/Dispose — в UI-потоке (WinEvent-хуку нужен его цикл сообщений).
 /// </summary>
@@ -16,12 +16,12 @@ public sealed class KeyboardLayoutService : IDisposable
 
     private readonly Action<Action> _post;
     private readonly Func<LayoutSample> _sample;
-    /// <summary>Имя процесса и класс фокуса — спрашиваем только при смене языка, не на каждом замере (TV-82).</summary>
+    /// <summary>Имя процесса и класс фокуса — спрашиваем только при смене языка, не на каждом замере.</summary>
     internal Func<LayoutSample, LayoutOrigin> Origin { get; init; } = FocusLayout.Origin;
     private readonly bool _useOsHooks;
     private readonly object _gate = new();
     private readonly LayoutTracker _tracker = new();
-    /// <summary>Монотонные миллисекунды (TV-82: выдержка после смены окна).</summary>
+    /// <summary>Монотонные миллисекунды (выдержка после смены окна).</summary>
     internal Func<long> Clock { get; init; } = () => Environment.TickCount64;
     private Native.WinEventDelegate? _proc; // держим делегат, пока висит хук
     private IntPtr _hook;
@@ -69,7 +69,7 @@ public sealed class KeyboardLayoutService : IDisposable
 
     private void OnForeground(IntPtr h, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time) => Sample();
 
-    /// <summary>Один замер: раскладка окна ввода → при смене языка событие (TV-78: окна оболочки пропускаем).</summary>
+    /// <summary>Один замер: раскладка окна ввода → при смене языка событие (окна оболочки пропускаем).</summary>
     internal void Sample()
     {
         try

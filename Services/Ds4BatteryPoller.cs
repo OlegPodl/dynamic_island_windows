@@ -8,7 +8,7 @@ using DynamicIsland.Interop;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// Заряд DualShock 4 (TV-43): раз в 5 минут и один раз вскоре после подключения. Таймер существует ТОЛЬКО пока DS4 подключён;
+/// Заряд DualShock 4: раз в 5 минут и один раз вскоре после подключения. Таймер существует ТОЛЬКО пока DS4 подключён;
 /// сам геймпад мы не пишем (лампочка, вибрация), только читаем отчёт. Создавать и Dispose в UI-потоке.
 /// </summary>
 internal sealed class Ds4BatteryPoller : IDisposable

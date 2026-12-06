@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-42ui: заряд Bluetooth-устройств строкой на главном экране.</summary>
+/// <summary>заряд Bluetooth-устройств строкой на главном экране.</summary>
 public class Tv42uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

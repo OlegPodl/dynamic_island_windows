@@ -255,7 +255,7 @@ public class Tv76Tests
         Assert.Equal(WeatherPlaceKind.Unknown, r.Places[^1].Kind);
     }
 
-    // --- TV-79: после перезапуска со свежим кэшем строка статуса места не пустая ---
+    // --- после перезапуска со свежим кэшем строка статуса места не пустая ---
 
     [Fact]
     public async Task Tv79_Restart_EmptyCity_FreshCache_LocationOffAtOnce()

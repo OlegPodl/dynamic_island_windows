@@ -8,7 +8,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-56: длительности работы и перерыва Pomodoro меняются в настройках и сохраняются.</summary>
+/// <summary>длительности работы и перерыва Pomodoro меняются в настройках и сохраняются.</summary>
 public class Tv56Tests
 {
     private static string Root([CallerFilePath] string here = "") =>

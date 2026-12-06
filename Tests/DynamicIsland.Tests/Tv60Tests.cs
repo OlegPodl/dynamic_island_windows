@@ -5,7 +5,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-60: в полноэкранном прячется пилюля, а не уведомления; ручное скрытие и авто-скрытие не путаются.</summary>
+/// <summary>в полноэкранном прячется пилюля, а не уведомления; ручное скрытие и авто-скрытие не путаются.</summary>
 public class Tv60Tests
 {
     private static string RepoFile(string relative, [CallerFilePath] string here = "") =>
@@ -26,7 +26,7 @@ public class Tv60Tests
     {
         var app = File.ReadAllText(RepoFile("App.xaml.cs"));
         Assert.DoesNotContain("Queue.Suppress", app);
-        Assert.Contains("_island.SetAutoHidden(hide);", app); // TV-77: решение — замер + подавление миганий
+        Assert.Contains("_island.SetAutoHidden(hide);", app); // решение — замер + подавление миганий
     }
 
     [Fact]

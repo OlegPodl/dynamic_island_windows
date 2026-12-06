@@ -2,7 +2,7 @@ using System;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Цвет пилюли от обложки (TV-25): фон-тон и яркий акцент для эквалайзера и полосы прогресса.</summary>
+/// <summary>Цвет пилюли от обложки: фон-тон и яркий акцент для эквалайзера и полосы прогресса.</summary>
 public readonly record struct CoverAccent(byte BgR, byte BgG, byte BgB, byte HiR, byte HiG, byte HiB)
 {
     /// <summary>Сторона уменьшенной копии обложки: 16×16 хватает для среднего цвета, считается один раз на смену обложки.</summary>

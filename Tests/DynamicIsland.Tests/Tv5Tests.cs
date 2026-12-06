@@ -14,7 +14,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>Тесты не пишут в журнал владельца: до первого обращения к Log его папка уводится во временную.</summary>
+/// <summary>Тесты не пишут в журнал пользователя: до первого обращения к Log его папка уводится во временную.</summary>
 internal static class TestLog
 {
     public static readonly string Dir = Path.Combine(Path.GetTempPath(), "di-tests-log-" + Guid.NewGuid().ToString("N")); // не PID: он переиспользуется, и прогон читал бы чужой журнал
@@ -29,7 +29,7 @@ internal static class TestLog
         try
         {
             // Читаем, не мешая пишущим: File.ReadAllText не делит доступ на запись — параллельный тест терял строку,
-            // а читатель получал "" (редкое падение Tv82 на полном прогоне)
+            // а читатель получал "" (редкое падение на полном прогоне)
             using var f = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var r = new StreamReader(f);
             return r.ReadToEnd();
@@ -59,7 +59,7 @@ public class LogPathTests
     [Fact]
     public void DefaultPath_IsLocalAppData_AndIgnoresEnvironment()
     {
-        // pentester TV-5 L2: переменная окружения из проектного settings.json не должна уводить журнал
+        // переменная окружения из проектного settings.json не должна уводить журнал
         Environment.SetEnvironmentVariable("DYNAMICISLAND_LOG_DIR", Path.GetTempPath());
         try
         {
@@ -248,7 +248,7 @@ public class HookEventBudgetTests
     [Fact]
     public void CyrillicFields_FitPipeLimit_EventNotLost()
     {
-        // qa Д2: 6 полей по 3000 «я» — после escape-последовательностей ~72 КБ, событие выбрасывалось целиком
+        // 6 полей по 3000 «я» — после escape-последовательностей ~72 КБ, событие выбрасывалось целиком
         var ev = new JsonObject { ["hook_event_name"] = "Notification", ["session_id"] = "s1" };
         for (int i = 0; i < 6; i++) ev["f" + i] = new string('я', 3000);
 

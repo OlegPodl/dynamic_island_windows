@@ -5,7 +5,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>Дефект qa к b7c7998: при захвате сочетания в настройках терялась клавиша Win (Keyboard.Modifiers её не даёт).</summary>
+/// <summary>Регрессия: при захвате сочетания в настройках терялась клавиша Win (Keyboard.Modifiers её не даёт).</summary>
 public class Tv85WinKeyTests
 {
     [Theory]

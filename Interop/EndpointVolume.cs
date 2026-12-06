@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace DynamicIsland.Interop;
 
 /// <summary>
-/// Громкость и «без звука» устройства по умолчанию через WASAPI IAudioEndpointVolume (TV-39).
+/// Громкость и «без звука» устройства по умолчанию через WASAPI IAudioEndpointVolume.
 /// Подписка на события: без опроса, системный экранный индикатор не трогаем (мы только слушаем).
 /// Уведомления приходят из потока COM.
 /// </summary>

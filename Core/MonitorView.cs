@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Подписи и график подробного экрана монитора (TV-54ui). Чистые функции — покрыты тестами.</summary>
+/// <summary>Подписи и график подробного экрана монитора. Чистые функции — покрыты тестами.</summary>
 public static class MonitorView
 {
     private static readonly CultureInfo Ru = new("ru-RU");

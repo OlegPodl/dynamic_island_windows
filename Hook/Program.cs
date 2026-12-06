@@ -21,7 +21,7 @@ internal static class Program
         if (args.Length > 0 && args[0].Equals("notify", StringComparison.OrdinalIgnoreCase))
             return ApiClient.Notify(args);
 
-        // statusline: строка статуса Claude Code, заодно отправляет пилюле лимит подписки (TV-29)
+        // statusline: строка статуса Claude Code, заодно отправляет пилюле лимит подписки
         if (args.Length > 0 && args[0].Equals("statusline", StringComparison.OrdinalIgnoreCase))
             return StatusLineCommand.Run();
 

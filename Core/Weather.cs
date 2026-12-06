@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Вид значка погоды (TV-67) — UI сам рисует по нему иконку.</summary>
+/// <summary>Вид значка погоды — UI сам рисует по нему иконку.</summary>
 public enum WeatherKind { Unknown, Clear, PartlyCloudy, Cloudy, Fog, Drizzle, Rain, Snow, Thunder }
 
 /// <summary>Текущая погода: температура °C, код WMO, день/ночь, когда получена (UTC).</summary>
@@ -29,7 +29,7 @@ public readonly record struct GeoPoint(double Lat, double Lon)
 /// <summary>Находка геокодера: точка (уже округлена) и имя для показа «Париж, Иль-де-Франс, Франция».</summary>
 public readonly record struct GeoMatch(GeoPoint Point, string Display);
 
-/// <summary>Откуда погода / что не так с местом (TV-76) — для строки под полем «Город».</summary>
+/// <summary>Откуда погода / что не так с местом — для строки под полем «Город».</summary>
 public enum WeatherPlaceKind
 {
     /// <summary>Ещё не знаем (не включено / первый цикл не прошёл).</summary>
@@ -46,7 +46,7 @@ public enum WeatherPlaceKind
     LocationOff,
 }
 
-/// <summary>Статус места погоды (TV-76); Display — найденное имя города (только для City).</summary>
+/// <summary>Статус места погоды; Display — найденное имя города (только для City).</summary>
 public readonly record struct WeatherPlace(WeatherPlaceKind Kind, string? Display = null)
 {
     /// <summary>Ошибка, которую стоит показать под полем «Город».</summary>
@@ -64,7 +64,7 @@ public readonly record struct WeatherPlace(WeatherPlaceKind Kind, string? Displa
     };
 }
 
-/// <summary>Чистые правила погоды Open-Meteo (TV-67). Покрыто тестами.</summary>
+/// <summary>Чистые правила погоды Open-Meteo. Покрыто тестами.</summary>
 public static class WeatherCodes
 {
     public const string Host = "api.open-meteo.com";

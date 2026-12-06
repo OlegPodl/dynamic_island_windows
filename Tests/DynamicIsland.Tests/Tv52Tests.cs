@@ -8,7 +8,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-52: хаб из плиток вместо переключения экранов.</summary>
+/// <summary>хаб из плиток вместо переключения экранов.</summary>
 public class Tv52Tests
 {
     private static string Root([CallerFilePath] string here = "") =>

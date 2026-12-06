@@ -9,7 +9,7 @@ using DynamicIsland.Core;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// Погода (TV-67): Open-Meteo без ключа, раз в 30 мин одним одноразовым таймером. Место — из Windows (не чаще раза в сутки,
+/// Погода: Open-Meteo без ключа, раз в 30 мин одним одноразовым таймером. Место — из Windows (не чаще раза в сутки,
 /// Geolocator не держим подписанным), запасное — город из настроек («Париж» или «Париж, Франция» для одноимённых) через геокодер;
 /// нет ни того ни другого или нет сети — погода молчит, а статус места (PlaceChanged) говорит почему.
 /// Сеть — только api.open-meteo.com, координаты округлены до 0.1°. Последний ответ кэшируется в файл: перезапуск не дёргает сеть.
@@ -23,7 +23,7 @@ public sealed class WeatherService : IDisposable
     public static readonly string DefaultCachePath = CachePathFor(BenchMode.IsOn);
 
     /// <summary>Стендовая копия (DYNAMICISLAND_BENCH) кэширует рядом со своим settings.json во временной папке —
-    /// город и координаты стенда не попадают в кэш пилюли владельца.</summary>
+    /// город и координаты стенда не попадают в кэш рабочей пилюли.</summary>
     internal static string CachePathFor(bool bench) => bench
         ? Path.Combine(Path.GetDirectoryName(AppSettings.PathFor(true))!, "weather.json")
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicIsland", "weather.json");
@@ -54,7 +54,7 @@ public sealed class WeatherService : IDisposable
     /// <summary>Погода для показа изменилась; null — показывать нечего (нет места, нет сети дольше 3 ч). В UI-потоке.</summary>
     public event Action<WeatherNow?>? Updated;
 
-    /// <summary>Статус места изменился (TV-76): откуда погода или что не так — для строки под полем «Город». В UI-потоке.</summary>
+    /// <summary>Статус места изменился: откуда погода или что не так — для строки под полем «Город». В UI-потоке.</summary>
     public event Action<WeatherPlace>? PlaceChanged;
 
     /// <summary>Текущий статус места.</summary>
@@ -116,10 +116,10 @@ public sealed class WeatherService : IDisposable
             PublishIfChanged();
             // Статус места из кэша сразу, не дожидаясь цикла (свежий кэш откладывает запрос до 30 мин) — те же правила, что в цикле
             if (_windowsPoint != null) SetPlace(new(WeatherPlaceKind.Windows));
-            else if (_city == null) SetPlace(new(WeatherPlaceKind.LocationOff)); // TV-79: пустой город — сразу «выключено», не пусто
+            else if (_city == null) SetPlace(new(WeatherPlaceKind.LocationOff)); // пустой город — сразу «выключено», не пусто
             else if (string.Equals(_city, _cityResolved, StringComparison.OrdinalIgnoreCase))
                 SetPlace(new(WeatherPlaceKind.City, _cityDisplay));
-            else due = TimeSpan.Zero; // TV-79: город не из кэша — искать сразу, а не через 30 мин со статусом «пусто»
+            else due = TimeSpan.Zero; // город не из кэша — искать сразу, а не через 30 мин со статусом «пусто»
             FirstRefreshDue = due;
             if (_useTimer) _timer = new Timer(_ => _ = RefreshAsync(), null, due, Timeout.InfiniteTimeSpan);
         }

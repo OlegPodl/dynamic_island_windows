@@ -1,6 +1,6 @@
 namespace DynamicIsland.Core;
 
-/// <summary>Подписи плиток хаба (TV-52). Чистые функции — покрыты тестами.</summary>
+/// <summary>Подписи плиток хаба. Чистые функции — покрыты тестами.</summary>
 public static class HubView
 {
     /// <summary>«пусто», «1 запись», «3 записи», «5 записей», «11 записей», «21 запись».</summary>

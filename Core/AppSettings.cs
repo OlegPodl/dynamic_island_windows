@@ -23,66 +23,66 @@ public sealed class AppSettings
     /// <summary>Не показывать уведомления, пока открыто полноэкранное приложение (игра, видео, презентация). Статус Claude это не касается.</summary>
     public bool QuietDuringFullscreen { get; set; } = true;
 
-    /// <summary>Сообщения о зарядке, низком заряде и подключении Bluetooth-наушников (TV-40).</summary>
+    /// <summary>Сообщения о зарядке, низком заряде и подключении Bluetooth-наушников.</summary>
     public bool ShowPowerAlerts { get; set; } = true;
 
-    /// <summary>История буфера обмена в пилюле (TV-41): только текст, только в памяти. Выключено — буфер не читается вообще.</summary>
+    /// <summary>История буфера обмена в пилюле: только текст, только в памяти. Выключено — буфер не читается вообще.</summary>
     public bool ClipboardHistoryEnabled { get; set; } = true;
 
     /// <summary>Сколько последних копий помнить (1..50).</summary>
     public int ClipboardHistorySize { get; set; } = 10;
 
-    /// <summary>Показывать заряд геймпада DualShock 4 (TV-43): раз в 5 минут читаем HID-отчёт. Выключено — геймпад не трогаем совсем. По умолчанию ВЫКЛЮЧЕНО: чтение переключает геймпад в расширенный режим до переподключения (у игр без Steam/DS4Windows возможны сбои); включает владелец осознанно.</summary>
+    /// <summary>Показывать заряд геймпада DualShock 4: раз в 5 минут читаем HID-отчёт. Выключено — геймпад не трогаем совсем. По умолчанию ВЫКЛЮЧЕНО: чтение переключает геймпад в расширенный режим до переподключения (у игр без Steam/DS4Windows возможны сбои); включается осознанно.</summary>
     public bool GamepadBatteryEnabled { get; set; } = false;
 
-    /// <summary>Сообщения «скриншот скопирован / сохранён» (TV-48). Выключено - буфер и папка снимков не слушаются вообще.</summary>
+    /// <summary>Сообщения «скриншот скопирован / сохранён». Выключено - буфер и папка снимков не слушаются вообще.</summary>
     public bool ShowScreenshotAlerts { get; set; } = true;
 
-    /// <summary>HUD Caps Lock / Num Lock (TV-46): при нажатии клавиши в пилюле Вкл/Выкл. Выключено - клавиатурный ввод не слушаем вообще.</summary>
+    /// <summary>HUD Caps Lock / Num Lock: при нажатии клавиши в пилюле Вкл/Выкл. Выключено - клавиатурный ввод не слушаем вообще.</summary>
     public bool LockKeysHudEnabled { get; set; } = true;
 
-    /// <summary>HUD смены раскладки (TV-65): RU/EN при переключении. Включено - сверка раскладки окна ввода раз в 250 мс и при смене окна; выключено - ни таймера, ни хука.</summary>
+    /// <summary>HUD смены раскладки: RU/EN при переключении. Включено - сверка раскладки окна ввода раз в 250 мс и при смене окна; выключено - ни таймера, ни хука.</summary>
     public bool KeyboardLayoutHudEnabled { get; set; } = true;
 
-    /// <summary>Сообщения «сеть пропала / появилась» (TV-47). Выключено - состояние сети всё равно слушается, но ничего не показывается.</summary>
+    /// <summary>Сообщения «сеть пропала / появилась». Выключено - состояние сети всё равно слушается, но ничего не показывается.</summary>
     public bool ShowNetworkAlerts { get; set; } = true;
 
-    /// <summary>Сообщения «загрузка завершена» (TV-49): наблюдатель папки Загрузки, только имена файлов. Выключено - папку не слушаем.</summary>
+    /// <summary>Сообщения «загрузка завершена»: наблюдатель папки Загрузки, только имена файлов. Выключено - папку не слушаем.</summary>
     public bool ShowDownloadAlerts { get; set; } = true;
 
-    /// <summary>Индикатор камеры/микрофона (TV-64): кто сейчас их использует (сессии записи WASAPI, монитор сенсоров MF). Выключено - подписок нет.</summary>
-    public bool CaptureIndicatorEnabled { get; set; } = true; // TV-74: после TV-64fix снова вкл по умолчанию
+    /// <summary>Индикатор камеры/микрофона: кто сейчас их использует (сессии записи WASAPI, монитор сенсоров MF). Выключено - подписок нет.</summary>
+    public bool CaptureIndicatorEnabled { get; set; } = true; // включено по умолчанию
 
-    /// <summary>Погода (TV-67): Open-Meteo раз в 30 мин. Выключено - ни запросов, ни таймера.</summary>
+    /// <summary>Погода: Open-Meteo раз в 30 мин. Выключено - ни запросов, ни таймера.</summary>
     public bool WeatherEnabled { get; set; } = true;
 
-    /// <summary>Запасной город для погоды словом («Москва»), если Windows место не даёт (TV-67). null/пусто - нет.
+    /// <summary>Запасной город для погоды словом («Москва»), если Windows место не даёт. null/пусто - нет.
     /// Город -> координаты через geocoding-api.open-meteo.com один раз на каждый новый город.</summary>
     public string? WeatherCity { get; set; }
 
-    /// <summary>Длительность рабочей фазы Pomodoro в минутах (TV-56), 1..180.</summary>
+    /// <summary>Длительность рабочей фазы Pomodoro в минутах, 1..180.</summary>
     public int PomodoroWorkMinutes { get; set; } = PomodoroLimits.DefaultWorkMinutes;
 
-    /// <summary>Длительность перерыва Pomodoro в минутах (TV-56), 1..180.</summary>
+    /// <summary>Длительность перерыва Pomodoro в минутах, 1..180.</summary>
     public int PomodoroBreakMinutes { get; set; } = PomodoroLimits.DefaultBreakMinutes;
 
-    /// <summary>Задержка перед разворачиванием пилюли по наведению, мс (TV-59), 0..3000; 0 — сразу.</summary>
+    /// <summary>Задержка перед разворачиванием пилюли по наведению, мс, 0..3000; 0 — сразу.</summary>
     public int HoverDelayMs { get; set; } = HoverDelay.DefaultMs;
 
-    /// <summary>Цвет текста пилюли, например "#FFFFFF"; он же выбирает тему — фон подбирается к нему (TV-83, PillThemes).</summary>
+    /// <summary>Цвет текста пилюли, например "#FFFFFF"; он же выбирает тему — фон подбирается к нему (PillThemes).</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 
     /// <summary>Глобальное сочетание «скрыть/показать пилюлю», например "Win+Alt+I". Пусто — выключено.</summary>
     public string ToggleHotkey { get; set; } = HotkeyGesture.DefaultText;
 
-    /// <summary>Глобальное сочетание «текст с экрана» (TV-85). Пусто — выключено.</summary>
+    /// <summary>Глобальное сочетание «текст с экрана». Пусто — выключено.</summary>
     public string ScreenTextHotkey { get; set; } = HotkeyGesture.ScreenTextDefaultText;
 
     private static readonly string FilePath = PathFor(BenchMode.IsOn);
 
     /// <summary>
     /// Где лежит settings.json. Стендовая копия (DYNAMICISLAND_BENCH=1) живёт со своими настройками
-    /// во временной папке: открыла и закрыла окно настроек — файл владельца не тронут.
+    /// во временной папке: открыла и закрыла окно настроек — файл пользователя не тронут.
     /// </summary>
     internal static string PathFor(bool bench) => bench
         ? Path.Combine(BenchMode.Dir, "settings.json")

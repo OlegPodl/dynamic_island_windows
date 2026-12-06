@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-53ui: ползунок громкости приложения в хабе и на экране плеера.</summary>
+/// <summary>ползунок громкости приложения в хабе и на экране плеера.</summary>
 public class Tv53uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

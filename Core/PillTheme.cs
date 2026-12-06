@@ -2,14 +2,14 @@ using System;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Тема пилюли (TV-83): пара «цвет текста + цвет фона».</summary>
+/// <summary>Тема пилюли: пара «цвет текста + цвет фона».</summary>
 public readonly record struct PillTheme(string Name, byte TextR, byte TextG, byte TextB, byte BgR, byte BgG, byte BgB)
 {
     public string TextHex => $"#{TextR:X2}{TextG:X2}{TextB:X2}";
 }
 
 /// <summary>
-/// Готовые темы и фон под свой цвет (TV-83). В настройках хранится по-прежнему один TextColor, фон выводится из него:
+/// Готовые темы и фон под свой цвет. В настройках хранится по-прежнему один TextColor, фон выводится из него:
 /// старый выбор цвета сразу становится темой, миграция файла не нужна, белый по умолчанию остаётся на чёрном.
 /// </summary>
 public static class PillThemes

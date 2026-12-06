@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-34ui: полоса с кнопками под миниатюрой PiP и автоскрытие настоящего окна.</summary>
+/// <summary>полоса с кнопками под миниатюрой PiP и автоскрытие настоящего окна.</summary>
 public class Tv34uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

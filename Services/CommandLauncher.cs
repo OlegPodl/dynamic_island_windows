@@ -9,7 +9,7 @@ using DynamicIsland.Core;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// Быстрый запуск команд (TV-28): список из commands.json, запуск только записи из списка по id.
+/// Быстрый запуск команд: список из commands.json, запуск только записи из списка по id.
 /// Запуск без оболочки: UseShellExecute=false, аргументы по одному (ArgumentList), ни cmd, ни powershell.
 /// Локальное API этот класс не вызывает — запускать можно только из UI пилюли.
 /// </summary>
@@ -18,7 +18,7 @@ internal static class CommandLauncher
     internal static string FilePath(bool bench) =>
         Path.Combine(Path.GetDirectoryName(AppSettings.PathFor(bench))!, "commands.json");
 
-    /// <summary>Читает список заново при каждом обращении: файл маленький, а правки владельца видны сразу.</summary>
+    /// <summary>Читает список заново при каждом обращении: файл маленький, а правки пользователя видны сразу.</summary>
     public static IReadOnlyList<LaunchCommand> Load()
     {
         try

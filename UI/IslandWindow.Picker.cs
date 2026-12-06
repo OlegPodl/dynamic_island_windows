@@ -4,7 +4,7 @@ using DynamicIsland.Core;
 
 namespace DynamicIsland.UI;
 
-// TV-68ui: плитка «Пипетка» в хабе. Пилюля сворачивается, открывается оверлей; клик — HEX в буфер и тост, Esc — отмена.
+// плитка «Пипетка» в хабе. Пилюля сворачивается, открывается оверлей; клик — HEX в буфер и тост, Esc — отмена.
 public partial class IslandWindow
 {
     private ColorPickOverlay? _picker;

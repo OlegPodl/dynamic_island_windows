@@ -22,7 +22,7 @@ public sealed record UsageSnapshot(UsageWindow? Hour, UsageWindow? Week)
 }
 
 /// <summary>
-/// Лимит подписки Claude Code (TV-29). Данные приходят из statusLine на stdin (rate_limits.five_hour / seven_day)
+/// Лимит подписки Claude Code. Данные приходят из statusLine на stdin (rate_limits.five_hour / seven_day)
 /// и недоверенные на обоих концах: и Hook.exe, и пилюля прогоняют их через одни и те же рамки.
 /// Общий файл для DynamicIsland.exe и DynamicIsland.Hook.exe.
 /// </summary>

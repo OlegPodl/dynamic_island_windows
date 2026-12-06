@@ -10,7 +10,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-66: полка файлов — только пути, без повторов, исчезнувшие убираются, вытаскивание как FileDrop (Copy).</summary>
+/// <summary>полка файлов — только пути, без повторов, исчезнувшие убираются, вытаскивание как FileDrop (Copy).</summary>
 public class Tv66Tests
 {
     private static string Root([CallerFilePath] string here = "") =>

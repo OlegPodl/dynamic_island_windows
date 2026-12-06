@@ -8,7 +8,7 @@ using DynamicIsland.Services;
 
 namespace DynamicIsland.UI;
 
-// TV-54ui: плитка нагрузки в хабе (CPU/RAM/GPU %) и подробный экран монитора.
+// плитка нагрузки в хабе (CPU/RAM/GPU %) и подробный экран монитора.
 // Сервис опрашивает систему ТОЛЬКО между Start() и Stop(): запускаем, пока виден хаб или экран монитора и пилюля не спит,
 // иначе останавливаем (ноль работы). Updated приходит из потока пула — в UI через Dispatcher.
 public partial class IslandWindow

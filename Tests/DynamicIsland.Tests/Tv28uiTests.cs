@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-28ui: быстрый запуск запускает команду только по клику в окне настроек.</summary>
+/// <summary>быстрый запуск запускает команду только по клику в окне настроек.</summary>
 public class Tv28uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>
@@ -27,7 +27,7 @@ public class Tv28uiTests
             .Where(f => File.ReadAllText(f).Contains("CommandLauncher.Run(", StringComparison.Ordinal))
             .Select(f => Path.GetRelativePath(Root(), f).Replace('\\', '/'))
             .ToList();
-        // Настройки (кнопка команды) и хаб пилюли (клик по строке списка, TV-52) — оба только из клика пользователя
+        // Настройки (кнопка команды) и хаб пилюли (клик по строке списка) — оба только из клика пользователя
         Assert.Equal(new[] { "UI/IslandWindow.Hub.cs", "UI/SettingsWindow.xaml.cs" }, callers.Where(c => c != "Services/CommandLauncher.cs").OrderBy(c => c));
         var hub = File.ReadAllText(Path.Combine(Root(), "UI", "IslandWindow.Hub.cs"));
         Assert.True(hub.IndexOf("MouseLeftButtonUp +=", StringComparison.Ordinal) is var h && h > 0 && hub.IndexOf("CommandLauncher.Run(", StringComparison.Ordinal) > h,

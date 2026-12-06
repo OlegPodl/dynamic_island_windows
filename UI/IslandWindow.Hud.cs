@@ -5,12 +5,12 @@ using DynamicIsland.Services;
 
 namespace DynamicIsland.UI;
 
-// TV-39ui: HUD громкости/микрофона/яркости в пилюле. Переиспользует слой уведомления: без новых таймеров и анимаций,
+// HUD громкости/микрофона/яркости в пилюле. Переиспользует слой уведомления: без новых таймеров и анимаций,
 // при перетаскивании ползунка только обновляем текст и перезапускаем уже существующий таймер.
 public partial class IslandWindow
 {
     private bool _hudActive;
-    private HudKind? _hudKind; // null — HUD раскладки (TV-65ui): клик по нему ничего не переключает
+    private HudKind? _hudKind; // null — HUD раскладки: клик по нему ничего не переключает
     private SystemHudService? _hudService;
 
     internal void AttachHud(SystemHudService hud)
@@ -19,7 +19,7 @@ public partial class IslandWindow
         hud.Shown += OnHud;
     }
 
-    // TV-44ui: клик по пилюле, пока показан HUD громкости = вкл/выкл звук. HUD обновится по событию Shown (без таймеров).
+    // клик по пилюле, пока показан HUD громкости = вкл/выкл звук. HUD обновится по событию Shown (без таймеров).
     private bool TryHudClick()
     {
         if (!_hudActive || _state != IslandState.Notification || _hudKind is not HudKind k || !HudView.ClickTogglesMute(k) || _hudService == null) return false;
@@ -40,7 +40,7 @@ public partial class IslandWindow
     private void ShowHud(HudEvent ev) =>
         ShowHudCore(ev.Kind, HudView.Title(ev.Kind), HudView.Body(ev), HudFilter.Glyph(ev), HudView.Fill(ev), bar: !HudView.IsLock(ev.Kind));
 
-    // ---------- TV-65ui: смена раскладки — тот же HUD, что Caps/Num: «RU»/«EN» крупно, имя языка ниже, без полосы ----------
+    // ---------- смена раскладки — тот же HUD, что Caps/Num: «RU»/«EN» крупно, имя языка ниже, без полосы ----------
 
     private KeyboardLayoutService? _layout;
 

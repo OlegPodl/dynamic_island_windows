@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-40ui/41ui: настройки питания и истории буфера, экран истории в пилюле.</summary>
+/// <summary>настройки питания и истории буфера, экран истории в пилюле.</summary>
 public class Tv41uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

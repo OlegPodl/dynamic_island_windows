@@ -3,7 +3,7 @@ using System.Globalization;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Цвет, снятый пипеткой (TV-68): R, G, B 0..255.</summary>
+/// <summary>Цвет, снятый пипеткой: R, G, B 0..255.</summary>
 public readonly record struct PickedColor(byte R, byte G, byte B)
 {
     /// <summary>«#1E90FF» — верхний регистр, как принято в CSS/дизайн-инструментах.</summary>

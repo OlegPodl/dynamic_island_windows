@@ -44,7 +44,7 @@
             </Setter>
         </Style>
 
-        <!-- Плитка хаба (TV-52) -->
+        <!-- Плитка хаба -->
         <Style x:Key="Tile" TargetType="Border">
             <Setter Property="Background" Value="#1FFFFFFF" />
             <Setter Property="CornerRadius" Value="14" />
@@ -62,7 +62,7 @@
             <Setter Property="Padding" Value="3,6" />
         </Style>
 
-        <!-- Заметная кнопка «Назад» (TV-52): светлая плашка, а не голая стрелка -->
+        <!-- Заметная кнопка «Назад»: светлая плашка, а не голая стрелка -->
         <Style x:Key="BackPlate" TargetType="Button">
             <Setter Property="Height" Value="30" />
             <Setter Property="Padding" Value="10,0,12,0" />
@@ -132,14 +132,14 @@
                     <!-- Статус Claude: слева от времени, не сдвигая его с центра -->
                     <Ellipse x:Name="ClaudeDot" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Center"
                              Margin="-14,0,0,0" Visibility="Collapsed" />
-                    <!-- TV-64ui/TV-71: камера (зелёная) и микрофон (оранжевый) — столбиком справа от часов, зеркально кружку Claude.
+                    <!-- Камера (зелёная) и микрофон (оранжевый) — столбиком справа от часов, зеркально кружку Claude.
                          Рядом с датой не помещались: длинный день недели забирал колонку, и вторая точка обрезалась. -->
                     <StackPanel x:Name="CaptureDots" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-13,0">
                         <Ellipse x:Name="CaptureCamDot" Width="7" Height="7" Fill="#30D158" Visibility="Collapsed" />
                         <Ellipse x:Name="CaptureMicDot" Width="7" Height="7" Fill="#FF9F0A" Margin="0,3,0,0" Visibility="Collapsed" />
                     </StackPanel>
                 </Grid>
-                <!-- TV-67ui: погода справа от часов; пока видна, пилюля шире на WeatherView.CompactExtraWidth -->
+                <!-- погода справа от часов; пока видна, пилюля шире на WeatherView.CompactExtraWidth -->
                 <StackPanel x:Name="CompactWeather" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="6,0,0,0"
                             VerticalAlignment="Center" Visibility="Collapsed">
                     <TextBlock x:Name="CompactWeatherGlyph" FontFamily="Segoe UI Symbol" FontSize="12" Opacity="0.85" VerticalAlignment="Center" />
@@ -185,7 +185,7 @@
                     </StackPanel>
                 </Canvas>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <!-- TV-71: столбиком — по ширине одной точки, чтобы не наезжать на бегущую строку -->
+                    <!-- столбиком — по ширине одной точки, чтобы не наезжать на бегущую строку -->
                     <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
                         <Ellipse x:Name="CaptureCamDotMedia" Width="7" Height="7" Fill="#30D158" Visibility="Collapsed" />
                         <Ellipse x:Name="CaptureMicDotMedia" Width="7" Height="7" Fill="#FF9F0A" Margin="0,3,0,0" Visibility="Collapsed" />
@@ -200,8 +200,8 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Хаб (TV-52): главный экран раскрытой пилюли — плитки. Место под ползунок громкости (TV-53) — ряд 2 слева, под плеером;
-                 плитка системного монитора (TV-54) заменит HubLoadTile. -->
+            <!-- Хаб: главный экран раскрытой пилюли — плитки. Место под ползунок громкости — ряд 2 слева, под плеером;
+                 плитка системного монитора заменит HubLoadTile. -->
             <Grid x:Name="HubLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="8" Background="Transparent">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
@@ -236,7 +236,7 @@
                             <Button AutomationProperties.AutomationId="HubPlayPauseButton" AutomationProperties.Name="Воспроизвести" x:Name="HubPlayPauseButton" Style="{StaticResource IslandButton}" Content="&#xE768;" FontSize="20" Width="40" Height="36" Click="PlayPause_Click" />
                             <Button AutomationProperties.AutomationId="HubNextButton" AutomationProperties.Name="Следующий трек" x:Name="HubNextButton" Style="{StaticResource IslandButton}" Content="&#xE893;" Click="Next_Click" />
                         </StackPanel>
-                        <!-- Громкость приложения (TV-53ui): ползунок создаётся в коде, виден только когда есть аудиосессия -->
+                        <!-- Громкость приложения: ползунок создаётся в коде, виден только когда есть аудиосессия -->
                         <Border x:Name="HubVolumeHost" Grid.Row="2" />
                     </Grid>
                 </Border>
@@ -250,7 +250,7 @@
 
                 <Border Style="{StaticResource Tile}" Grid.Column="2" Cursor="Arrow">
                     <Grid>
-                    <!-- TV-67ui: погода в правом верхнем углу плитки часов (ширина плитки ~105 px — рядом с часами только значок и °);
+                    <!-- погода в правом верхнем углу плитки часов (ширина плитки ~105 px — рядом с часами только значок и °);
                          описание («Облачно, +12°») — в подсказке и имени для экранного диктора -->
                     <StackPanel x:Name="HubWeather" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
                                 Visibility="Collapsed" Background="Transparent" AutomationProperties.AutomationId="HubWeather">
@@ -451,7 +451,7 @@
                         <TextBlock x:Name="MediaApp" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="MediaTitle" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="MediaArtist" FontSize="13" Opacity="0.8" TextTrimming="CharacterEllipsis" />
-                        <!-- Полоса прогресса (TV-24): клик или перетаскивание — перемотка -->
+                        <!-- Полоса прогресса: клик или перетаскивание — перемотка -->
                         <Grid x:Name="MediaProgress" Height="16" Margin="0,10,0,0" Background="Transparent" Cursor="Hand"
                               Visibility="Collapsed" AutomationProperties.AutomationId="MediaProgress"
                               AutomationProperties.Name="Перемотка"
@@ -508,7 +508,7 @@
                 <StackPanel x:Name="ClipListPanel" Grid.Row="1" VerticalAlignment="Top" />
             </Grid>
 
-            <!-- TV-66: полка файлов (только пути); строки создаются в коде, вытаскиваются как FileDrop -->
+            <!-- полка файлов (только пути); строки создаются в коде, вытаскиваются как FileDrop -->
             <Grid x:Name="ShelfListLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="16,8,12,8"
                   Background="Transparent">
                 <Grid.RowDefinitions>
@@ -551,7 +551,7 @@
                 <StackPanel x:Name="CommandsListPanel" Grid.Row="1" VerticalAlignment="Top" />
             </Grid>
 
-            <!-- Подробный экран системного монитора (TV-54ui): тот же размер, что и хаб -->
+            <!-- Подробный экран системного монитора: тот же размер, что и хаб -->
             <Grid x:Name="MonitorLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="16,10,16,12"
                   Background="Transparent">
                 <Grid.RowDefinitions>

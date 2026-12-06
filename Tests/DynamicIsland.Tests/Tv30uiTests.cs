@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-30ui: раскладка хоста миниатюры PiP под пилюлей и привязка к окну без опроса.</summary>
+/// <summary>раскладка хоста миниатюры PiP под пилюлей и привязка к окну без опроса.</summary>
 public class Tv30uiTests
 {
     private static string Src(params string[] parts) =>
@@ -78,7 +78,7 @@ public class Tv30uiTests
     [Fact]
     public void Startup_StillRepositionsAfterHwndCreated()
     {
-        // Регрессия 1329283: Reposition() в OnSourceInitialized был заменён вызовом RelayoutPip, и окно не получало HWND-размер/topmost
+        // Регрессия: Reposition() в OnSourceInitialized был заменён вызовом RelayoutPip, и окно не получало HWND-размер/topmost
         var cs = Src("UI", "IslandWindow.xaml.cs");
         int a = cs.IndexOf("private void OnSourceInitialized", StringComparison.Ordinal);
         int b = cs.IndexOf("private IntPtr WndProc", StringComparison.Ordinal);

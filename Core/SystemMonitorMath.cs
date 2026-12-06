@@ -13,7 +13,7 @@ internal readonly record struct AppUsage(string Name, double CpuPercent, long Me
 /// <summary>Диск: свободно/всего байт.</summary>
 internal readonly record struct DiskUsage(string Name, long FreeBytes, long TotalBytes);
 
-/// <summary>Снимок для экрана «системный монитор» (TV-54). CpuHistory — от старых к новым, проценты 0..100.</summary>
+/// <summary>Снимок для экрана «системный монитор». CpuHistory — от старых к новым, проценты 0..100.</summary>
 internal sealed record SystemSnapshot(
     double Cpu, double Gpu, IReadOnlyList<double> CpuHistory, TimeSpan Uptime, int Threads, int Processes,
     long RamUsedBytes, long RamTotalBytes, IReadOnlyList<DiskUsage> Disks,

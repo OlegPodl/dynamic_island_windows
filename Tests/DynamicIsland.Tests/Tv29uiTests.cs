@@ -8,7 +8,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-29ui: statusLine ставится только кнопкой; лимит на пилюле — без опроса, по событию и вместе с часами.</summary>
+/// <summary>statusLine ставится только кнопкой; лимит на пилюле — без опроса, по событию и вместе с часами.</summary>
 public class Tv29uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

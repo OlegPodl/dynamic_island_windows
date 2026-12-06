@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-39ui: HUD громкости/микрофона/яркости в пилюле.</summary>
+/// <summary>HUD громкости/микрофона/яркости в пилюле.</summary>
 public class Tv39uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

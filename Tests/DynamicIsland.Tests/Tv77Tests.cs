@@ -5,7 +5,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-77: пилюля не пропадает сама — «полноэкранное» системы проверяем окном на мониторе пилюли и не прячем по одному замеру.</summary>
+/// <summary>пилюля не пропадает сама — «полноэкранное» системы проверяем окном на мониторе пилюли и не прячем по одному замеру.</summary>
 public class Tv77Tests
 {
     private static readonly ScreenRect Mon = new(0, 0, 1920, 1080);

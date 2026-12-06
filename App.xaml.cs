@@ -37,22 +37,22 @@ public partial class App : Application
     /// <summary>Таймер Pomodoro: пока не запущен, ни потоков, ни таймеров не держит.</summary>
     public PomodoroTimer Pomodoro { get; } = new();
 
-    /// <summary>HUD громкости/микрофона/яркости (TV-39): подписывайтесь на Shown, приходит в UI-потоке.</summary>
+    /// <summary>HUD громкости/микрофона/яркости: подписывайтесь на Shown, приходит в UI-потоке.</summary>
     public SystemHudService? Hud => _hud;
     public DownloadAlertsService? Downloads => _dl;
-    /// <summary>Индикатор камеры/микрофона (TV-64).</summary>
+    /// <summary>Индикатор камеры/микрофона.</summary>
     public CaptureIndicatorService? Capture => _capture;
-    /// <summary>Погода (TV-67).</summary>
+    /// <summary>Погода.</summary>
     public WeatherService? Weather => _weather;
-    /// <summary>HUD смены раскладки (TV-65).</summary>
+    /// <summary>HUD смены раскладки.</summary>
     public KeyboardLayoutService? Layout => _layout;
     public ScreenshotAlertsService? Screenshots => _shots;
     public LockKeysService? LockKeys => _lockKeys;
 
-    /// <summary>История буфера обмена (TV-41). Copy(id) звать ТОЛЬКО из клика пользователя по записи.</summary>
+    /// <summary>История буфера обмена. Copy(id) звать ТОЛЬКО из клика пользователя по записи.</summary>
     public ClipboardHistoryService? ClipHistory => _clipboard;
 
-    /// <summary>Подключённые Bluetooth-устройства и их заряд (TV-42): Devices, Changed (UI-поток).</summary>
+    /// <summary>Подключённые Bluetooth-устройства и их заряд: Devices, Changed (UI-поток).</summary>
     public BtBatteryService? BtBattery => _btBattery;
 
     /// <summary>Скрыта ли пилюля (горячая клавиша, трей).</summary>
@@ -160,7 +160,7 @@ public partial class App : Application
         // В стендовом режиме Set сам откажет и запишет причину (её покажут настройки)
         _hotkey.Set(HotkeyGesture.Parse(Settings.ToggleHotkey));
         _textHotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle, GlobalHotkey.ScreenTextId);
-        _textHotkey.Pressed += () => _island?.StartScreenText(); // TV-85
+        _textHotkey.Pressed += () => _island?.StartScreenText();
         _textHotkey.Set(HotkeyGesture.Parse(Settings.ScreenTextHotkey));
         if (BenchMode.IsOn) Log.Write("hotkey: bench mode, not registered");
 
@@ -186,7 +186,7 @@ public partial class App : Application
 
     private System.Windows.Threading.DispatcherTimer? _fsTimer;
 
-    /// <summary>TV-60: пока включено «прятать в полноэкранном» — раз в 2 с спрашиваем систему (TV-77: и сверяем окно с монитором пилюли); выключено — таймера нет.</summary>
+    /// <summary>пока включено «прятать в полноэкранном» — раз в 2 с спрашиваем систему (и сверяем окно с монитором пилюли); выключено — таймера нет.</summary>
     public void ApplyFullscreenHide()
     {
         if (Settings.QuietDuringFullscreen)
@@ -209,7 +209,7 @@ public partial class App : Application
 
     private readonly FullscreenDebounce _fsDebounce = new();
 
-    /// <summary>TV-77: замер полноэкранного на мониторе пилюли; прятать после 2 замеров подряд, переход — в журнал с кодом и окном.</summary>
+    /// <summary>замер полноэкранного на мониторе пилюли; прятать после 2 замеров подряд, переход — в журнал с кодом и окном.</summary>
     private void FullscreenTick()
     {
         if (_island == null) return;
@@ -234,7 +234,7 @@ public partial class App : Application
         return _hotkey?.Set(gesture) ?? false;
     }
 
-    /// <summary>То же для «текста с экрана» (TV-85).</summary>
+    /// <summary>То же для «текста с экрана».</summary>
     public HotkeyGesture? CurrentTextHotkey => _textHotkey?.Current;
     public string? TextHotkeyError => _textHotkey?.Error;
 

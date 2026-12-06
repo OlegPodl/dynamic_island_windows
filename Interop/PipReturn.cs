@@ -8,7 +8,7 @@ using DynamicIsland.Core;
 namespace DynamicIsland.Interop;
 
 /// <summary>
-/// «Вернуться на вкладку» для PiP (TV-34). Замер на живом Chrome: кнопка PiP OverlayWindowBackToTabButton
+/// «Вернуться на вкладку» для PiP. Замер на живом Chrome: кнопка PiP OverlayWindowBackToTabButton
 /// появляется в UI Automation только пока над окном есть курсор; Invoke возвращает видео во вкладку и закрывает PiP.
 /// Запасной путь — вывести на передний план главное окно браузера того же процесса.
 /// Вызывать НЕ из UI-потока (ждёт до пары секунд). UIAutomationClient грузится только здесь, по клику.

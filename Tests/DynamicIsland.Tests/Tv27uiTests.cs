@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-27ui: тексты таймера и связка окна настроек/приложения с PomodoroTimer.</summary>
+/// <summary>тексты таймера и связка окна настроек/приложения с PomodoroTimer.</summary>
 public class Tv27uiTests
 {
     private static string Src(string relative, [CallerFilePath] string here = "") =>

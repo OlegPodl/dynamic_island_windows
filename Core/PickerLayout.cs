@@ -1,6 +1,6 @@
 namespace DynamicIsland.Core;
 
-/// <summary>TV-68ui: где рисовать образец с HEX рядом с курсором (чистая функция — покрыта тестами).</summary>
+/// <summary>где рисовать образец с HEX рядом с курсором (чистая функция — покрыта тестами).</summary>
 public static class PickerLayout
 {
     /// <summary>Отступ образца от курсора: GetPixel читает точку под курсором, образец туда попадать не должен.</summary>

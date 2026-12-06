@@ -8,7 +8,7 @@ namespace DynamicIsland.Core;
 internal readonly record struct AudioProc(int Pid, string Exe, int RootPid, string RootExe, string? PackageFamily);
 
 /// <summary>
-/// TV-53: какие аудиосессии принадлежат приложению текущего медиа-сеанса (SMTC SourceAppUserModelId).
+/// какие аудиосессии принадлежат приложению текущего медиа-сеанса (SMTC SourceAppUserModelId).
 /// Чистая логика, без COM: тестируется на списках.
 /// </summary>
 internal static class AppVolumeMatch

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-43ui: галочка «Заряд геймпада» в настройках.</summary>
+/// <summary>галочка «Заряд геймпада» в настройках.</summary>
 public class Tv43uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

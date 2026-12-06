@@ -4,12 +4,12 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-17: акцент окна настроек читается на фоне любой темы, даже если в Windows выбран чёрный или белый акцент.</summary>
+/// <summary>акцент окна настроек читается на фоне любой темы, даже если в Windows выбран чёрный или белый акцент.</summary>
 public class SettingsThemeTests
 {
     [Theory]
     [InlineData(0x00, 0x00, 0x00)] // чёрный акцент
-    [InlineData(0x3A, 0x3A, 0x3A)] // тёмно-серый (как у владельца)
+    [InlineData(0x3A, 0x3A, 0x3A)] // тёмно-серый (как в рабочей пилюле)
     [InlineData(0x00, 0x67, 0xC0)] // синий Windows 11
     public void DarkTheme_AccentBrightEnough(byte r, byte g, byte b)
     {

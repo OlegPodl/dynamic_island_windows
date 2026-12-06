@@ -3,7 +3,7 @@ using System;
 namespace DynamicIsland.Core;
 
 /// <summary>
-/// Чистая логика миниатюры окна видео (TV-30): какое окно считать PiP, какие события WinEvent нужны,
+/// Чистая логика миниатюры окна видео: какое окно считать PiP, какие события WinEvent нужны,
 /// какого размера миниатюра. Без Win32 — покрыто тестами.
 /// </summary>
 internal static class PipWindow
@@ -50,7 +50,7 @@ internal static class PipWindow
         return (w, maxHeight);
     }
 
-    // ---- TV-34: спрятать настоящее PiP-окно, оставив его живым для DWM-миниатюры ----
+    // ---- спрятать настоящее PiP-окно, оставив его живым для DWM-миниатюры ----
     // Замер на живом Chrome: уход окна за экран оставляет миниатюру живой и звук идёт; SW_HIDE делает миниатюру пустой,
     // DWMWA_CLOAK для чужого окна отклоняется (0x80070005), minimize/alpha=0 хуже.
     internal const int ParkCoord = -32000;

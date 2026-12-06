@@ -5,7 +5,7 @@ using DynamicIsland.Core;
 
 namespace DynamicIsland.Interop;
 
-/// <summary>Один замер «занят ли пользователь полноэкранным» (TV-77): код системы и что за окно спереди — для решения и для журнала.</summary>
+/// <summary>Один замер «занят ли пользователь полноэкранным»: код системы и что за окно спереди — для решения и для журнала.</summary>
 internal readonly record struct FullscreenProbe(int State, bool Hide, string? Class, ScreenRect Foreground, ScreenRect Monitor);
 
 /// <summary>

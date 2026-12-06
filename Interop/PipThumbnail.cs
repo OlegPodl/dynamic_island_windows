@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace DynamicIsland.Interop;
 
 /// <summary>
-/// DWM-миниатюра окна (TV-30): живая копия чужого окна внутри нашего. Только чтение, без инъекций.
+/// DWM-миниатюра окна: живая копия чужого окна внутри нашего. Только чтение, без инъекций.
 /// Рисует сам DWM — своего кадрового цикла и таймеров нет.
 /// </summary>
 internal sealed class PipThumbnail : IDisposable

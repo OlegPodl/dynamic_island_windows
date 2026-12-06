@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-63: плитка «Скриншот» в хабе пилюли — свернуть пилюлю, затем системная вырезка TV-61.</summary>
+/// <summary>плитка «Скриншот» в хабе пилюли — свернуть пилюлю, затем системная вырезка.</summary>
 public class Tv63Tests
 {
     private static string Root([CallerFilePath] string here = "") =>

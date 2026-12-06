@@ -9,7 +9,7 @@ using Windows.Devices.Enumeration.Pnp;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// Bluetooth-устройства и их заряд (TV-42): уведомление «Наушники подключены · 80%», событие изменения заряда
+/// Bluetooth-устройства и их заряд: уведомление «Наушники подключены · 80%», событие изменения заряда
 /// и предупреждение на 20%. Заряд наушников даёт Windows в свойстве PnP DEVPKEY_Bluetooth_Battery
 /// ({104EA319-6EE2-4701-BD47-8DDBF425BBE5},2) на узле «Hands-Free AG». Только события: DeviceWatcher подключений
 /// и PnpObjectWatcher по свойству; ни таймера, ни опроса. Создавать и Dispose в UI-потоке.
@@ -41,7 +41,7 @@ public sealed class BtBatteryService : IDisposable
     /// <summary>Список устройств или заряд изменился. Приходит в UI-потоке.</summary>
     public event Action? Changed;
 
-    /// <summary>Источник для других датчиков (геймпад, TV-43): сообщить заряд устройства по его адресу.</summary>
+    /// <summary>Источник для других датчиков (геймпад): сообщить заряд устройства по его адресу.</summary>
     internal void ReportPercent(string address, int percent) => Apply(_book.SetPercent(address, percent));
 
     public void Start()

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-81: стендовая копия пишет журнал рядом со своим settings.json, а не в журнал владельца; «show» без пустого fg.</summary>
+/// <summary>стендовая копия пишет журнал рядом со своим settings.json, а не в журнал пользователя; «show» без пустого fg.</summary>
 public class Tv81Tests
 {
     private static string RepoFile(string relative, [CallerFilePath] string here = "") =>

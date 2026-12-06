@@ -2,7 +2,7 @@ using System;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Задержка перед разворачиванием пилюли по наведению (TV-59): пределы, шаг ползунка, решение «разворачивать ли».</summary>
+/// <summary>Задержка перед разворачиванием пилюли по наведению: пределы, шаг ползунка, решение «разворачивать ли».</summary>
 public static class HoverDelay
 {
     public const int MinMs = 0, MaxMs = 3000, DefaultMs = 1000, StepMs = 100;

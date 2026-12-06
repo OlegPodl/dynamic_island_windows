@@ -6,7 +6,7 @@ namespace DynamicIsland.Core;
 internal readonly record struct PxRect(int X, int Y, int W, int H);
 
 /// <summary>
-/// Раскладка окна-хоста миниатюры PiP под пилюлей (TV-30ui). Всё в физических пикселях экрана.
+/// Раскладка окна-хоста миниатюры PiP под пилюлей. Всё в физических пикселях экрана.
 /// Без WPF и Win32 — покрыто тестами.
 /// </summary>
 internal static class PipLayout
@@ -17,7 +17,7 @@ internal static class PipLayout
     public const int GapDip = 6;
     /// <summary>Максимальная высота хоста, чтобы вертикальный ролик не уехал на пол-экрана.</summary>
     public const int MaxHeightDip = 360;
-    /// <summary>Полоса с двумя кнопками под видео (TV-34ui).</summary>
+    /// <summary>Полоса с двумя кнопками под видео.</summary>
     public const int StripDip = 30;
 
     /// <summary>
@@ -41,7 +41,7 @@ internal static class PipLayout
     }
 
     /// <summary>
-    /// Хост строго по прямоугольнику плитки хаба (TV-52): видео вписывается по центру в плитку за вычетом рамки и полосы с кнопками.
+    /// Хост строго по прямоугольнику плитки хаба: видео вписывается по центру в плитку за вычетом рамки и полосы с кнопками.
     /// Thumb — клиентские пиксели хоста. null — плитка нулевая или источник мусорный.
     /// </summary>
     public static (PxRect Host, PxRect Thumb)? ComputeInRect(int srcW, int srcH, PxRect tile, double dpiScale, int stripDip = 0)

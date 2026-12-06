@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-68ui: плитка «Пипетка», оверлей с образцом у курсора, клик — HEX в буфер и тост, Esc — отмена.</summary>
+/// <summary>плитка «Пипетка», оверлей с образцом у курсора, клик — HEX в буфер и тост, Esc — отмена.</summary>
 public class Tv68uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

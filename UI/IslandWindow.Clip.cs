@@ -8,7 +8,7 @@ using DynamicIsland.Services;
 
 namespace DynamicIsland.UI;
 
-// TV-41ui: история буфера обмена в раскрытой пилюле. Записи берём у ClipboardHistoryService; текст записей не логируем.
+// история буфера обмена в раскрытой пилюле. Записи берём у ClipboardHistoryService; текст записей не логируем.
 // Copy(id) вызывается ТОЛЬКО из клика пользователя по строке. Вставляет пользователь сам (Ctrl+V).
 public partial class IslandWindow
 {

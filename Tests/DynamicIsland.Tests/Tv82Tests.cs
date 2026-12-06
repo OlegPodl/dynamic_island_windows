@@ -8,7 +8,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-82: каждый HUD раскладки оставляет в журнале одну строку — по ней разбираем ложные срабатывания.</summary>
+/// <summary>каждый HUD раскладки оставляет в журнале одну строку — по ней разбираем ложные срабатывания.</summary>
 public class Tv82Tests
 {
     private const long Ru = 0x04190419, En = 0x04090409;
@@ -80,7 +80,7 @@ public class Tv82Tests
     }
 }
 
-/// <summary>TV-82: в режиме одного языка смена окна сама язык не меняет — владелец видел ложный HUD на Telegram → Firefox при RU в обоих.</summary>
+/// <summary>в режиме одного языка смена окна сама язык не меняет — был бы ложный HUD на Telegram → Firefox при RU в обоих.</summary>
 public class Tv82SettleTests
 {
     private const long Ru = 0x04190419, En = 0x04090409;
@@ -147,7 +147,7 @@ public class Tv82SettleTests
     public void PerWindowInput_OwnerRule_ShownAtOnce()
     {
         var t = Baseline(perWindow: true);
-        Assert.True(t.OnSample(At(En, 2, perWindow: true), 5000, out var c)); // tg 412: окно с другой раскладкой
+        Assert.True(t.OnSample(At(En, 2, perWindow: true), 5000, out var c)); // окно с другой раскладкой
         Assert.Equal("EN", c.Short);
     }
 
@@ -182,7 +182,7 @@ public class Tv82SettleTests
     }
 }
 
-/// <summary>TV-82: режим ввода читаем только при смене окна или фокуса (замечание pentester, минимум CPU).</summary>
+/// <summary>режим ввода читаем только при смене окна или фокуса (минимум CPU).</summary>
 public class Tv82InputModeTests
 {
     [Fact]

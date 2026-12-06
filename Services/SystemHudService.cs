@@ -8,7 +8,7 @@ using Windows.Media.Devices;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// Системный HUD (TV-39): громкость, микрофон, яркость. Только события Windows:
+/// Системный HUD: громкость, микрофон, яркость. Только события Windows:
 /// WASAPI-уведомления громкости/микрофона и PowerSetting яркости; ни таймера, ни опроса.
 /// Системный индикатор Windows не трогаем. Создавать и Dispose в UI-потоке.
 /// </summary>
@@ -40,7 +40,7 @@ public sealed class SystemHudService : IDisposable
         _brightnessNotify = PowerSettings.Register(hwnd, PowerSettings.MonitorBrightness);
     }
 
-    /// <summary>Переключить «без звука» устройства вывода по умолчанию (TV-44). В UI-потоке. null — нет устройства/ошибка.</summary>
+    /// <summary>Переключить «без звука» устройства вывода по умолчанию. В UI-потоке. null — нет устройства/ошибка.</summary>
     public bool? ToggleOutputMute() => _disposed ? null : _render.ToggleMute();
 
     private void OnDeviceChanged(object? sender, object e) =>

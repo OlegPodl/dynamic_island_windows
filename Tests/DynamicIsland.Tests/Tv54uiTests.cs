@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-54ui: плитка нагрузки в хабе и подробный экран монитора.</summary>
+/// <summary>плитка нагрузки в хабе и подробный экран монитора.</summary>
 public class Tv54uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

@@ -7,7 +7,7 @@ using DynamicIsland.Interop;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// Следит за окном PiP браузера (TV-30) через WinEvent — без таймера опроса.
+/// Следит за окном PiP браузера через WinEvent — без таймера опроса.
 /// Постоянно висит один хук на DESTROY/SHOW/HIDE; хук LOCATIONCHANGE ставится только пока PiP найден
 /// и только на процесс браузера. Запускать и вызывать с UI-потока (хукам нужен его цикл сообщений).
 /// </summary>
@@ -65,7 +65,7 @@ internal sealed class PipWatcher : IDisposable
     public bool IsHidden { get; private set; }
     private (int X, int Y)? _saved;
 
-    /// <summary>Спрятать настоящее окно PiP (TV-34): уводим за экран, окно остаётся живым для миниатюры, звук идёт.</summary>
+    /// <summary>Спрятать настоящее окно PiP: уводим за экран, окно остаётся живым для миниатюры, звук идёт.</summary>
     public bool Hide()
     {
         var h = Source;

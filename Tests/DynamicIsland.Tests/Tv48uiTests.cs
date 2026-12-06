@@ -5,7 +5,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-48ui: подключение уведомлений о скриншотах и галочка в настройках.</summary>
+/// <summary>подключение уведомлений о скриншотах и галочка в настройках.</summary>
 public class Tv48uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

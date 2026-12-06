@@ -5,7 +5,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-49ui: подключение уведомлений о загрузках и галочка в настройках.</summary>
+/// <summary>подключение уведомлений о загрузках и галочка в настройках.</summary>
 public class Tv49uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

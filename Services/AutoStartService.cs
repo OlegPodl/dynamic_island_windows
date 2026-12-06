@@ -12,7 +12,7 @@ internal static class AutoStartService
 
     public static void Sync(bool enabled)
     {
-        // Стендовая копия не должна переписывать автозапуск владельца на свой exe
+        // Стендовая копия не должна переписывать автозапуск пользователя на свой exe
         if (BenchMode.IsOn)
         {
             Log.Write("autostart: bench mode, registry untouched");

@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace DynamicIsland.Interop;
 
-/// <summary>Дешёвые системные счётчики для монитора (TV-54): память в байтах, число процессов и потоков.</summary>
+/// <summary>Дешёвые системные счётчики для монитора: память в байтах, число процессов и потоков.</summary>
 internal static class SystemStats
 {
     public static (long Used, long Total) Ram()

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-26ui: в настройках есть переключатель «тихо при полноэкранном», связанный с QuietDuringFullscreen.</summary>
+/// <summary>в настройках есть переключатель «тихо при полноэкранном», связанный с QuietDuringFullscreen.</summary>
 public class Tv26uiTests
 {
     private static readonly XNamespace Wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";

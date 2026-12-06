@@ -5,7 +5,7 @@ using DynamicIsland.Core;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// TV-61: «Скриншот области» — то же, что Win+Shift+S. Свой захват экрана не пишем:
+/// «Скриншот области» — то же, что Win+Shift+S. Свой захват экрана не пишем:
 /// запускаем системную вырезку по URI ms-screenclip: (ноль CPU/RAM у пилюли).
 /// </summary>
 internal static class ScreenClip

@@ -1,6 +1,6 @@
 namespace DynamicIsland.Core;
 
-/// <summary>Тексты и заполнение полосы HUD (TV-39ui). Чистые функции — покрыто тестами.</summary>
+/// <summary>Тексты и заполнение полосы HUD. Чистые функции — покрыто тестами.</summary>
 public static class HudView
 {
     public static string Title(HudKind k) => k switch
@@ -21,7 +21,7 @@ public static class HudView
     /// <summary>Доля заполнения полосы 0..1; «без звука» — пусто.</summary>
     public static double Fill(HudEvent e) => IsLock(e.Kind) || e.Muted ? 0 : System.Math.Clamp(e.Percent, 0, 100) / 100.0;
 
-    /// <summary>TV-44ui: клик по пилюле переключает mute только на HUD громкости (не микрофон/яркость).</summary>
+    /// <summary>клик по пилюле переключает mute только на HUD громкости (не микрофон/яркость).</summary>
     public static bool ClickTogglesMute(HudKind k) => k == HudKind.Volume;
 
     /// <summary>Сколько держим HUD после последнего события.</summary>

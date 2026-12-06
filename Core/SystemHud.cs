@@ -2,7 +2,7 @@ using System;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Что показывает системный HUD в пилюле (TV-39).</summary>
+/// <summary>Что показывает системный HUD в пилюле.</summary>
 public enum HudKind { Volume, Microphone, Brightness, CapsLock, NumLock }
 
 /// <summary>Одно изменение: уровень 0..100 и «без звука» (для яркости всегда false).</summary>

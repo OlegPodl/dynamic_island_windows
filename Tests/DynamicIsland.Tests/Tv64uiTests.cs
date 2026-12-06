@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-64ui: точки камеры/микрофона в пилюле, имена приложений в хабе, галочка в настройках.</summary>
+/// <summary>точки камеры/микрофона в пилюле, имена приложений в хабе, галочка в настройках.</summary>
 public class Tv64uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

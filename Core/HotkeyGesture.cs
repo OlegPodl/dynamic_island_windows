@@ -25,7 +25,7 @@ public sealed record HotkeyGesture(HotkeyModifiers Modifiers, int VirtualKey)
 
     public const string DefaultText = "Win+Alt+I";
 
-    /// <summary>«Текст с экрана» (TV-85): Win+Alt+O («OCR»). Win+Shift+T и Win+Alt+T заняты (замер RegisterHotKey, ошибка 1409).</summary>
+    /// <summary>«Текст с экрана»: Win+Alt+O («OCR»). Win+Shift+T и Win+Alt+T заняты (замер RegisterHotKey, ошибка 1409).</summary>
     public static readonly HotkeyGesture ScreenTextDefault = new(HotkeyModifiers.Win | HotkeyModifiers.Alt, 'O');
 
     public const string ScreenTextDefaultText = "Win+Alt+O";

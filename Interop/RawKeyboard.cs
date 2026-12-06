@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace DynamicIsland.Interop;
 
 /// <summary>
-/// Raw Input клавиатуры (TV-46) для Caps/Num Lock: окно пилюли получает WM_INPUT (RIDEV_INPUTSINK — и в фоне).
+/// Raw Input клавиатуры для Caps/Num Lock: окно пилюли получает WM_INPUT (RIDEV_INPUTSINK — и в фоне).
 /// Это не хук: чужой ввод не задерживаем и не меняем. Из события читаем только код клавиши и «отпущена ли»;
 /// ни символы, ни устройство не сохраняем.
 /// </summary>

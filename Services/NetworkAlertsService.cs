@@ -7,7 +7,7 @@ using DynamicIsland.Core;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// Сеть пропала/появилась (TV-47). Только событие NetworkChange.NetworkAvailabilityChanged; одноразовый таймер-дебаунс
+/// Сеть пропала/появилась. Только событие NetworkChange.NetworkAvailabilityChanged; одноразовый таймер-дебаунс
 /// заводится ТОЛЬКО после события (в простое таймера нет). Содержимое трафика и имена сетей не читаем.
 /// Создавать и Dispose в UI-потоке.
 /// </summary>

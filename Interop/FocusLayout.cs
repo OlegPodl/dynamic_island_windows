@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace DynamicIsland.Interop;
 
 /// <summary>
-/// Раскладка окна, где сейчас ввод (TV-65): поток окна с фокусом клавиатуры (GetGUIThreadInfo), а не окна верхнего уровня —
+/// Раскладка окна, где сейчас ввод: поток окна с фокусом клавиатуры (GetGUIThreadInfo), а не окна верхнего уровня —
 /// в новом Блокноте и других составных окнах ввод живёт в другом потоке. Три системных вызова, без хуков клавиатуры.
 /// </summary>
 internal static class FocusLayout
@@ -27,7 +27,7 @@ internal static class FocusLayout
     [DllImport("user32.dll")] private static extern IntPtr GetKeyboardLayout(uint thread);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, System.Text.StringBuilder sb, int n);
 
-    /// <summary>HKL окна ввода и класс окна переднего плана (TV-78: окнам оболочки не верим); HKL 0 — окна в фокусе нет.</summary>
+    /// <summary>HKL окна ввода и класс окна переднего плана (окнам оболочки не верим); HKL 0 — окна в фокусе нет.</summary>
     public static DynamicIsland.Core.LayoutSample Current()
     {
         var fg = GetForegroundWindow();
@@ -49,12 +49,12 @@ internal static class FocusLayout
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern bool GetSystemFlag(uint action, uint param, out int value, uint winIni);
 
     /// <summary>
-    /// TV-82: «своя раскладка у каждого окна» (параметры ввода Windows). false — один язык на все приложения (по умолчанию);
+    /// «своя раскладка у каждого окна» (параметры ввода Windows). false — один язык на все приложения (по умолчанию);
     /// так же считаем, если спросить не удалось.
     /// </summary>
     internal static bool PerWindowInput() => GetSystemFlag(SPI_GETTHREADLOCALINPUTSETTINGS, 0, out int on, 0) && on != 0;
 
-    /// <summary>TV-82: для строки журнала — имя процесса окна и класс окна с фокусом.</summary>
+    /// <summary>для строки журнала — имя процесса окна и класс окна с фокусом.</summary>
     public static DynamicIsland.Core.LayoutOrigin Origin(DynamicIsland.Core.LayoutSample s) =>
         new(SameOwner(s) ? ProcessName(s.ProcessId) : null, s.FocusWindow == IntPtr.Zero ? null : ClassOf(s.FocusWindow));
 

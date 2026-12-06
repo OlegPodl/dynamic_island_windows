@@ -5,7 +5,7 @@ using DynamicIsland.Core;
 namespace DynamicIsland.Interop;
 
 /// <summary>
-/// Пипетка (TV-68): цвет пикселя экрана. Один GetPixel по экранному DC на вызов — ни таймеров, ни хуков, ни снимков экрана.
+/// Пипетка: цвет пикселя экрана. Один GetPixel по экранному DC на вызов — ни таймеров, ни хуков, ни снимков экрана.
 /// Координаты — физические пиксели (процесс PerMonitorV2, GetCursorPos отдаёт их же).
 /// </summary>
 public static class ScreenPixel

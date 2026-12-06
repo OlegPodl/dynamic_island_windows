@@ -19,7 +19,7 @@ public static class AnimationPolicy
         state == ClaudeState.Working && layerVisible && !dormant;
 
     /// <summary>
-    /// Бегущая строка крутится постоянно, пока виден свёрнутый плеер (решение владельца, TV-21).
+    /// Бегущая строка крутится постоянно, пока виден свёрнутый плеер (по замыслу).
     /// Во сне стоит; остановка всегда возвращает строку в начало, после пробуждения она стартует заново.
     /// </summary>
     public static bool MarqueeRuns(bool mediaLayerVisible, bool dormant) => mediaLayerVisible && !dormant;

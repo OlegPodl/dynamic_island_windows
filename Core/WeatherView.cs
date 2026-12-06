@@ -2,7 +2,7 @@ using System;
 
 namespace DynamicIsland.Core;
 
-/// <summary>TV-67ui: показ погоды (чистые функции — покрыты тестами).</summary>
+/// <summary>показ погоды (чистые функции — покрыты тестами).</summary>
 public static class WeatherView
 {
     /// <summary>Шрифт значков: монохромные символы погоды есть в Segoe UI Symbol (цветные эмодзи WPF не рисует).</summary>

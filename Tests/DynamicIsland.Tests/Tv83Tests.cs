@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-83: выбор цвета в настройках — тема пилюли (текст + фон); применяется сразу; обложка (TV-25) главнее.</summary>
+/// <summary>выбор цвета в настройках — тема пилюли (текст + фон); применяется сразу; обложка главнее.</summary>
 public class Tv83Tests
 {
     private static string Root([CallerFilePath] string here = "") =>

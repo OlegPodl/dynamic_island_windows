@@ -4,7 +4,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-21: индикатор Claude в медиа-слое и бегущая строка без «зависания» на середине.</summary>
+/// <summary>индикатор Claude в медиа-слое и бегущая строка без «зависания» на середине.</summary>
 public class AnimationPolicyTests
 {
     [Theory]

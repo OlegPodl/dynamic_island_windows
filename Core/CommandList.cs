@@ -10,7 +10,7 @@ namespace DynamicIsland.Core;
 /// <summary>Одна разрешённая команда быстрого запуска. Path — уже проверенный абсолютный путь к .exe.</summary>
 public sealed record LaunchStep(string ExePath, IReadOnlyList<string> Args);
 
-/// <summary>Команда: один или несколько шагов (TV-58). Конструктор с ExePath/Args — запись из одного шага.</summary>
+/// <summary>Команда: один или несколько шагов. Конструктор с ExePath/Args — запись из одного шага.</summary>
 public sealed record LaunchCommand(string Id, string Title, IReadOnlyList<LaunchStep> Steps)
 {
     public LaunchCommand(string id, string title, string exePath, IReadOnlyList<string> args)
@@ -21,7 +21,7 @@ public sealed record LaunchCommand(string Id, string Title, IReadOnlyList<Launch
 }
 
 /// <summary>
-/// Список команд для быстрого запуска (TV-28) из commands.json рядом с settings.json.
+/// Список команд для быстрого запуска из commands.json рядом с settings.json.
 /// Запускается только запись из списка и только по id: произвольной строки приложение не принимает.
 /// Все проверки здесь — чистая логика (диск и ярлыки подставляются), покрыта тестами.
 /// Честная граница: файл правит сам пользователь, и любой процесс того же пользователя может его

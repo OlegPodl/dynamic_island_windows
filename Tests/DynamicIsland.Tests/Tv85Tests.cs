@@ -12,7 +12,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-85: распознавание текста с области экрана. Экран в тестах не снимаем — кадр рисуем сами.</summary>
+/// <summary>распознавание текста с области экрана. Экран в тестах не снимаем — кадр рисуем сами.</summary>
 [Collection("ocr")] // счётчик ReleaseMemory общий: распознающие тесты не параллелим
 public class Tv85Tests
 {
@@ -135,7 +135,7 @@ public class Tv85Tests
     }
 }
 
-/// <summary>TV-85: второй проход английским — «banana» русский движок читает как «Ьапапа».</summary>
+/// <summary>второй проход английским — «banana» русский движок читает как «Ьапапа».</summary>
 [Collection("ocr")]
 public class Tv85LatinPassTests
 {

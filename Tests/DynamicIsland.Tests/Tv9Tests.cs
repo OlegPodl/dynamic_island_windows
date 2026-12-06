@@ -10,7 +10,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>Тесты на время: не параллельно с остальными (pentester T1 — флаки под нагрузкой xUnit).</summary>
+/// <summary>Тесты на время: не параллельно с остальными (флаки под нагрузкой xUnit).</summary>
 [CollectionDefinition(nameof(TimingSensitive), DisableParallelization = true)]
 public sealed class TimingSensitive { }
 
@@ -45,7 +45,7 @@ public class LogMutexTests
         try
         {
             // Меряем только сам Log.Write (не запуск Task.Run в пуле); верхняя граница с запасом под нагрузкой,
-            // но заметно ниже прежних 2 с ожидания — мутант «ждать 2 с» её не проходит
+            // но заметно ниже прежних 2 с ожидания — вариант «ждать 2 с» её не проходит
             long elapsed = await Task.Run(() =>
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();

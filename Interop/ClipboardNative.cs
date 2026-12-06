@@ -6,7 +6,7 @@ using DynamicIsland.Core;
 namespace DynamicIsland.Interop;
 
 /// <summary>
-/// Буфер обмена напрямую через Win32 (TV-41): слушатель WM_CLIPBOARDUPDATE, чтение текста, запись текста.
+/// Буфер обмена напрямую через Win32: слушатель WM_CLIPBOARDUPDATE, чтение текста, запись текста.
 /// Читаем только CF_UNICODETEXT и только если владелец копии не просил не запоминать её.
 /// </summary>
 internal static class ClipboardNative

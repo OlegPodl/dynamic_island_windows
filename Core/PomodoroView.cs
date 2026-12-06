@@ -2,7 +2,7 @@ using System;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Минуты работы и перерыва Pomodoro в настройках (TV-56): пределы, шаг кнопок «−/+», перевод в TimeSpan.</summary>
+/// <summary>Минуты работы и перерыва Pomodoro в настройках: пределы, шаг кнопок «−/+», перевод в TimeSpan.</summary>
 public static class PomodoroLimits
 {
     public const int MinMinutes = 1, MaxMinutes = 180;

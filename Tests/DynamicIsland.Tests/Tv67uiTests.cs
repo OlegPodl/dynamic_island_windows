@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>TV-67ui: погода в свёрнутой пилюле и хабе, галочка и запасные координаты в настройках.</summary>
+/// <summary>погода в свёрнутой пилюле и хабе, галочка и запасные координаты в настройках.</summary>
 public class Tv67uiTests
 {
     private static string Root([CallerFilePath] string here = "") =>

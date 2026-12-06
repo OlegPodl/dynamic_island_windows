@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Строка «наушники и заряд» для главного экрана (TV-42ui). Чистая функция — покрыта тестами.</summary>
+/// <summary>Строка «наушники и заряд» для главного экрана. Чистая функция — покрыта тестами.</summary>
 public static class BtView
 {
     public const int MaxDevices = 2, MaxNameLength = 14;
@@ -20,7 +20,7 @@ public static class BtView
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
-    /// <summary>Самый низкий заряд среди устройств с известным процентом: «45%» для плитки хаба (TV-52). null — показывать нечего.</summary>
+    /// <summary>Самый низкий заряд среди устройств с известным процентом: «45%» для плитки хаба. null — показывать нечего.</summary>
     public static string? Lowest(IReadOnlyList<BtDevice> devices)
     {
         int? min = null;

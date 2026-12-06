@@ -6,7 +6,7 @@ using DynamicIsland.Services;
 
 namespace DynamicIsland.UI;
 
-// TV-30ui: живая миниатюра PiP браузера под пилюлей. Хост создаётся только пока PiP есть; таймеров опроса нет —
+// живая миниатюра PiP браузера под пилюлей. Хост создаётся только пока PiP есть; таймеров опроса нет —
 // всё по событиям PipWatcher (WinEvent), перерисовку миниатюры делает DWM.
 public partial class IslandWindow
 {
@@ -38,7 +38,7 @@ public partial class IslandWindow
         if (want && _pip != null && src != _pipHandled)
         {
             _pipHandled = src;
-            _pip.Hide(); // TV-34: настоящее окно за экран, видео — миниатюрой в пилюле
+            _pip.Hide(); // настоящее окно за экран, видео — миниатюрой в пилюле
         }
         want &= _pip != null && _pip.IsHidden;
         if (!want)

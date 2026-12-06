@@ -7,7 +7,7 @@ using DynamicIsland.Core;
 namespace DynamicIsland.Interop;
 
 /// <summary>
-/// TV-53: громкость приложения текущего медиа-сеанса через аудиосессии WASAPI (ISimpleAudioVolume).
+/// громкость приложения текущего медиа-сеанса через аудиосессии WASAPI (ISimpleAudioVolume).
 /// Приложение задаётся SMTC SourceAppUserModelId; у браузеров звук в дочернем процессе — сопоставление по цепочке родителей
 /// и package family (см. AppVolumeMatch). Подписка на события сессий без опроса; в простое работы нет.
 /// Вызывать из одного потока (UI); события приходят из потока COM.
