@@ -468,12 +468,7 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        var mods = HotkeyModifiers.None;
-        var km = Keyboard.Modifiers;
-        if (km.HasFlag(ModifierKeys.Control)) mods |= HotkeyModifiers.Ctrl;
-        if (km.HasFlag(ModifierKeys.Alt)) mods |= HotkeyModifiers.Alt;
-        if (km.HasFlag(ModifierKeys.Shift)) mods |= HotkeyModifiers.Shift;
-        if (km.HasFlag(ModifierKeys.Windows)) mods |= HotkeyModifiers.Win;
+        var mods = PressedModifiers(Keyboard.Modifiers, Keyboard.IsKeyDown);
 
         if (IsModifierKey(key))
         {
@@ -520,6 +515,17 @@ public partial class SettingsWindow : Window
 
     private void ShowCaptureError(string message) =>
         ShowStatus(_capturingText ? TextHotkeyStatus : HotkeyStatus, message, error: true);
+
+    /// <summary>Зажатые модификаторы. Win в Keyboard.Modifiers WPF не сообщает — спрашиваем сами клавиши.</summary>
+    internal static HotkeyModifiers PressedModifiers(ModifierKeys km, Func<Key, bool> isDown)
+    {
+        var mods = HotkeyModifiers.None;
+        if (km.HasFlag(ModifierKeys.Control)) mods |= HotkeyModifiers.Ctrl;
+        if (km.HasFlag(ModifierKeys.Alt)) mods |= HotkeyModifiers.Alt;
+        if (km.HasFlag(ModifierKeys.Shift)) mods |= HotkeyModifiers.Shift;
+        if (km.HasFlag(ModifierKeys.Windows) || isDown(Key.LWin) || isDown(Key.RWin)) mods |= HotkeyModifiers.Win;
+        return mods;
+    }
 
     private static bool IsModifierKey(Key k) => k is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
         or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;
