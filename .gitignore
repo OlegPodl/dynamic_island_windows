@@ -7,6 +7,6 @@ publish/
 log.txt
 
 # debug output
-diag/*.txt
-tools/uia-out*.txt
-.team/sessions/
+diag/
+tools/
+.team/
