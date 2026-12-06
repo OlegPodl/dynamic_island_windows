@@ -171,6 +171,22 @@ public class Tv85LatinPassTests
     public void ImplausibleEnglish_Kept(string ru, string en) => Assert.Equal(ru + " file", Merge(new[] { ru, "file" }, new[] { en, "file" }));
 
     [Fact]
+    public void LatinCapitalI_ForL_Replaced() => Assert.Equal("lazy dog", Merge(new[] { "Iazy", "dog" }, new[] { "lazy", "dog" }));
+
+    [Fact]
+    public void LookalikesWithDigit_Replaced() => Assert.Equal("example", Merge(new[] { "ехатр1е" }, new[] { "example" }));
+
+    [Fact]
+    public void RealWordWithI_Kept() => Assert.Equal("Image", Merge(new[] { "Image" }, new[] { "Image" }));
+
+    [Fact]
+    public void SecondPass_ForIlAndDigit()
+    {
+        Assert.True(ScreenTextRules.NeedsLatinPass(new[] { Line(0, "Iazy") }));
+        Assert.True(ScreenTextRules.NeedsLatinPass(new[] { Line(0, "ехатр1е") }));
+    }
+
+    [Fact]
     public void OtherPlace_Kept()
     {
         var ru = new[] { Line(0, "Ьапапа") };

@@ -58,11 +58,17 @@ public static class ScreenTextRules
     /// </summary>
     public static bool IsSuspect(string word, IReadOnlyList<OcrToken> line)
     {
+        if (LatinIl(word)) return true;
         if (word.Count(char.IsLetter) < 2 || !OnlyLookalikes(word)) return false;
+        if (word.Any(char.IsDigit)) return true; // «ехатр1е»: двойники и цифра вместо «l»
         if (word[0] is 'ь' or 'Ь' || word.Any(IsLatin)) return true;
         return line.Any(t => t.Text.Count(IsLatin) >= 2 && !t.Text.Any(IsCyrillic))
             && !line.Any(t => t.Text.Any(IsCyrillic) && !OnlyLookalikes(t.Text));
     }
+
+    /// <summary>Латинское слово с заглавной I перед строчной («Iazy» вместо «lazy»): l и I в шрифте неразличимы.</summary>
+    private static bool LatinIl(string w) =>
+        w.Length >= 3 && w.All(IsLatin) && Enumerable.Range(0, w.Length - 1).Any(i => w[i] == 'I' && char.IsLower(w[i + 1]));
 
     public static bool NeedsLatinPass(IReadOnlyList<IReadOnlyList<OcrToken>> lines) =>
         lines.Any(l => l.Any(t => IsSuspect(t.Text, l)));
@@ -87,11 +93,11 @@ public static class ScreenTextRules
     private static bool Plausible(string russian, string english)
     {
         if (!english.Any(IsLatin) || english.Any(c => char.IsDigit(c) || (char.IsLetter(c) && !IsLatin(c)))) return false;
-        var a = russian.Where(char.IsLetter).ToArray();
+        var a = russian.Where(c => char.IsLetter(c) || c is '0' or '1').ToArray();
         var b = english.Where(char.IsLetter).ToArray();
         if (a.Length != b.Length) return false;
         for (int i = 0; i < a.Length; i++)
-            if (a[i] is not ('ь' or 'Ь') && char.IsUpper(a[i]) != char.IsUpper(b[i])) return false;
+            if (a[i] is not ('ь' or 'Ь' or 'I' or 'l' or '0' or '1') && char.IsUpper(a[i]) != char.IsUpper(b[i])) return false;
         return true;
     }
 
