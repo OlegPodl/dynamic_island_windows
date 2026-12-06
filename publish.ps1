@@ -1,6 +1,6 @@
 ﻿# Собирает Dynamic Island в один exe в папке publish.
 # Запуск: powershell -ExecutionPolicy Bypass -File .\publish.ps1
-#   -SelfContained — включить .NET внутрь exe (работает без установленного .NET 8, но весит ~70 МБ)
+#   -SelfContained — включить .NET внутрь exe (работает без установленного .NET 8, но весит ~170 МБ в exe, в zip около 70)
 #   -Register      — сразу привязать пакет (доступ к уведомлениям) к папке publish
 
 param(
@@ -20,7 +20,7 @@ $sc = if ($SelfContained) { 'true' } else { 'false' }
 dotnet publish (Join-Path $PSScriptRoot 'DynamicIsland.csproj') -c Release -r win-x64 --self-contained $sc `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=$sc `
+    -p:EnableCompressionInSingleFile=false `
     -p:DebugType=None `
     -o $out
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -30,7 +30,8 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # инструмента Claude. ClaudeHooksInstaller берёт DynamicIsland.Hook.exe, если он лежит рядом с exe.
 dotnet publish (Join-Path $PSScriptRoot 'Hook\DynamicIsland.Hook.csproj') -c Release -r win-x64 --self-contained $sc `
     -p:PublishSingleFile=true `
-    -p:EnableCompressionInSingleFile=$sc `
+    -p:EnableCompressionInSingleFile=false `
+    -p:PublishTrimmed=$sc `
     -p:DebugType=None `
     -o $out
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

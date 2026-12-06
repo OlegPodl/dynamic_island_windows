@@ -2,9 +2,11 @@
 # Нужен включённый режим разработчика (Параметры → Система → Для разработчиков).
 # Запуск: powershell -ExecutionPolicy Bypass -File .\register-package.ps1
 # Для опубликованной сборки: .\register-package.ps1 -ExeDir .\publish
+# Из распакованного релиза (exe лежит рядом со скриптом) параметры не нужны.
 
 param(
-    [string]$ExeDir = (Join-Path $PSScriptRoot 'bin\Debug\net8.0-windows10.0.19041.0')
+    # Рядом со скриптом лежит DynamicIsland.exe (распакованный релиз) — берём эту папку, иначе сборка из исходников
+    [string]$ExeDir = $(if (Test-Path (Join-Path $PSScriptRoot 'DynamicIsland.exe')) { $PSScriptRoot } else { Join-Path $PSScriptRoot 'bin\Debug\net8.0-windows10.0.19041.0' })
 )
 
 $ErrorActionPreference = 'Stop'

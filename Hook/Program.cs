@@ -34,7 +34,7 @@ internal static class Program
                 var hwnd = GetParentConsoleWindow();
                 if (hwnd != 0) msg["hwnd"] = hwnd;
                 var pids = new JsonArray();
-                foreach (var pid in GetAncestors()) pids.Add(pid);
+                foreach (var pid in GetAncestors()) { JsonNode? n = JsonValue.Create(pid); pids.Add(n); }
                 msg["pids"] = pids;
             }
             catch { }
