@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DynamicIsland.Tests;
 
-/// <summary>Ряд инструментов хаба (8-9 плиток): подписи не обрезаются — узкие поля и Viewbox DownOnly.</summary>
+/// <summary>Инструменты хаба (страница 2, 5 в ряд): подписи не обрезаются — узкие поля и Viewbox DownOnly.</summary>
 public class HubToolRowTests
 {
     private static string Root([CallerFilePath] string here = "") =>
@@ -36,12 +36,12 @@ public class HubToolRowTests
     public void EveryLabel_ShrinksInsteadOfClipping()
     {
         var row = Row();
-        var labels = Regex.Matches(row, "<TextBlock [^>]*FontSize=\"10\"[^>]*/>");
+        var labels = Regex.Matches(row, "<TextBlock [^>]*FontSize=\"12\"[^>]*/>");
         Assert.True(labels.Count >= 8, $"подписей {labels.Count}");
         foreach (Match m in labels)
         {
             var before = row[..m.Index];
-            Assert.EndsWith("<Viewbox StretchDirection=\"DownOnly\" Margin=\"0,3,0,0\" HorizontalAlignment=\"Center\">", before);
+            Assert.EndsWith("<Viewbox StretchDirection=\"DownOnly\" Margin=\"0,6,0,0\" HorizontalAlignment=\"Center\">", before);
         }
     }
 }

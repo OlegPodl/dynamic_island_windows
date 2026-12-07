@@ -16,6 +16,7 @@ public partial class IslandWindow
     private const double CommandRowHeight = 44;
     private const int CommandMaxRows = 6;
     private PomodoroTimer? _pomodoro;
+    private readonly HubPager _hubPager = new();
 
     private void AttachHub()
     {
@@ -38,9 +39,47 @@ public partial class IslandWindow
 
     private bool HubPipActive => _pipHost is { IsClosing: false };
 
-    /// <summary>Размер хаба: с широкой плиткой плеера, когда слот A занят PiP, а музыка играет.</summary>
+    /// <summary>Размер хаба: с широкой плиткой плеера, когда слот A занят PiP, а музыка играет (она на главной странице).</summary>
     private Size HubSize() =>
-        new(HubBaseSize.Width, HubBaseSize.Height + (HubWideTile.Visibility == Visibility.Visible ? HubWideRowHeight : 0));
+        new(HubBaseSize.Width, HubBaseSize.Height
+            + (_hubPager.Page == 0 && HubWideTile.Visibility == Visibility.Visible ? HubWideRowHeight : 0));
+
+    // ---------- страницы хаба ----------
+
+    /// <summary>Показать текущую страницу хаба: видимость страниц, стрелки, точки. Без анимаций и таймеров.</summary>
+    private void ApplyHubPage()
+    {
+        int page = _hubPager.Page;
+        HubMainPage.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
+        HubToolsPage.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
+        HubPagePrev.IsEnabled = _hubPager.CanPrev;
+        HubPageNext.IsEnabled = _hubPager.CanNext;
+        HubPageDot1.Opacity = page == 0 ? 1 : 0.35;
+        HubPageDot2.Opacity = page == 1 ? 1 : 0.35;
+    }
+
+    private void HubPagePrev_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true; // клик не должен дойти до самой пилюли
+        if (_hubPager.Prev()) OnHubPageChanged();
+    }
+
+    private void HubPageNext_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (_hubPager.Next()) OnHubPageChanged();
+    }
+
+    private void OnHubPageChanged()
+    {
+        try
+        {
+            ApplyHubPage();
+            AnimateTo(HubSize()); // широкая плитка плеера живёт только на главной
+            if (_pipHost != null) RelayoutPip(); // миниатюра PiP — в слоте A на главной, иначе под пилюлей
+        }
+        catch (Exception ex) { Log.Write($"hub page failed: {ex.Message}"); }
+    }
 
     /// <summary>
     /// Слот A: плеер; если активен PiP — миниатюра PiP (окно поверх слота), а плеер уходит в широкую плитку под рядами.
@@ -219,7 +258,7 @@ public partial class IslandWindow
     /// <summary>Прямоугольник слота A в пикселях экрана; null — хаб не на экране или ещё без раскладки.</summary>
     private PxRect? HubSlotRect()
     {
-        if (_currentLayer != HubLayer || HubSlotA.ActualWidth <= 0 || HubSlotA.ActualHeight <= 0) return null;
+        if (_currentLayer != HubLayer || _hubPager.Page != 0 || HubSlotA.ActualWidth <= 0 || HubSlotA.ActualHeight <= 0) return null;
         var tl = HubSlotA.PointToScreen(new Point(0, 0));
         var br = HubSlotA.PointToScreen(new Point(HubSlotA.ActualWidth, HubSlotA.ActualHeight));
         return new PxRect((int)Math.Round(tl.X), (int)Math.Round(tl.Y), (int)Math.Round(br.X - tl.X), (int)Math.Round(br.Y - tl.Y));

@@ -25,7 +25,7 @@ public partial class IslandWindow : Window
 
     private static readonly Size CompactSize = new(330, 34);
     private static readonly Size CompactMediaSize = new(300, 34);
-    private static readonly Size HubBaseSize = new(548, 248);   // хаб: 3 ряда плиток
+    private static readonly Size HubBaseSize = new(548, 248);   // хаб: 2 ряда плиток (страница) + полоса листания
     private const double HubWideRowHeight = 72;                 // широкая плитка плеера под рядами, когда слот A занят PiP
     private const int MediaListMaxRows = 3;
     private const double MediaListRowHeight = 60;
@@ -1030,6 +1030,7 @@ public partial class IslandWindow : Window
     {
         _state = IslandState.Compact;
         _screens.Reset();
+        _hubPager.Reset(); // раскрылась снова — с главной страницы
         _clockTimer.Stop();
         if (IsMusicPlaying)
         {
@@ -1104,6 +1105,7 @@ public partial class IslandWindow : Window
         UpdateClock();
         UpdateBt(); // заряд: при показе хаба и по событию сервиса, не на каждом тике часов
         ApplyHubSlots();
+        ApplyHubPage();
         _clockTimer.Start();
         ShowLayer(HubLayer);
         AnimateTo(HubSize());
