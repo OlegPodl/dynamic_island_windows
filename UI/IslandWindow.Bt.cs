@@ -25,6 +25,13 @@ public partial class IslandWindow
 
     private void UpdateBt()
     {
+        bool was = HubBtTile.Visibility == Visibility.Visible;
+        UpdateBtTile();
+        if (was != (HubBtTile.Visibility == Visibility.Visible)) ReflowMainTiles(); // скрытая плитка не занимает ячейку на главной
+    }
+
+    private void UpdateBtTile()
+    {
         var text = _bt == null ? null : BtView.Lowest(_bt.Devices);
         if (text == null) { HubBtTile.Visibility = Visibility.Collapsed; return; }
         if (BtText.Text != text) BtText.Text = text;

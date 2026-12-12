@@ -60,5 +60,20 @@ public sealed class HubTileLayout
         return true;
     }
 
+    /// <summary>
+    /// Ячейка главной для каждого из её мест: видимые плитки идут подряд с первой ячейки, скрытые (нет устройства) —
+    /// в конец, чтобы пустая ячейка не оставалась посреди страницы.
+    /// </summary>
+    public static int[] MainCellsFor(IReadOnlyList<bool> visible)
+    {
+        var cells = new int[MainSlots];
+        int next = 0;
+        for (int i = 0; i < MainSlots; i++)
+            if (i < visible.Count && visible[i]) cells[i] = next++;
+        for (int i = 0; i < MainSlots; i++)
+            if (!(i < visible.Count && visible[i])) cells[i] = next++;
+        return cells;
+    }
+
     public bool IsDefault => _order.SequenceEqual(DefaultOrder);
 }

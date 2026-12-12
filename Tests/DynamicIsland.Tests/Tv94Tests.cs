@@ -150,4 +150,29 @@ public class Tv94Tests
         Assert.Contains("if (_layoutDirty && _settings != null)", c);
         Assert.Contains("_tileLayout.IsDefault ? null", c);
     }
+
+    [Fact]
+    public void MainCells_HiddenTileDoesNotLeaveGap()
+    {
+        // все видны — ячейки по порядку
+        Assert.Equal(new[] { 0, 1, 2, 3 }, HubTileLayout.MainCellsFor(new[] { true, true, true, true }));
+        // скрыта вторая — остальные смыкаются, она уходит в конец
+        Assert.Equal(new[] { 0, 3, 1, 2 }, HubTileLayout.MainCellsFor(new[] { true, false, true, true }));
+        // скрыта первая
+        Assert.Equal(new[] { 3, 0, 1, 2 }, HubTileLayout.MainCellsFor(new[] { false, true, true, true }));
+        // скрыты две
+        Assert.Equal(new[] { 0, 2, 3, 1 }, HubTileLayout.MainCellsFor(new[] { true, false, false, true }));
+        // каждая ячейка занята ровно раз
+        Assert.Equal(new[] { 0, 1, 2, 3 }, HubTileLayout.MainCellsFor(new[] { false, false, false, false }).OrderBy(x => x));
+    }
+
+    [Fact]
+    public void Code_BtVisibilityChangeReflowsMainPage()
+    {
+        var bt = Src("UI", "IslandWindow.Bt.cs");
+        Assert.Contains("ReflowMainTiles();", bt);
+        var c = Src("UI", "IslandWindow.HubEdit.cs");
+        Assert.Contains("HubTileLayout.MainCellsFor(", c);
+        Assert.Contains("el.Visibility == Visibility.Visible", c);
+    }
 }

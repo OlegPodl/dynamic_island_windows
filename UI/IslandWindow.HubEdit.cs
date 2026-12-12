@@ -56,17 +56,24 @@ public partial class IslandWindow
         foreach (var el in TileById.Values)
             (VisualTreeHelper.GetParent(el) as Panel)?.Children.Remove(el);
 
-        int i = 0;
         foreach (var id in _tileLayout.Page(0))
-        {
-            var el = TileById[id];
-            Grid.SetRow(el, MainCells[i].Row);
-            Grid.SetColumn(el, MainCells[i].Col);
-            HubMainPage.Children.Add(el);
-            i++;
-        }
+            HubMainPage.Children.Add(TileById[id]);
         foreach (var id in _tileLayout.Page(1))
             HubToolsPage.Children.Add(TileById[id]);
+        ReflowMainTiles();
+    }
+
+    /// <summary>Расставить плитки главной по ячейкам: скрытые не занимают места, видимые смыкаются.</summary>
+    private void ReflowMainTiles()
+    {
+        var els = _tileLayout.Page(0).Select(id => TileById[id]).ToList();
+        var cells = HubTileLayout.MainCellsFor(els.Select(el => el.Visibility == Visibility.Visible).ToList());
+        for (int i = 0; i < els.Count; i++)
+        {
+            Grid.SetRow(els[i], MainCells[cells[i]].Row);
+            Grid.SetColumn(els[i], MainCells[cells[i]].Col);
+        }
+        RefreshHubEdit();
     }
 
     private void HubEdit_Click(object sender, RoutedEventArgs e)
