@@ -658,6 +658,31 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE720;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="MicHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                MinWidth="120" Click="MicHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                AutomationProperties.Name="Сочетание клавиш: микрофон вкл/выкл" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Микрофон вкл/выкл" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="MicHotkeyHint" Style="{StaticResource Caption}"
+                                       Text="Выключить или включить микрофон по умолчанию" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock x:Name="MicHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="MicHotkeyResetButton" Content="Вернуть Win+Alt+U" Style="{StaticResource LinkButton}"
+                                Click="MicHotkeyReset_Click" Margin="0,0,16,0" />
+                        <Button x:Name="MicHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                Click="MicHotkeyOff_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="AutoStartBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                           Checked="AutoStart_Changed" Unchecked="AutoStart_Changed"

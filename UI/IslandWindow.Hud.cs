@@ -17,6 +17,7 @@ public partial class IslandWindow
     {
         _hudService = hud;
         hud.Shown += OnHud;
+        AttachMic(hud);
     }
 
     // клик по пилюле, пока показан HUD громкости = вкл/выкл звук. HUD обновится по событию Shown (без таймеров).

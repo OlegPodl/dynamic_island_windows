@@ -429,31 +429,36 @@ public partial class SettingsWindow : Window
 
     // ---------- горячая клавиша ----------
 
-    private void HotkeyButton_Click(object sender, RoutedEventArgs e)
-    {
-        BeginCapture(text: false);
-    }
+    private void HotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(HotkeySlot.Toggle);
 
-    private void TextHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(text: true);
+    private void TextHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(HotkeySlot.Text);
 
-    private bool _capturingText; // какое сочетание ловим: «текст с экрана» или «скрыть пилюлю»
+    private void MicHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(HotkeySlot.Mic);
 
-    private Button CaptureButton => _capturingText ? TextHotkeyButton : HotkeyButton;
+    private HotkeySlot _capturingSlot; // какое сочетание ловим: «скрыть пилюлю», «текст с экрана» или «микрофон»
 
-    private void BeginCapture(bool text)
+    private Button CaptureButton => ButtonOf(_capturingSlot);
+
+    private Button ButtonOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyButton, HotkeySlot.Mic => MicHotkeyButton, _ => HotkeyButton };
+
+    private TextBlock HintOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyHint, HotkeySlot.Mic => MicHotkeyHint, _ => HotkeyHint };
+
+    private TextBlock StatusOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyStatus, HotkeySlot.Mic => MicHotkeyStatus, _ => HotkeyStatus };
+
+    private void BeginCapture(HotkeySlot slot)
     {
         if (_capturing)
         {
-            bool same = _capturingText == text;
+            bool same = _capturingSlot == slot;
             EndCapture();
             if (same) return;
         }
         _capturing = true;
-        _capturingText = text;
+        _capturingSlot = slot;
         App.SuspendHotkey(); // иначе Windows перехватит текущее сочетание и окно его не увидит
         CaptureButton.Content = "Нажмите…";
-        (text ? TextHotkeyHint : HotkeyHint).Text = "Сочетание с Ctrl, Alt или Win. Esc — отмена";
-        (text ? TextHotkeyStatus : HotkeyStatus).Visibility = Visibility.Collapsed;
+        HintOf(slot).Text = "Сочетание с Ctrl, Alt или Win. Esc — отмена";
+        StatusOf(slot).Visibility = Visibility.Collapsed;
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -491,30 +496,31 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        if (TakenByOther(gesture, _capturingText)) return; // ловим дальше
+        if (TakenByOther(gesture, _capturingSlot)) return; // ловим дальше
         _capturing = false;
-        Assign(_capturingText, gesture);
+        Assign(_capturingSlot, gesture);
     }
 
     /// <summary>Одно сочетание на два действия не назначить: Windows отдала бы его только первому.</summary>
-    private bool TakenByOther(HotkeyGesture gesture, bool text)
+    private bool TakenByOther(HotkeyGesture gesture, HotkeySlot slot)
     {
-        if (HotkeyGesture.Parse(text ? _settings.ToggleHotkey : _settings.ScreenTextHotkey) != gesture) return false;
-        var other = text ? "Скрыть или показать пилюлю" : "Текст с экрана";
-        ShowStatus(text ? TextHotkeyStatus : HotkeyStatus, $"{gesture} уже назначено на «{other}» — выберите другое", error: true);
+        var other = HotkeyConflict.Find(slot, gesture, _settings.ToggleHotkey, _settings.ScreenTextHotkey, _settings.MicMuteHotkey);
+        if (other == null) return false;
+        ShowStatus(StatusOf(slot), $"{gesture} уже назначено на «{other}» — выберите другое", error: true);
         return true;
     }
 
-    private void Assign(bool text, HotkeyGesture? gesture)
+    private void Assign(HotkeySlot slot, HotkeyGesture? gesture)
     {
-        if (text) App.SetTextHotkey(gesture);
+        if (slot == HotkeySlot.Text) App.SetTextHotkey(gesture);
+        else if (slot == HotkeySlot.Mic) App.SetMicHotkey(gesture);
         else App.SetHotkey(gesture);
-        App.ResumeHotkey(); // второе сочетание было снято на время ввода
+        App.ResumeHotkey(); // остальные сочетания были сняты на время ввода
         UpdateHotkeyView();
     }
 
     private void ShowCaptureError(string message) =>
-        ShowStatus(_capturingText ? TextHotkeyStatus : HotkeyStatus, message, error: true);
+        ShowStatus(StatusOf(_capturingSlot), message, error: true);
 
     /// <summary>Зажатые модификаторы. Win в Keyboard.Modifiers WPF не сообщает — спрашиваем сами клавиши.</summary>
     internal static HotkeyModifiers PressedModifiers(ModifierKeys km, Func<Key, bool> isDown)
@@ -537,24 +543,28 @@ public partial class SettingsWindow : Window
         UpdateHotkeyView();
     }
 
-    private void HotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(text: false, HotkeyGesture.Default);
+    private void HotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.Toggle, HotkeyGesture.Default);
 
-    private void TextHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(text: true, HotkeyGesture.ScreenTextDefault);
+    private void TextHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.Text, HotkeyGesture.ScreenTextDefault);
 
-    private void Reset(bool text, HotkeyGesture gesture)
+    private void MicHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.Mic, HotkeyGesture.MicMuteDefault);
+
+    private void Reset(HotkeySlot slot, HotkeyGesture gesture)
     {
         if (_capturing) EndCapture();
-        if (!TakenByOther(gesture, text)) Assign(text, gesture);
+        if (!TakenByOther(gesture, slot)) Assign(slot, gesture);
     }
 
-    private void HotkeyOff_Click(object sender, RoutedEventArgs e) => Off(text: false);
+    private void HotkeyOff_Click(object sender, RoutedEventArgs e) => Off(HotkeySlot.Toggle);
 
-    private void TextHotkeyOff_Click(object sender, RoutedEventArgs e) => Off(text: true);
+    private void TextHotkeyOff_Click(object sender, RoutedEventArgs e) => Off(HotkeySlot.Text);
 
-    private void Off(bool text)
+    private void MicHotkeyOff_Click(object sender, RoutedEventArgs e) => Off(HotkeySlot.Mic);
+
+    private void Off(HotkeySlot slot)
     {
         if (_capturing) EndCapture();
-        Assign(text, null);
+        Assign(slot, null);
     }
 
     /// <summary>Кнопки показывают сохранённые сочетания; ниже — работают ли они сейчас.</summary>
@@ -562,12 +572,16 @@ public partial class SettingsWindow : Window
     {
         HotkeyHint.Text = "Нажмите кнопку справа, затем нужное сочетание";
         TextHotkeyHint.Text = "Выделить область и скопировать текст";
+        MicHotkeyHint.Text = "Выключить или включить микрофон по умолчанию";
         ShowHotkey(HotkeyGesture.Parse(_settings.ToggleHotkey), HotkeyGesture.Default, App.CurrentHotkey, App.HotkeyError,
             HotkeyButton, HotkeyOffButton, HotkeyResetButton, HotkeyStatus,
             "Сочетание выключено — скрыть пилюлю можно из меню значка в трее");
         ShowHotkey(HotkeyGesture.Parse(_settings.ScreenTextHotkey), HotkeyGesture.ScreenTextDefault, App.CurrentTextHotkey, App.TextHotkeyError,
             TextHotkeyButton, TextHotkeyOffButton, TextHotkeyResetButton, TextHotkeyStatus,
             "Сочетание выключено — «Текст» есть плиткой в пилюле");
+        ShowHotkey(HotkeyGesture.Parse(_settings.MicMuteHotkey), HotkeyGesture.MicMuteDefault, App.CurrentMicHotkey, App.MicHotkeyError,
+            MicHotkeyButton, MicHotkeyOffButton, MicHotkeyResetButton, MicHotkeyStatus,
+            "Сочетание выключено — микрофон можно выключить в параметрах звука Windows");
     }
 
     private void ShowHotkey(HotkeyGesture? saved, HotkeyGesture standard, HotkeyGesture? current, string? error,

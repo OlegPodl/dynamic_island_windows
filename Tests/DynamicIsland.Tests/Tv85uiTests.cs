@@ -77,9 +77,9 @@ public class Tv85uiTests
     public void Settings_ChangeHotkey_AndRefuseDuplicate()
     {
         var c = Src("UI", "SettingsWindow.xaml.cs");
-        Assert.Contains("if (TakenByOther(gesture, _capturingText)) return;", c);
-        Assert.Contains("if (!TakenByOther(gesture, text)) Assign(text, gesture);", c);
-        Assert.Contains("if (text) App.SetTextHotkey(gesture);", c);
+        Assert.Contains("if (TakenByOther(gesture, _capturingSlot)) return;", c);
+        Assert.Contains("if (!TakenByOther(gesture, slot)) Assign(slot, gesture);", c);
+        Assert.Contains("if (slot == HotkeySlot.Text) App.SetTextHotkey(gesture);", c);
         var x = Src("UI", "SettingsWindow.xaml");
         Assert.Contains("x:Name=\"TextHotkeyButton\"", x);
         Assert.Contains("Click=\"TextHotkeyOff_Click\"", x);
