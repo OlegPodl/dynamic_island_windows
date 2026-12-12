@@ -20,17 +20,32 @@ public sealed class SystemHudService : IDisposable
     private HwndSource? _source;
     private IntPtr _brightnessNotify;
     private volatile bool _disposed;
+    private readonly MicMuteState _mic = new();
 
     /// <summary>Нужно показать HUD. Приходит в UI-потоке.</summary>
     public event Action<HudEvent>? Shown;
 
     public SystemHudService(Dispatcher dispatcher) => _dispatcher = dispatcher;
 
+    /// <summary>Микрофон по умолчанию выключен (true), включён (false), устройства нет (null). Читать в UI-потоке.</summary>
+    public bool? IsMicMuted => _mic.IsMuted;
+
+    /// <summary>Состояние микрофона изменилось: хоткей, другое приложение или смена устройства. В UI-потоке.</summary>
+    public event Action<bool?>? MicMuteChanged
+    {
+        add => _mic.Changed += value;
+        remove => _mic.Changed -= value;
+    }
+
     /// <summary>Подписаться. hwnd — окно, получающее WM_POWERBROADCAST для яркости (окно пилюли).</summary>
     public void Start(IntPtr hwnd)
     {
         _render.Changed += (v, m) => Publish(HudKind.Volume, HudFilter.ToPercent(v), m);
-        _capture.Changed += (v, m) => Publish(HudKind.Microphone, HudFilter.ToPercent(v), m);
+        _capture.Changed += (v, m) =>
+        {
+            Publish(HudKind.Microphone, HudFilter.ToPercent(v), m);
+            _dispatcher.BeginInvoke(new Action(() => { if (!_disposed) _mic.Update(m); })); // из потока COM — в UI
+        };
         AttachDevices();
         MediaDevice.DefaultAudioRenderDeviceChanged += OnDeviceChanged;
         MediaDevice.DefaultAudioCaptureDeviceChanged += OnDeviceChanged;
@@ -43,6 +58,15 @@ public sealed class SystemHudService : IDisposable
     /// <summary>Переключить «без звука» устройства вывода по умолчанию. В UI-потоке. null — нет устройства/ошибка.</summary>
     public bool? ToggleOutputMute() => _disposed ? null : _render.ToggleMute();
 
+    /// <summary>Переключить микрофон по умолчанию. В UI-потоке. null — устройства нет/ошибка.</summary>
+    public bool? ToggleMicMute()
+    {
+        if (_disposed) return null;
+        var r = _capture.ToggleMute();
+        if (r != null) _mic.Update(r);
+        return r;
+    }
+
     private void OnDeviceChanged(object? sender, object e) =>
         _dispatcher.BeginInvoke(new Action(() => { if (!_disposed) AttachDevices(); }));
 
@@ -50,7 +74,10 @@ public sealed class SystemHudService : IDisposable
     {
         // Базовый уровень записываем молча: смена наушников/микрофона не должна показывать HUD
         if (_render.Attach(true, out var rv, out var rm)) _filter.Baseline(HudKind.Volume, HudFilter.ToPercent(rv), rm);
-        if (_capture.Attach(false, out var cv, out var cm)) _filter.Baseline(HudKind.Microphone, HudFilter.ToPercent(cv), cm);
+        // Состояние не переносим: индикатор берёт реальное у нового устройства (нет устройства — null)
+        bool capOk = _capture.Attach(false, out var cv, out var cm);
+        if (capOk) _filter.Baseline(HudKind.Microphone, HudFilter.ToPercent(cv), cm);
+        _mic.Update(capOk ? cm : null);
     }
 
     private void Publish(HudKind kind, int percent, bool muted)

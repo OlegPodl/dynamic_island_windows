@@ -15,6 +15,7 @@ internal sealed class GlobalHotkey : IDisposable
     private const uint MOD_NOREPEAT = 0x4000; // зажатая клавиша не шлёт повторы
     public const int ToggleId = 0x4449;       // «DI»; своё окно — свои id
     public const int ScreenTextId = 0x444A;
+    public const int MicMuteId = 0x444B;
 
     private readonly int _id;
 

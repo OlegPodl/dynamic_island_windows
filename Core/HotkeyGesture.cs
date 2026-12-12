@@ -30,6 +30,11 @@ public sealed record HotkeyGesture(HotkeyModifiers Modifiers, int VirtualKey)
 
     public const string ScreenTextDefaultText = "Win+Alt+O";
 
+    /// <summary>«Микрофон вкл/выкл»: Win+Alt+U. Win+Alt+M занято Game Bar (запись микрофона).</summary>
+    public static readonly HotkeyGesture MicMuteDefault = new(HotkeyModifiers.Win | HotkeyModifiers.Alt, 'U');
+
+    public const string MicMuteDefaultText = "Win+Alt+U";
+
     private static readonly (HotkeyModifiers Mod, string Name)[] ModOrder =
     {
         (HotkeyModifiers.Ctrl, "Ctrl"), (HotkeyModifiers.Win, "Win"), (HotkeyModifiers.Alt, "Alt"), (HotkeyModifiers.Shift, "Shift"),

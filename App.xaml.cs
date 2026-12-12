@@ -33,6 +33,7 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private GlobalHotkey? _hotkey;
     private GlobalHotkey? _textHotkey;
+    private GlobalHotkey? _micHotkey;
 
     /// <summary>Таймер Pomodoro: пока не запущен, ни потоков, ни таймеров не держит.</summary>
     public PomodoroTimer Pomodoro { get; } = new();
@@ -162,6 +163,9 @@ public partial class App : Application
         _textHotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle, GlobalHotkey.ScreenTextId);
         _textHotkey.Pressed += () => _island?.StartScreenText();
         _textHotkey.Set(HotkeyGesture.Parse(Settings.ScreenTextHotkey));
+        _micHotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle, GlobalHotkey.MicMuteId);
+        _micHotkey.Pressed += () => { try { _hud?.ToggleMicMute(); } catch (Exception ex) { Log.Write($"mic mute failed: {ex.GetType().Name}"); } };
+        _micHotkey.Set(HotkeyGesture.Parse(Settings.MicMuteHotkey));
         if (BenchMode.IsOn) Log.Write("hotkey: bench mode, not registered");
 
         // Окончание фазы приходит из потока таймера — в UI только через Dispatcher, ошибка не должна ронять пилюлю
@@ -244,9 +248,19 @@ public partial class App : Application
         return _textHotkey?.Set(gesture) ?? false;
     }
 
+    /// <summary>То же для «микрофон вкл/выкл».</summary>
+    public HotkeyGesture? CurrentMicHotkey => _micHotkey?.Current;
+    public string? MicHotkeyError => _micHotkey?.Error;
+
+    public bool SetMicHotkey(HotkeyGesture? gesture)
+    {
+        Settings.MicMuteHotkey = gesture?.ToString() ?? "";
+        return _micHotkey?.Set(gesture) ?? false;
+    }
+
     /// <summary>Пока окно настроек ловит новое сочетание, старые снимаем, иначе Windows не отдаст их окну.</summary>
-    public void SuspendHotkey() { _hotkey?.Suspend(); _textHotkey?.Suspend(); }
-    public void ResumeHotkey() { _hotkey?.Resume(); _textHotkey?.Resume(); }
+    public void SuspendHotkey() { _hotkey?.Suspend(); _textHotkey?.Suspend(); _micHotkey?.Suspend(); }
+    public void ResumeHotkey() { _hotkey?.Resume(); _textHotkey?.Resume(); _micHotkey?.Resume(); }
 
     public void OpenSettings()
     {
@@ -314,6 +328,7 @@ public partial class App : Application
         Pomodoro.Dispose();
         _hotkey?.Dispose();
         _textHotkey?.Dispose();
+        _micHotkey?.Dispose();
         _hud?.Dispose();
         _dl?.Dispose();
         _shots?.Dispose();

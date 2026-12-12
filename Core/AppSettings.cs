@@ -78,6 +78,9 @@ public sealed class AppSettings
     /// <summary>Глобальное сочетание «текст с экрана». Пусто — выключено.</summary>
     public string ScreenTextHotkey { get; set; } = HotkeyGesture.ScreenTextDefaultText;
 
+    /// <summary>Глобальное сочетание «микрофон вкл/выкл». Пусто — выключено.</summary>
+    public string MicMuteHotkey { get; set; } = HotkeyGesture.MicMuteDefaultText;
+
     /// <summary>Расстановка плиток хаба по местам (HubTileLayout); null — как по умолчанию.</summary>
     public string[]? HubTileOrder { get; set; }
 
@@ -115,6 +118,7 @@ public sealed class AppSettings
             var s = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
             s.ToggleHotkey ??= ""; // явный null в файле — как «выключено»
             s.ScreenTextHotkey ??= "";
+            s.MicMuteHotkey ??= "";
             return s;
         }
         catch (JsonException)
