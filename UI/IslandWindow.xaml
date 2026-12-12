@@ -252,7 +252,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource Tile}" Grid.Column="2" Cursor="Arrow">
+                <Border x:Name="HubClockTile" Style="{StaticResource Tile}" Grid.Column="2" Cursor="Arrow">
                     <Grid ClipToBounds="True">
                     <!-- погода в правом верхнем углу плитки часов (ширина плитки ~105 px — рядом с часами только значок и °);
                          описание («Облачно, +12°») — в подсказке и имени для экранного диктора -->
@@ -290,7 +290,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource Tile}" Grid.Row="1" Grid.Column="3" MouseLeftButtonUp="Claude_Click"
+                <Border x:Name="HubClaudeTile" Style="{StaticResource Tile}" Grid.Row="1" Grid.Column="3" MouseLeftButtonUp="Claude_Click"
                         AutomationProperties.AutomationId="HubClaudeTile" AutomationProperties.Name="Открыть Claude">
                     <StackPanel VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
@@ -326,21 +326,21 @@
                 <!-- Страница 2: инструменты, 5 в ряд -->
                 <!-- Ряд инструментов -->
                 <UniformGrid x:Name="HubToolsPage" Rows="2" Columns="5" Height="200" VerticalAlignment="Top" Visibility="Collapsed">
-                    <Border Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubPomo_Click"
+                    <Border x:Name="HubPomoTile" Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubPomo_Click"
                             AutomationProperties.AutomationId="HubPomodoroButton" AutomationProperties.Name="Pomodoro">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE916;" FontSize="20" HorizontalAlignment="Center" />
                             <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock x:Name="HubPomoText" Text="Pomodoro" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubCommands_Click"
+                    <Border x:Name="HubCommandsTile" Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubCommands_Click"
                             AutomationProperties.AutomationId="HubCommandsButton" AutomationProperties.Name="Быстрый запуск">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE945;" FontSize="20" HorizontalAlignment="Center" />
                             <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock Text="Запуск" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource ToolTile}" MouseLeftButtonUp="Bell_Click"
+                    <Border x:Name="HubBellTile" Style="{StaticResource ToolTile}" MouseLeftButtonUp="Bell_Click"
                             AutomationProperties.AutomationId="HoverBellButton" AutomationProperties.Name="Уведомления">
                         <Grid VerticalAlignment="Center" HorizontalAlignment="Center">
                             <StackPanel>
@@ -368,35 +368,35 @@
                             <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock x:Name="BtText" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubScreenshot_Click"
+                    <Border x:Name="HubScreenshotTile" Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubScreenshot_Click"
                             AutomationProperties.AutomationId="HubScreenshotButton" AutomationProperties.Name="Скриншот области">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8C6;" FontSize="20" HorizontalAlignment="Center" />
                             <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock Text="Скриншот" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubShelf_Click"
+                    <Border x:Name="HubShelfTile" Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubShelf_Click"
                             AutomationProperties.AutomationId="HubShelfButton" AutomationProperties.Name="Полка файлов">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8B7;" FontSize="20" HorizontalAlignment="Center" />
                             <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock x:Name="HubShelfText" Text="Полка" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubPicker_Click"
+                    <Border x:Name="HubPickerTile" Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubPicker_Click"
                             AutomationProperties.AutomationId="HubPickerButton" AutomationProperties.Name="Пипетка: цвет с экрана в буфер">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xEF3C;" FontSize="20" HorizontalAlignment="Center" />
                             <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock Text="Пипетка" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubScreenText_Click"
+                    <Border x:Name="HubScreenTextTile" Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubScreenText_Click"
                             AutomationProperties.AutomationId="HubScreenTextButton" AutomationProperties.Name="Текст с экрана в буфер">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8D2;" FontSize="20" HorizontalAlignment="Center" />
                             <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock Text="Текст" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubSettings_Click"
+                    <Border x:Name="HubSettingsTile" Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubSettings_Click"
                             AutomationProperties.AutomationId="HubSettingsButton" AutomationProperties.Name="Настройки">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE713;" FontSize="20" HorizontalAlignment="Center" />
@@ -404,6 +404,16 @@
                         </StackPanel>
                     </Border>
                 </UniformGrid>
+
+                <!-- Режим правки: пунктир поверх плиток (создаётся в коде, только пока режим включён) -->
+                <Canvas x:Name="HubEditOverlay" IsHitTestVisible="False" Visibility="Collapsed" />
+
+                <TextBlock x:Name="HubEditHint" Grid.Row="1" Visibility="Collapsed" FontSize="11" Opacity="0.65" Margin="8,0,0,0"
+                           HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170"
+                           Text="Тапните плитку, затем другую" />
+                <Button x:Name="HubEditButton" Grid.Row="1" Style="{StaticResource IslandButton}" Width="28" Height="28" FontSize="13" Content="&#xE70F;"
+                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.6" Click="HubEdit_Click"
+                        ToolTip="Расставить плитки" AutomationProperties.AutomationId="HubEditButton" AutomationProperties.Name="Расставить плитки" />
 
                 <!-- Листание страниц хаба: стрелки внизу, точки показывают, где мы. Без анимации — в простое ничего не рисуется -->
                 <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">

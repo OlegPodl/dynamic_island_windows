@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using DynamicIsland.Core;
+using DynamicIsland.Services;
+
+namespace DynamicIsland.UI;
+
+// расстановка плиток хаба: режим правки включается карандашом внизу, пока он открыт — тап по плитке и тап по другой меняют их местами.
+// Вне режима правки здесь нет ни таймеров, ни анимаций, ни подписок на события; пунктир рисуется один раз на открытие/действие.
+public partial class IslandWindow
+{
+    private static readonly (int Row, int Col)[] MainCells = { (0, 2), (0, 3), (1, 2), (1, 3) };
+
+    private HubTileLayout _tileLayout = new();
+    private AppSettings? _settings;
+    private bool _hubEdit;
+    private bool _layoutDirty;
+    private string? _heldTile;
+    private Dictionary<string, FrameworkElement>? _tileById;
+
+    private Dictionary<string, FrameworkElement> TileById => _tileById ??= new()
+    {
+        ["clock"] = HubClockTile, ["clip"] = HubClipTile, ["load"] = HubLoadTile, ["claude"] = HubClaudeTile,
+        ["pomo"] = HubPomoTile, ["commands"] = HubCommandsTile, ["bell"] = HubBellTile, ["audio"] = HoverAudioButton,
+        ["bt"] = HubBtTile, ["screenshot"] = HubScreenshotTile, ["shelf"] = HubShelfTile, ["picker"] = HubPickerTile,
+        ["screentext"] = HubScreenTextTile, ["settings"] = HubSettingsTile,
+    };
+
+    private void AttachHubEdit()
+    {
+        HubMainPage.PreviewMouseLeftButtonDown += HubEditPreviewDown;
+        HubToolsPage.PreviewMouseLeftButtonDown += HubEditPreviewDown;
+        HubMainPage.PreviewMouseLeftButtonUp += HubEditPreviewUp;
+        HubToolsPage.PreviewMouseLeftButtonUp += HubEditPreviewUp;
+    }
+
+    /// <summary>Подхватить сохранённую расстановку: раскладываем плитки заново, только если она отличается от текущей.</summary>
+    private void LoadTileLayout(AppSettings s)
+    {
+        _settings = s;
+        var layout = HubTileLayout.From(s.HubTileOrder);
+        if (layout.Order.SequenceEqual(_tileLayout.Order)) return;
+        _tileLayout = layout;
+        ApplyTileLayout();
+    }
+
+    /// <summary>Разложить плитки по местам: главная — ячейки справа от плеера, инструменты — по порядку в сетке 5×2.</summary>
+    private void ApplyTileLayout()
+    {
+        foreach (var el in TileById.Values)
+            (VisualTreeHelper.GetParent(el) as Panel)?.Children.Remove(el);
+
+        int i = 0;
+        foreach (var id in _tileLayout.Page(0))
+        {
+            var el = TileById[id];
+            Grid.SetRow(el, MainCells[i].Row);
+            Grid.SetColumn(el, MainCells[i].Col);
+            HubMainPage.Children.Add(el);
+            i++;
+        }
+        foreach (var id in _tileLayout.Page(1))
+            HubToolsPage.Children.Add(TileById[id]);
+    }
+
+    private void HubEdit_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (_hubEdit) ExitHubEdit(); else EnterHubEdit();
+    }
+
+    private void EnterHubEdit()
+    {
+        _hubEdit = true;
+        _heldTile = null;
+        HubEditButton.Content = "";
+        HubEditButton.Opacity = 1;
+        HubEditButton.ToolTip = "Готово";
+        System.Windows.Automation.AutomationProperties.SetName(HubEditButton, "Готово");
+        HubEditHint.Visibility = Visibility.Visible;
+        HubEditOverlay.Visibility = Visibility.Visible;
+        RefreshHubEdit();
+    }
+
+    /// <summary>Выйти из режима правки и, если расстановка менялась, сохранить её. Безопасно звать, когда режим выключен.</summary>
+    private void ExitHubEdit()
+    {
+        if (!_hubEdit) return;
+        _hubEdit = false;
+        _heldTile = null;
+        HubEditButton.Content = "";
+        HubEditButton.Opacity = 0.6;
+        HubEditButton.ToolTip = "Расставить плитки";
+        System.Windows.Automation.AutomationProperties.SetName(HubEditButton, "Расставить плитки");
+        HubEditHint.Visibility = Visibility.Collapsed;
+        HubEditOverlay.Children.Clear();
+        HubEditOverlay.Visibility = Visibility.Collapsed;
+        if (_layoutDirty && _settings != null)
+        {
+            _settings.HubTileOrder = _tileLayout.IsDefault ? null : _tileLayout.Order.ToArray();
+            _settings.Save();
+        }
+        _layoutDirty = false;
+    }
+
+    private void HubEditPreviewDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_hubEdit) e.Handled = true; // плитки в режиме правки не запускают свои действия
+    }
+
+    private void HubEditPreviewUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_hubEdit) return;
+        e.Handled = true;
+        var id = TileIdOf(e.OriginalSource as DependencyObject);
+        if (id == null) return; // плеер, PiP, пустое место — не двигаются
+        if (_heldTile == null) _heldTile = id;
+        else if (_heldTile == id) _heldTile = null;
+        else
+        {
+            if (_tileLayout.Swap(_heldTile, id))
+            {
+                _layoutDirty = true;
+                ApplyTileLayout();
+            }
+            _heldTile = null;
+        }
+        RefreshHubEdit();
+    }
+
+    private string? TileIdOf(DependencyObject? d)
+    {
+        while (d != null)
+        {
+            if (d is FrameworkElement fe)
+                foreach (var kv in TileById)
+                    if (ReferenceEquals(kv.Value, fe)) return kv.Key;
+            d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        }
+        return null;
+    }
+
+    /// <summary>Подсказка и пунктир поверх плиток текущей страницы. Цвета — от цвета текста пилюли, чтобы читались на любой теме.</summary>
+    private void RefreshHubEdit()
+    {
+        if (!_hubEdit) return;
+        HubEditHint.Text = _heldTile == null
+            ? "Тапните плитку, затем другую"
+            : "Теперь тапните другую плитку";
+        HubEditOverlay.Children.Clear();
+        HubLayer.UpdateLayout();
+        var c = (Resources["IslandText"] as SolidColorBrush)?.Color ?? Colors.White;
+        foreach (var id in _tileLayout.Page(_hubPager.Page))
+        {
+            var el = TileById[id];
+            if (el.Visibility != Visibility.Visible || el.ActualWidth <= 0) continue;
+            var pt = el.TranslatePoint(new Point(0, 0), HubEditOverlay);
+            bool held = id == _heldTile;
+            var r = new Rectangle
+            {
+                Width = el.ActualWidth,
+                Height = el.ActualHeight,
+                RadiusX = 14,
+                RadiusY = 14,
+                StrokeThickness = held ? 3 : 1.5,
+                Stroke = new SolidColorBrush(Color.FromArgb(held ? (byte)255 : (byte)190, c.R, c.G, c.B)),
+                Fill = held ? new SolidColorBrush(Color.FromArgb(64, c.R, c.G, c.B)) : null,
+            };
+            if (!held) r.StrokeDashArray = new DoubleCollection { 4, 3 };
+            Canvas.SetLeft(r, pt.X);
+            Canvas.SetTop(r, pt.Y);
+            HubEditOverlay.Children.Add(r);
+        }
+    }
+}

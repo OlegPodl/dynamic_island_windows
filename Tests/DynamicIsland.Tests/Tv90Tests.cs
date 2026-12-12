@@ -89,7 +89,7 @@ public class Tv90Tests
     [Fact]
     public void ClockTile_ClipsInsteadOfDrawingOverNeighbours()
     {
-        var clock = Between(Xaml(), "<Border Style=\"{StaticResource Tile}\" Grid.Column=\"2\" Cursor=\"Arrow\">", "x:Name=\"HubWeather\"");
+        var clock = Between(Xaml(), "<Border x:Name=\"HubClockTile\" Style=\"{StaticResource Tile}\" Grid.Column=\"2\" Cursor=\"Arrow\">", "x:Name=\"HubWeather\"");
         Assert.Contains("<Grid ClipToBounds=\"True\">", clock);
     }
 

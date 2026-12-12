@@ -23,6 +23,7 @@ public partial class IslandWindow
         _pomodoro = (Application.Current as App)?.Pomodoro;
         if (_pomodoro != null) _pomodoro.Changed += OnHubPomodoroChanged;
         AttachMonitor();
+        AttachHubEdit();
     }
 
     private void DetachHub()
@@ -75,6 +76,7 @@ public partial class IslandWindow
         try
         {
             ApplyHubPage();
+            RefreshHubEdit();
             AnimateTo(HubSize()); // широкая плитка плеера живёт только на главной
             if (_pipHost != null) RelayoutPip(); // миниатюра PiP — в слоте A на главной, иначе под пилюлей
         }

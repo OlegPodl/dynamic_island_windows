@@ -300,6 +300,7 @@ public partial class IslandWindow : Window
         Pill.Background = _coverBackground ?? _pillDefaultBackground; // цвет от обложки главнее темы, пока она есть
 
         Resources["IslandText"] = text;
+        LoadTileLayout(s);
 
         _hoverDelayMs = HoverDelay.Clamp(s.HoverDelayMs);
         if (_hoverDelayMs == 0) CancelExpandWait();
@@ -1030,6 +1031,7 @@ public partial class IslandWindow : Window
     {
         _state = IslandState.Compact;
         _screens.Reset();
+        ExitHubEdit(); // свернули пилюлю — режим правки закрывается, расстановка сохраняется
         _hubPager.Reset(); // раскрылась снова — с главной страницы
         _clockTimer.Stop();
         if (IsMusicPlaying)

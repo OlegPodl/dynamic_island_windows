@@ -78,6 +78,9 @@ public sealed class AppSettings
     /// <summary>Глобальное сочетание «текст с экрана». Пусто — выключено.</summary>
     public string ScreenTextHotkey { get; set; } = HotkeyGesture.ScreenTextDefaultText;
 
+    /// <summary>Расстановка плиток хаба по местам (HubTileLayout); null — как по умолчанию.</summary>
+    public string[]? HubTileOrder { get; set; }
+
     private static readonly string FilePath = PathFor(BenchMode.IsOn);
 
     /// <summary>
