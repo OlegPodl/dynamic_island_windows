@@ -312,10 +312,10 @@ public sealed class NotificationService : IDisposable
         }
 
         bool quiet = false;
-        try { quiet = seenId.Length > 0 && IsQuiet?.Invoke(seenId, seenName) == true; } catch { }
+        try { quiet = IsQuiet?.Invoke(seenId, seenName) == true; } catch { } // и без id: иначе такое уведомление пробивало бы тишину
         if (quiet)
         {
-            Log.Write($"notif {n.Id}: quiet app {seenId}"); // тишина Pomodoro: текст не разбираем и не пишем
+            Log.Write($"notif {n.Id}: quiet app {(seenId.Length > 0 ? seenId : "(no id)")}"); // тишина Pomodoro: текст не разбираем и не пишем
             return;
         }
 

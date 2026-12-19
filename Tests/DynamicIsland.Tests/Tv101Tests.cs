@@ -116,6 +116,20 @@ public class Tv101Tests
         Assert.Equal("Tg.App ×2", s.Body);
     }
 
+    [Fact]
+    public void NoAppId_StillSuppressed_CountedByName_OrAsOtherApp()
+    {
+        var q = new PomodoroQuiet(); q.Update(true);
+        Assert.True(q.TryRecord("", "Звонилка")); Assert.True(q.TryRecord(null, "Звонилка")); Assert.True(q.TryRecord("", "Будильник"));
+        Assert.True(q.TryRecord("", null)); Assert.True(q.TryRecord("  ", ""));
+        Assert.Equal(5, q.Count);
+        var s = q.Update(false)!.Value;
+        Assert.Equal("Звонилка ×2, " + PomodoroQuiet.OtherApp + " ×2, Будильник ×1", s.Body);
+    }
+
+    [Fact]
+    public void NoAppId_NotActive_ShowAsUsual() => Assert.False(new PomodoroQuiet().TryRecord("", "Звонилка"));
+
     [Theory]
     [InlineData(1, "уведомление")]
     [InlineData(2, "уведомления")]
@@ -154,7 +168,8 @@ public class Tv101Tests
         int quiet = svc.IndexOf("if (quiet)", StringComparison.Ordinal);
         int parse = svc.IndexOf("var entry = await ToEntryAsync(n);", StringComparison.Ordinal);
         Assert.True(muted > 0 && muted < quiet && quiet < parse); // отключённое — раньше и в счёт не идёт; тихое не разбираем
-        Assert.Contains("Log.Write($\"notif {n.Id}: quiet app {seenId}\");", svc);
+        Assert.Contains("quiet app {(seenId.Length > 0 ? seenId : \"(no id)\")}", svc);
+        Assert.Contains("try { quiet = IsQuiet?.Invoke(seenId, seenName) == true; } catch { }", svc);
         Assert.DoesNotContain("Timer", File.ReadAllText(RepoFile("Core/PomodoroQuiet.cs")));
     }
 }

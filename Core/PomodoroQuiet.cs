@@ -17,6 +17,9 @@ public sealed class PomodoroQuiet
     /// <summary>Сколько приложений называем в теле сводки; остальные — «и ещё K».</summary>
     public const int ShownApps = 3;
 
+    /// <summary>Как назвать уведомление без id и без имени приложения.</summary>
+    public const string OtherApp = "Другое приложение";
+
     private readonly object _lock = new();
     private readonly List<(string Id, string Name, int Count)> _apps = new();
     private bool _active;
@@ -37,10 +40,13 @@ public sealed class PomodoroQuiet
         {
             if (!_active) return false;
             _total++;
-            var id = appId ?? "";
-            int i = _apps.FindIndex(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase));
+            var id = appId?.Trim() ?? "";
+            var name = appName?.Trim() ?? "";
+            // без id (бывает у уведомлений некоторых источников) различаем по имени, без имени — одно «Другое приложение»
+            var key = id.Length > 0 ? id : (name.Length > 0 ? "\u0001" + name : "\u0001");
+            int i = _apps.FindIndex(a => string.Equals(a.Id, key, StringComparison.OrdinalIgnoreCase));
             if (i >= 0) _apps[i] = (_apps[i].Id, _apps[i].Name, _apps[i].Count + 1);
-            else if (_apps.Count < MaxApps) _apps.Add((id, string.IsNullOrWhiteSpace(appName) ? (id.Length > 0 ? id : "Приложение") : appName.Trim(), 1));
+            else if (_apps.Count < MaxApps) _apps.Add((key, name.Length > 0 ? name : (id.Length > 0 ? id : OtherApp), 1));
             return true;
         }
     }
