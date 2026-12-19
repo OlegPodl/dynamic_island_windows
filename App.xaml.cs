@@ -122,6 +122,8 @@ public partial class App : Application
             Settings.KnownNotificationApps ??= new();
             if (NotificationPolicy.Remember(Settings.KnownNotificationApps, id, name)) Settings.Save();
         }));
+        _notifications.IsQuiet = (id, name) => Quiet.TryRecord(id, name);
+        Pomodoro.Changed += () => Dispatcher.BeginInvoke(new Action(RefreshQuiet)); // по событию таймера, без опроса
         Queue.MergeWindow = () => NotificationPolicy.MergeWindow(Settings.NotificationMergeSeconds);
         _island.AttachNotifications(_notifications);
         _ = _notifications.StartAsync();
@@ -328,7 +330,21 @@ public partial class App : Application
         _settingsWindow.Activate();
     }
 
-    public void ApplySettings() => _island?.ApplySettings(Settings);
+    public void ApplySettings()
+    {
+        _island?.ApplySettings(Settings);
+        RefreshQuiet(); // флажок «тишина на время Pomodoro» мог измениться
+    }
+
+    /// <summary>Тишина Pomodoro: счёт подавленных уведомлений рабочей фазы; после неё — одна сводка.</summary>
+    public PomodoroQuiet Quiet { get; } = new();
+
+    private void RefreshQuiet()
+    {
+        var summary = Quiet.Update(PomodoroQuiet.IsActive(Settings.PomodoroQuiet, Pomodoro.State, Pomodoro.Phase));
+        if (summary is { } s)
+            Queue.Enqueue(new IslandItem { AppName = "Pomodoro", Title = s.Title, Body = s.Body, Glyph = "" });
+    }
 
     public void ShowTestNotification() => Queue.Enqueue(new IslandItem
     {

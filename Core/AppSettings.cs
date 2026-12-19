@@ -74,6 +74,9 @@ public sealed class AppSettings
     /// Город -> координаты через geocoding-api.open-meteo.com один раз на каждый новый город.</summary>
     public string? WeatherCity { get; set; }
 
+    /// <summary>Во время рабочей фазы Pomodoro уведомления других приложений не всплывают (копится счётчик), после фазы — одна сводка.</summary>
+    public bool PomodoroQuiet { get; set; } = true;
+
     /// <summary>Длительность рабочей фазы Pomodoro в минутах, 1..180.</summary>
     public int PomodoroWorkMinutes { get; set; } = PomodoroLimits.DefaultWorkMinutes;
 

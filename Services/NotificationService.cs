@@ -60,6 +60,9 @@ public sealed class NotificationService : IDisposable
     /// <summary>Отключено ли приложение пользователем (проверяется до разбора уведомления). Задаёт App.</summary>
     public Func<string, bool>? IsAppMuted { get; set; }
 
+    /// <summary>Тишина (Pomodoro): true — уведомление подавлено и посчитано (id, имя). Задаёт App.</summary>
+    public Func<string, string, bool>? IsQuiet { get; set; }
+
     /// <summary>Приложение прислало уведомление: id и имя (для списка в настройках). Зовётся не в UI-потоке.</summary>
     public Action<string, string>? AppSeen { get; set; }
 
@@ -305,6 +308,14 @@ public sealed class NotificationService : IDisposable
         if (muted)
         {
             Log.Write($"notif {n.Id}: muted app {seenId}"); // содержимое не пишем и не разбираем
+            return;
+        }
+
+        bool quiet = false;
+        try { quiet = seenId.Length > 0 && IsQuiet?.Invoke(seenId, seenName) == true; } catch { }
+        if (quiet)
+        {
+            Log.Write($"notif {n.Id}: quiet app {seenId}"); // тишина Pomodoro: текст не разбираем и не пишем
             return;
         }
 
