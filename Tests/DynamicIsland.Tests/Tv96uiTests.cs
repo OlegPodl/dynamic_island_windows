@@ -64,7 +64,8 @@ public class Tv96uiTests
         Assert.Contains("Click=\"MicHotkeyReset_Click\"", x);
         Assert.Contains("Click=\"MicHotkeyOff_Click\"", x);
         var c = Src("UI", "SettingsWindow.xaml.cs");
-        Assert.Contains("HotkeyConflict.Find(slot, gesture, _settings.ToggleHotkey, _settings.ScreenTextHotkey, _settings.MicMuteHotkey)", c);
+        Assert.Contains("HotkeyConflict.Find(slot, gesture, SavedText)", c); // TV-102ui: все шесть слотов через SavedText
+        Assert.Contains("HotkeySlot.Mic => _settings.MicMuteHotkey", c);
         Assert.Contains("else if (slot == HotkeySlot.Mic) App.SetMicHotkey(gesture);", c);
         Assert.Contains("HotkeyGesture.MicMuteDefault", c);
         Assert.Contains("App.CurrentMicHotkey, App.MicHotkeyError", c);

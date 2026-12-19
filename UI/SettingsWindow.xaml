@@ -709,6 +709,81 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE768;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="PlayHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                MinWidth="120" Click="PlayHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                AutomationProperties.Name="Сочетание клавиш: плеер, пауза/плей" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Плеер: пауза/плей" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="PlayHotkeyHint" Style="{StaticResource Caption}"
+                                       Text="Поставить музыку на паузу или продолжить" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock x:Name="PlayHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="PlayHotkeyResetButton" Content="Вернуть Win+Alt+Space" Style="{StaticResource LinkButton}"
+                                Click="PlayHotkeyReset_Click" Margin="0,0,16,0" />
+                        <Button x:Name="PlayHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                Click="PlayHotkeyOff_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <TextBlock Text="&#xE893;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="NextHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                MinWidth="120" Click="NextHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                AutomationProperties.Name="Сочетание клавиш: плеер, следующий трек" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Плеер: следующий трек" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="NextHotkeyHint" Style="{StaticResource Caption}"
+                                       Text="Переключить на следующий трек" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock x:Name="NextHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="NextHotkeyResetButton" Content="Вернуть Win+Alt+Right" Style="{StaticResource LinkButton}"
+                                Click="NextHotkeyReset_Click" Margin="0,0,16,0" />
+                        <Button x:Name="NextHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                Click="NextHotkeyOff_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <TextBlock Text="&#xE892;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="PrevHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                MinWidth="120" Click="PrevHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                AutomationProperties.Name="Сочетание клавиш: плеер, предыдущий трек" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Плеер: предыдущий трек" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="PrevHotkeyHint" Style="{StaticResource Caption}"
+                                       Text="Вернуться к предыдущему треку" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock x:Name="PrevHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="PrevHotkeyResetButton" Content="Вернуть Win+Alt+Left" Style="{StaticResource LinkButton}"
+                                Click="PrevHotkeyReset_Click" Margin="0,0,16,0" />
+                        <Button x:Name="PrevHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                Click="PrevHotkeyOff_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="AutoStartBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                           Checked="AutoStart_Changed" Unchecked="AutoStart_Changed"

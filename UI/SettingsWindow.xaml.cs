@@ -450,15 +450,21 @@ public partial class SettingsWindow : Window
 
     private void MicHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(HotkeySlot.Mic);
 
+    private void PlayHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(HotkeySlot.PlayPause);
+
+    private void NextHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(HotkeySlot.NextTrack);
+
+    private void PrevHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(HotkeySlot.PrevTrack);
+
     private HotkeySlot _capturingSlot; // какое сочетание ловим: «скрыть пилюлю», «текст с экрана» или «микрофон»
 
     private Button CaptureButton => ButtonOf(_capturingSlot);
 
-    private Button ButtonOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyButton, HotkeySlot.Mic => MicHotkeyButton, _ => HotkeyButton };
+    private Button ButtonOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyButton, HotkeySlot.Mic => MicHotkeyButton, HotkeySlot.PlayPause => PlayHotkeyButton, HotkeySlot.NextTrack => NextHotkeyButton, HotkeySlot.PrevTrack => PrevHotkeyButton, _ => HotkeyButton };
 
-    private TextBlock HintOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyHint, HotkeySlot.Mic => MicHotkeyHint, _ => HotkeyHint };
+    private TextBlock HintOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyHint, HotkeySlot.Mic => MicHotkeyHint, HotkeySlot.PlayPause => PlayHotkeyHint, HotkeySlot.NextTrack => NextHotkeyHint, HotkeySlot.PrevTrack => PrevHotkeyHint, _ => HotkeyHint };
 
-    private TextBlock StatusOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyStatus, HotkeySlot.Mic => MicHotkeyStatus, _ => HotkeyStatus };
+    private TextBlock StatusOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyStatus, HotkeySlot.Mic => MicHotkeyStatus, HotkeySlot.PlayPause => PlayHotkeyStatus, HotkeySlot.NextTrack => NextHotkeyStatus, HotkeySlot.PrevTrack => PrevHotkeyStatus, _ => HotkeyStatus };
 
     private void BeginCapture(HotkeySlot slot)
     {
@@ -519,16 +525,30 @@ public partial class SettingsWindow : Window
     /// <summary>Одно сочетание на два действия не назначить: Windows отдала бы его только первому.</summary>
     private bool TakenByOther(HotkeyGesture gesture, HotkeySlot slot)
     {
-        var other = HotkeyConflict.Find(slot, gesture, _settings.ToggleHotkey, _settings.ScreenTextHotkey, _settings.MicMuteHotkey);
+        var other = HotkeyConflict.Find(slot, gesture, SavedText);
         if (other == null) return false;
         ShowStatus(StatusOf(slot), $"{gesture} уже назначено на «{other}» — выберите другое", error: true);
         return true;
     }
 
+    /// <summary>Сохранённый текст сочетания каждого действия — для проверки конфликтов по всем шести слотам.</summary>
+    private string? SavedText(HotkeySlot slot) => slot switch
+    {
+        HotkeySlot.Toggle => _settings.ToggleHotkey,
+        HotkeySlot.Text => _settings.ScreenTextHotkey,
+        HotkeySlot.Mic => _settings.MicMuteHotkey,
+        HotkeySlot.PlayPause => _settings.PlayPauseHotkey,
+        HotkeySlot.NextTrack => _settings.NextTrackHotkey,
+        _ => _settings.PrevTrackHotkey,
+    };
+
     private void Assign(HotkeySlot slot, HotkeyGesture? gesture)
     {
         if (slot == HotkeySlot.Text) App.SetTextHotkey(gesture);
         else if (slot == HotkeySlot.Mic) App.SetMicHotkey(gesture);
+        else if (slot == HotkeySlot.PlayPause) App.SetPlayHotkey(gesture);
+        else if (slot == HotkeySlot.NextTrack) App.SetNextHotkey(gesture);
+        else if (slot == HotkeySlot.PrevTrack) App.SetPrevHotkey(gesture);
         else App.SetHotkey(gesture);
         App.ResumeHotkey(); // остальные сочетания были сняты на время ввода
         UpdateHotkeyView();
@@ -564,6 +584,12 @@ public partial class SettingsWindow : Window
 
     private void MicHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.Mic, HotkeyGesture.MicMuteDefault);
 
+    private void PlayHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.PlayPause, HotkeyGesture.PlayPauseDefault);
+
+    private void NextHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.NextTrack, HotkeyGesture.NextTrackDefault);
+
+    private void PrevHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.PrevTrack, HotkeyGesture.PrevTrackDefault);
+
     private void Reset(HotkeySlot slot, HotkeyGesture gesture)
     {
         if (_capturing) EndCapture();
@@ -575,6 +601,12 @@ public partial class SettingsWindow : Window
     private void TextHotkeyOff_Click(object sender, RoutedEventArgs e) => Off(HotkeySlot.Text);
 
     private void MicHotkeyOff_Click(object sender, RoutedEventArgs e) => Off(HotkeySlot.Mic);
+
+    private void PlayHotkeyOff_Click(object sender, RoutedEventArgs e) => Off(HotkeySlot.PlayPause);
+
+    private void NextHotkeyOff_Click(object sender, RoutedEventArgs e) => Off(HotkeySlot.NextTrack);
+
+    private void PrevHotkeyOff_Click(object sender, RoutedEventArgs e) => Off(HotkeySlot.PrevTrack);
 
     private void Off(HotkeySlot slot)
     {
@@ -588,6 +620,9 @@ public partial class SettingsWindow : Window
         HotkeyHint.Text = "Нажмите кнопку справа, затем нужное сочетание";
         TextHotkeyHint.Text = "Выделить область и скопировать текст";
         MicHotkeyHint.Text = "Выключить или включить микрофон по умолчанию";
+        PlayHotkeyHint.Text = "Поставить музыку на паузу или продолжить";
+        NextHotkeyHint.Text = "Переключить на следующий трек";
+        PrevHotkeyHint.Text = "Вернуться к предыдущему треку";
         ShowHotkey(HotkeyGesture.Parse(_settings.ToggleHotkey), HotkeyGesture.Default, App.CurrentHotkey, App.HotkeyError,
             HotkeyButton, HotkeyOffButton, HotkeyResetButton, HotkeyStatus,
             "Сочетание выключено — скрыть пилюлю можно из меню значка в трее");
@@ -597,6 +632,15 @@ public partial class SettingsWindow : Window
         ShowHotkey(HotkeyGesture.Parse(_settings.MicMuteHotkey), HotkeyGesture.MicMuteDefault, App.CurrentMicHotkey, App.MicHotkeyError,
             MicHotkeyButton, MicHotkeyOffButton, MicHotkeyResetButton, MicHotkeyStatus,
             "Сочетание выключено — микрофон можно выключить в параметрах звука Windows");
+        ShowHotkey(HotkeyGesture.Parse(_settings.PlayPauseHotkey), HotkeyGesture.PlayPauseDefault, App.CurrentPlayHotkey, App.PlayHotkeyError,
+            PlayHotkeyButton, PlayHotkeyOffButton, PlayHotkeyResetButton, PlayHotkeyStatus,
+            "Сочетание выключено — пауза есть в раскрытой пилюле и на медиаклавише");
+        ShowHotkey(HotkeyGesture.Parse(_settings.NextTrackHotkey), HotkeyGesture.NextTrackDefault, App.CurrentNextHotkey, App.NextHotkeyError,
+            NextHotkeyButton, NextHotkeyOffButton, NextHotkeyResetButton, NextHotkeyStatus,
+            "Сочетание выключено — трек можно переключить в раскрытой пилюле");
+        ShowHotkey(HotkeyGesture.Parse(_settings.PrevTrackHotkey), HotkeyGesture.PrevTrackDefault, App.CurrentPrevHotkey, App.PrevHotkeyError,
+            PrevHotkeyButton, PrevHotkeyOffButton, PrevHotkeyResetButton, PrevHotkeyStatus,
+            "Сочетание выключено — трек можно переключить в раскрытой пилюле");
     }
 
     private void ShowHotkey(HotkeyGesture? saved, HotkeyGesture standard, HotkeyGesture? current, string? error,
