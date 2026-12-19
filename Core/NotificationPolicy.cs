@@ -22,8 +22,9 @@ public static class NotificationPolicy
     public static bool IsMuted(string? appId, IReadOnlyCollection<string>? muted)
     {
         if (string.IsNullOrWhiteSpace(appId) || muted == null || muted.Count == 0) return false;
+        var id = SafeText.Clean(appId, SafeText.MaxAppId); // тот же вид, что сохраняется в списке известных
         foreach (var m in muted)
-            if (string.Equals(m, appId, StringComparison.OrdinalIgnoreCase)) return true;
+            if (string.Equals(m, id, StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
 
@@ -36,8 +37,10 @@ public static class NotificationPolicy
     /// </summary>
     public static bool Remember(List<KnownNotificationApp> list, string? id, string? name)
     {
-        if (string.IsNullOrWhiteSpace(id)) return false;
-        var shown = string.IsNullOrWhiteSpace(name) ? id : name!.Trim();
+        id = SafeText.Clean(id, SafeText.MaxAppId);
+        if (id.Length == 0) return false;
+        var cleanName = SafeText.Clean(name, SafeText.MaxAppName);
+        var shown = cleanName.Length == 0 ? id : cleanName;
         var exist = list.Find(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase));
         if (exist != null)
         {

@@ -234,3 +234,67 @@ public class Tv99Tests
         Assert.DoesNotContain("Timer", q);
     }
 }
+
+/// <summary>чужие строки (id и имя уведомляющего приложения) чистятся и обрезаются до записи в настройки, журнал и сводки.</summary>
+public class Tv99SafeTextTests
+{
+    private static string RepoFile(string relative, [CallerFilePath] string here = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", relative));
+
+    [Fact]
+    public void Clean_RemovesControlNewlinesFormat_Trims()
+    {
+        Assert.Equal("AB", SafeText.Clean("A\r\n\tB\0", 50));
+        Assert.Equal("ab", SafeText.Clean("a\u202Eb\u200B", 50));       // направление текста, нулевая ширина
+        Assert.Equal("abc", SafeText.Clean("a\u2028b\u2029c", 50));       // разделители строк/абзацев
+        Assert.Equal("a b", SafeText.Clean("  a b  ", 50));
+        Assert.Equal("", SafeText.Clean(null, 5)); Assert.Equal("", SafeText.Clean("", 5)); Assert.Equal("", SafeText.Clean("abc", 0));
+    }
+
+    [Fact]
+    public void Clean_Truncates_KeepsSurrogatePairs_DropsLoneOnes()
+    {
+        Assert.Equal(new string('x', 10), SafeText.Clean(new string('x', 500), 10));
+        Assert.Equal("😀😀", SafeText.Clean("😀😀😀", 4));               // 4 символа = две пары
+        Assert.Equal("😀", SafeText.Clean("😀😀", 3));                   // третью пару не рвём
+        Assert.Equal("ab", SafeText.Clean("a\uD83Db\uDE00", 10));        // одиночные суррогаты убираются
+    }
+
+    [Fact]
+    public void Remember_CleansAndLimits_IdAndName()
+    {
+        var l = new List<KnownNotificationApp>();
+        Assert.True(NotificationPolicy.Remember(l, "app\r\nid" + new string('z', 400), "Имя\n" + new string('n', 400)));
+        var a = Assert.Single(l);
+        Assert.Equal(SafeText.MaxAppId, a.Id.Length); Assert.Equal(SafeText.MaxAppName, a.Name.Length);
+        Assert.DoesNotContain('\n', a.Id); Assert.DoesNotContain('\r', a.Id); Assert.DoesNotContain('\n', a.Name);
+        Assert.False(NotificationPolicy.Remember(l, "\r\n\u200B", "n")); // после чистки id пустой — не запоминаем
+    }
+
+    [Fact]
+    public void Remember_SameLongIdTwice_NotDuplicated_NoResave()
+    {
+        var l = new List<KnownNotificationApp>(); var id = "i" + new string('q', 600);
+        Assert.True(NotificationPolicy.Remember(l, id, "N")); Assert.False(NotificationPolicy.Remember(l, id, "N"));
+        Assert.Single(l);
+    }
+
+    [Fact]
+    public void IsMuted_UsesSameCleanedForm_AsSavedList()
+    {
+        var l = new List<KnownNotificationApp>(); var raw = "a\nb" + new string('k', 400);
+        NotificationPolicy.Remember(l, raw, "N");
+        Assert.True(NotificationPolicy.IsMuted(raw, new[] { l[0].Id }));
+    }
+
+    [Fact]
+    public void Wiring_ServiceCleansBeforeLogAndSave()
+    {
+        var svc = File.ReadAllText(RepoFile("Services/NotificationService.cs"));
+        int clean = svc.IndexOf("seenId = SafeText.Clean(seenId, SafeText.MaxAppId);", StringComparison.Ordinal);
+        int cleanName = svc.IndexOf("seenName = SafeText.Clean(seenName, SafeText.MaxAppName);", StringComparison.Ordinal);
+        int seen = svc.IndexOf("AppSeen?.Invoke(seenId, seenName)", StringComparison.Ordinal);
+        int log = svc.IndexOf("muted app {seenId}", StringComparison.Ordinal);
+        Assert.True(clean > 0 && cleanName > 0 && clean < seen && cleanName < seen && seen < log);
+    }
+}

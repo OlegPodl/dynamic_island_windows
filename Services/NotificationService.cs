@@ -297,6 +297,8 @@ public sealed class NotificationService : IDisposable
 
         string seenId = "", seenName = "";
         try { seenId = n.AppInfo?.AppUserModelId ?? ""; seenName = n.AppInfo?.DisplayInfo?.DisplayName ?? ""; } catch { }
+        seenName = SafeText.Clean(seenName, SafeText.MaxAppName);
+        seenId = SafeText.Clean(seenId, SafeText.MaxAppId); // чужие строки: без управляющих символов и ограниченной длины — в журнал и настройки
         try { if (seenId.Length > 0) AppSeen?.Invoke(seenId, seenName); } catch { }
         bool muted = false;
         try { muted = seenId.Length > 0 && IsAppMuted?.Invoke(seenId) == true; } catch { }
