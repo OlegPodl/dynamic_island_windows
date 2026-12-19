@@ -51,7 +51,7 @@ public partial class IslandWindow
         if (!Dormant && _state == IslandState.Compact && !IsMusicPlaying && (_notifService?.Count ?? 0) == 0)
         {
             if (_gameFinal != null) text = _gameFinal;
-            else if (_game is { Active: true } g) text = GameText.Live(g.Name, g.Elapsed(DateTime.UtcNow));
+            else if (_game is { Active: true } g) text = GameText.Live(g.Name, g.Elapsed(DateTime.UtcNow), g.Paused);
         }
         bool show = text != null;
         if (show) CompactGame.Text = text;

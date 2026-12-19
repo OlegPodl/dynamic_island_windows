@@ -375,4 +375,5 @@ public class Tv97GameTextTests
         Assert.EndsWith("…", s);
     }
     [Fact] public void Live() => Assert.Equal("Hades · 5 мин", DynamicIsland.Core.GameText.Live("Hades", TimeSpan.FromMinutes(5)));
+    [Fact] public void LivePaused() => Assert.Equal("⏸ Hades · 5 мин", DynamicIsland.Core.GameText.Live("Hades", TimeSpan.FromMinutes(5), true));
 }

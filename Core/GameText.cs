@@ -21,7 +21,7 @@ public static class GameText
     }
 
     /// <summary>Идёт сессия: «Имя · 1 ч 20 мин».</summary>
-    public static string Live(string? name, TimeSpan elapsed) => $"{ShortName(name)} · {Duration(elapsed)}";
+    public static string Live(string? name, TimeSpan elapsed, bool paused = false) => $"{(paused ? "⏸ " : "")}{ShortName(name)} · {Duration(elapsed)}";
 
     /// <summary>Итог после выхода: «Имя — 1 ч 20 мин».</summary>
     public static string Final(string? name, TimeSpan total) => $"{ShortName(name)} — {Duration(total)}";
