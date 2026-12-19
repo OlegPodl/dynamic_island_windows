@@ -41,8 +41,8 @@ public class Tv97Tests
         Assert.False(g.Active);
     }
 
-    private static bool Dead(int pid) => false;
-    private static bool Live(int pid) => true;
+    private static bool Dead(int pid, System.TimeSpan paused) => false;
+    private static bool Live(int pid, System.TimeSpan paused) => true;
 
     [Fact]
     public void LeavingFocus_Pauses_SessionStaysActive_NoEnd()
@@ -80,10 +80,10 @@ public class Tv97Tests
     public void Alive_NotAskedWhileInFocus()
     {
         var g = new GameSession(); int asked = 0;
-        g.Next(true, 7, Name, T0, _ => { asked++; return true; });
-        g.Next(true, 7, Name, T0.AddSeconds(2), _ => { asked++; return true; });
+        g.Next(true, 7, Name, T0, (_, _) => { asked++; return true; });
+        g.Next(true, 7, Name, T0.AddSeconds(2), (_, _) => { asked++; return true; });
         Assert.Equal(0, asked);
-        g.Next(false, 7, Name, T0.AddSeconds(4), _ => { asked++; return true; });
+        g.Next(false, 7, Name, T0.AddSeconds(4), (_, _) => { asked++; return true; });
         Assert.Equal(1, asked);
     }
 
@@ -91,7 +91,7 @@ public class Tv97Tests
     public void AliveThrows_TreatedAlive()
     {
         var g = new GameSession(); g.Next(true, 7, Name, T0);
-        g.Next(false, 7, Name, T0.AddMinutes(2), _ => throw new InvalidOperationException());
+        g.Next(false, 7, Name, T0.AddMinutes(2), (_, _) => throw new InvalidOperationException());
         Assert.True(g.Active);
     }
 
@@ -240,31 +240,69 @@ public class Tv97Tests
         Assert.False(g.Active);
     }
 
+    private static System.Diagnostics.Process Spawn() =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping", "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+
+    private static readonly System.TimeSpan Short = System.TimeSpan.FromSeconds(30);
+    private static readonly System.TimeSpan Long = System.TimeSpan.FromHours(2);
+
     [Fact]
-    public void GameProcess_Handle_AliveThenDead_AndClosedAfterClose()
+    public void GameProcess_Handle_AliveThenDead_UsesWaitNotExitCode()
     {
-        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping", "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        using var p = Spawn();
         try
         {
             DynamicIsland.Interop.GameProcess.Open(p.Id);
             Assert.True(DynamicIsland.Interop.GameProcess.HasHandle);
-            Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(p.Id));
+            Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(p.Id, Short));
+            Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(p.Id, Long)); // с хэндлом предел паузы не нужен
             p.Kill(); p.WaitForExit();
-            Assert.False(DynamicIsland.Interop.GameProcess.IsAlive(p.Id)); // хэндл держит именно этот процесс
-            Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(p.Id + 100000)); // чужой pid хэндлом не проверяем
+            Assert.False(DynamicIsland.Interop.GameProcess.IsAlive(p.Id, Short)); // хэндл держит именно этот процесс
+            Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(p.Id + 100000, Short)); // чужой pid хэндлом не проверяем
             var h = DynamicIsland.Interop.GameProcess.Current!;
             DynamicIsland.Interop.GameProcess.Close();
             Assert.True(h.IsClosed); // хэндл освобождён, не утёк
             Assert.False(DynamicIsland.Interop.GameProcess.HasHandle);
-            Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(p.Id)); // нет хэндла — «жив» (не закрываем лишний раз)
         }
         finally { DynamicIsland.Interop.GameProcess.Close(); try { if (!p.HasExited) p.Kill(); } catch { } }
+        var src = File.ReadAllText(RepoFile("Interop/GameProcess.cs"));
+        Assert.Contains("WaitForSingleObject(h, 0) == WAIT_TIMEOUT", src);
     }
 
     [Fact]
-    public void GameProcess_OtherPid_AssumedAlive_NoEnumeration()
+    public void GameProcess_NoHandle_PidExists_Alive_UntilBlindLimit()
     {
-        Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(int.MaxValue - 5));
+        DynamicIsland.Interop.GameProcess.Close();
+        int me = System.Environment.ProcessId;
+        Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(me, Short));
+        Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(me, DynamicIsland.Interop.GameProcess.BlindPauseLimit));
+        Assert.False(DynamicIsland.Interop.GameProcess.IsAlive(me, DynamicIsland.Interop.GameProcess.BlindPauseLimit + System.TimeSpan.FromSeconds(1)));
+    }
+
+    [Fact]
+    public void GameProcess_NoHandle_PidGone_Dead()
+    {
+        using var p = Spawn(); int id = p.Id;
+        p.Kill(); p.WaitForExit(); // объект Process держит хэндл: pid ещё открывается, но игры уже нет
+        DynamicIsland.Interop.GameProcess.Close();
+        Assert.False(DynamicIsland.Interop.GameProcess.IsAlive(id, Short));
+        Assert.False(DynamicIsland.Interop.GameProcess.IsAlive(int.MaxValue - 5, Short)); // такого pid нет
+    }
+
+    [Fact]
+    public void Session_PassesPauseDurationToAliveCheck()
+    {
+        var g = new GameSession(); System.TimeSpan seen = default;
+        g.Next(true, 7, Name, T0);
+        g.Next(false, 7, Name, T0.AddMinutes(10), (_, d) => { seen = d; return true; });
+        Assert.Equal(System.TimeSpan.Zero, seen);
+        g.Next(false, 7, Name, T0.AddMinutes(10).AddSeconds(42), (_, d) => { seen = d; return true; });
+        Assert.Equal(System.TimeSpan.FromSeconds(42), seen);
+    }
+
+    [Fact]
+    public void Wiring_NoEnumeration_ClosedWired()
+    {
         var src = File.ReadAllText(RepoFile("Interop/GameProcess.cs"));
         Assert.DoesNotContain("GetProcessById", src);
         Assert.DoesNotContain("GetProcesses", src);

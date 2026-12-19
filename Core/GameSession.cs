@@ -43,10 +43,10 @@ public sealed class GameSession
 
     /// <summary>
     /// Очередной замер: hidden — пилюля спрятана полноэкранным (после дебаунса), pid — процесс переднего окна,
-    /// alive — жив ли процесс игры (спрашивается только пока игра не спереди; null — считаем живым).
+    /// alive(pid, сколько уже не в фокусе) — жив ли процесс игры (спрашивается только пока игра не спереди; null — считаем живым).
     /// Сессия идёт, пока процесс игры жив: уход из фокуса — пауза, другой полноэкранный процесс — новая сессия на месте старой.
     /// </summary>
-    public void Next(bool hidden, int pid, Func<int, string?> nameOf, DateTime now, Func<int, bool>? alive = null)
+    public void Next(bool hidden, int pid, Func<int, string?> nameOf, DateTime now, Func<int, TimeSpan, bool>? alive = null)
     {
         if (Active)
         {
@@ -60,7 +60,7 @@ public sealed class GameSession
             {
                 if (_leftAt == null) { _leftAt = now; _accum += now > _since ? now - _since : TimeSpan.Zero; } // пауза
                 bool live = true;
-                try { live = alive?.Invoke(_pid) ?? true; } catch { }
+                try { live = alive?.Invoke(_pid, now - _leftAt.Value) ?? true; } catch { }
                 if (live) return;
                 End(now); // процесс игры завершился
             }
