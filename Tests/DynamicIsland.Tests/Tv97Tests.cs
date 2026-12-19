@@ -49,7 +49,9 @@ public class Tv97Tests
         g.Next(true, 7, Name, T0);
         g.Next(true, 7, Name, T0.AddMinutes(30));
         g.Next(false, 7, Name, T0.AddMinutes(45));
-        Assert.False(g.Active); Assert.Equal("Game7", n); Assert.Equal(TimeSpan.FromMinutes(45), d);
+        Assert.True(g.Active); // льгота: ждём возврата
+        g.Next(false, 7, Name, T0.AddMinutes(45).AddSeconds(12));
+        Assert.False(g.Active); Assert.Equal("Game7", n); Assert.Equal(TimeSpan.FromMinutes(45), d); // до ухода, не до конца льготы
     }
 
     [Fact]
@@ -58,10 +60,60 @@ public class Tv97Tests
         var g = new GameSession(); int ended = 0; g.SessionEnded += (_, _) => ended++;
         g.Next(true, 7, Name, T0);
         g.Next(false, 7, Name, T0.AddSeconds(59));
+        g.Next(false, 7, Name, T0.AddSeconds(80));
         Assert.Equal(0, ended);
         g.Next(true, 7, Name, T0.AddSeconds(100));
         g.Next(false, 7, Name, T0.AddSeconds(160));
+        g.Next(false, 7, Name, T0.AddSeconds(180));
         Assert.Equal(1, ended); // ровно минута — считается
+    }
+
+    [Fact]
+    public void Grace_ReturnWithin10s_ContinuesSameSession()
+    {
+        var g = new GameSession(); int started = 0, ended = 0;
+        g.SessionStarted += (_, _) => started++; g.SessionEnded += (_, _) => ended++;
+        g.Next(true, 7, Name, T0);
+        g.Next(false, 7, Name, T0.AddMinutes(5));
+        g.Next(false, 7, Name, T0.AddMinutes(5).AddSeconds(6));
+        g.Next(true, 7, Name, T0.AddMinutes(5).AddSeconds(8));
+        Assert.True(g.Active); Assert.Equal(T0, g.Start); Assert.Equal(1, started); Assert.Equal(0, ended);
+        // второй уход считается заново от нового момента ухода
+        g.Next(false, 7, Name, T0.AddMinutes(9));
+        g.Next(false, 7, Name, T0.AddMinutes(9).AddSeconds(10));
+        Assert.True(g.Active);
+        g.Next(false, 7, Name, T0.AddMinutes(9).AddSeconds(11));
+        Assert.False(g.Active); Assert.Equal(1, ended);
+    }
+
+    [Fact]
+    public void Grace_ReturnAfter10s_NewSession_OldEndsAtDeparture()
+    {
+        var g = new GameSession(); TimeSpan d = default; int started = 0; g.SessionEnded += (_, b) => d = b; g.SessionStarted += (_, _) => started++;
+        g.Next(true, 7, Name, T0);
+        g.Next(false, 7, Name, T0.AddMinutes(5));
+        g.Next(true, 7, Name, T0.AddMinutes(5).AddSeconds(11)); // тик пропущен — вернулись позже льготы
+        Assert.Equal(TimeSpan.FromMinutes(5), d); Assert.Equal(2, started);
+        Assert.Equal(T0.AddMinutes(5).AddSeconds(11), g.Start);
+    }
+
+    [Fact]
+    public void Grace_OtherPidWithinGrace_EndsOldAtDeparture_StartsNew()
+    {
+        var g = new GameSession(); TimeSpan d = default; string? ns = null; g.SessionEnded += (_, b) => d = b; g.SessionStarted += (a, _) => ns = a;
+        g.Next(true, 7, Name, T0);
+        g.Next(false, 7, Name, T0.AddMinutes(5));
+        g.Next(true, 8, Name, T0.AddMinutes(5).AddSeconds(4));
+        Assert.Equal(TimeSpan.FromMinutes(5), d); Assert.Equal("Game8", ns); Assert.Equal(T0.AddMinutes(5).AddSeconds(4), g.Start);
+    }
+
+    [Fact]
+    public void Grace_Reset_EndsAtDeparture()
+    {
+        var g = new GameSession(); TimeSpan d = default; g.SessionEnded += (_, b) => d = b;
+        g.Next(true, 7, Name, T0); g.Next(false, 7, Name, T0.AddMinutes(5));
+        g.Reset(T0.AddMinutes(5).AddSeconds(3));
+        Assert.Equal(TimeSpan.FromMinutes(5), d);
     }
 
     [Fact]
