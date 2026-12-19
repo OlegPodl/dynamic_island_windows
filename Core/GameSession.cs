@@ -24,6 +24,12 @@ public sealed class GameSession
     public event Action<string, DateTime>? SessionStarted;
     public event Action<string, TimeSpan>? SessionEnded;
 
+    /// <summary>Процесс текущей сессии (0 — сессии нет).</summary>
+    public int Pid => _pid;
+
+    /// <summary>Любое закрытие сессии, в том числе короче минуты (SessionEnded тогда не приходит) — чтобы освободить то, что держали на сессию.</summary>
+    public event Action? Closed;
+
     /// <summary>Играли в этой сессии: только время, пока игра была спереди (alt-tab и пауза не считаются). Во время паузы не растёт.</summary>
     public TimeSpan Elapsed(DateTime now)
     {
@@ -84,6 +90,7 @@ public sealed class GameSession
         var name = Name!;
         var dur = Elapsed(at);
         Active = false; Name = null; Start = null; _pid = 0; _leftAt = null;
+        try { Closed?.Invoke(); } catch { }
         if (dur >= MinDuration) SessionEnded?.Invoke(name, dur);
     }
 }

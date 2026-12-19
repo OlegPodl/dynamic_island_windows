@@ -17,7 +17,7 @@ public class Tv97Tests
     public void Wiring_SessionFedFromExistingFullscreenTick_NoNewTimer()
     {
         var app = File.ReadAllText(RepoFile("App.xaml.cs"));
-        Assert.Contains("Session.Next(hide, p.Pid, Interop.FullscreenState.GameName, DateTime.UtcNow, Interop.FullscreenState.IsAlive", app);
+        Assert.Contains("Session.Next(hide, p.Pid, Interop.FullscreenState.GameName, DateTime.UtcNow, Interop.GameProcess.IsAlive", app);
         Assert.Contains("Session.Reset(", app);
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(app, "_fsTimer = new").Count);
         Assert.Contains("fpid = (int)pid;", File.ReadAllText(RepoFile("Interop/FullscreenState.cs")));
@@ -210,5 +210,66 @@ public class Tv97Tests
         g.Reset(T0.AddMinutes(5));
         Assert.Equal(TimeSpan.FromMinutes(5), d); Assert.False(g.Active);
         Assert.Equal(TimeSpan.Zero, g.Elapsed(T0.AddMinutes(9)));
+    }
+
+    [Fact]
+    public void Closed_FiresOnEveryEnd_EvenShort_AndPidExposed()
+    {
+        var g = new GameSession(); int closed = 0, ended = 0; g.Closed += () => closed++; g.SessionEnded += (_, _) => ended++;
+        g.Next(true, 7, Name, T0); Assert.Equal(7, g.Pid);
+        g.Next(false, 7, Name, T0.AddSeconds(20), Dead);   // короткая — SessionEnded нет
+        Assert.Equal(1, closed); Assert.Equal(0, ended); Assert.Equal(0, g.Pid);
+        g.Next(true, 8, Name, T0.AddMinutes(1)); g.Reset(T0.AddMinutes(5));
+        Assert.Equal(2, closed); Assert.Equal(1, ended);
+    }
+
+    [Fact]
+    public void Closed_OnReplaceByOtherPid_BeforeNewStart()
+    {
+        var g = new GameSession(); var order = new System.Collections.Generic.List<string>();
+        g.Closed += () => order.Add("closed"); g.SessionStarted += (_, _) => order.Add("started" + g.Pid);
+        g.Next(true, 7, Name, T0); g.Next(true, 8, Name, T0.AddMinutes(2));
+        Assert.Equal(new[] { "started7", "closed", "started8" }, order);
+    }
+
+    [Fact]
+    public void Closed_HandlerThrows_SessionStillClosed()
+    {
+        var g = new GameSession(); g.Closed += () => throw new System.InvalidOperationException();
+        g.Next(true, 7, Name, T0); g.Reset(T0.AddMinutes(3));
+        Assert.False(g.Active);
+    }
+
+    [Fact]
+    public void GameProcess_Handle_AliveThenDead_AndClosedAfterClose()
+    {
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping", "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        try
+        {
+            DynamicIsland.Interop.GameProcess.Open(p.Id);
+            Assert.True(DynamicIsland.Interop.GameProcess.HasHandle);
+            Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(p.Id));
+            p.Kill(); p.WaitForExit();
+            Assert.False(DynamicIsland.Interop.GameProcess.IsAlive(p.Id)); // хэндл держит именно этот процесс
+            Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(p.Id + 100000)); // чужой pid хэндлом не проверяем
+            var h = DynamicIsland.Interop.GameProcess.Current!;
+            DynamicIsland.Interop.GameProcess.Close();
+            Assert.True(h.IsClosed); // хэндл освобождён, не утёк
+            Assert.False(DynamicIsland.Interop.GameProcess.HasHandle);
+            Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(p.Id)); // нет хэндла — «жив» (не закрываем лишний раз)
+        }
+        finally { DynamicIsland.Interop.GameProcess.Close(); try { if (!p.HasExited) p.Kill(); } catch { } }
+    }
+
+    [Fact]
+    public void GameProcess_OtherPid_AssumedAlive_NoEnumeration()
+    {
+        Assert.True(DynamicIsland.Interop.GameProcess.IsAlive(int.MaxValue - 5));
+        var src = File.ReadAllText(RepoFile("Interop/GameProcess.cs"));
+        Assert.DoesNotContain("GetProcessById", src);
+        Assert.DoesNotContain("GetProcesses", src);
+        var app = File.ReadAllText(RepoFile("App.xaml.cs"));
+        Assert.Contains("Session.Closed += Interop.GameProcess.Close;", app);
+        Assert.Contains("WireSession();", app);
     }
 }

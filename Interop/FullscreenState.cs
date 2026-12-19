@@ -55,14 +55,6 @@ internal static class FullscreenState
         catch { return null; }
     }
 
-    /// <summary>Жив ли процесс игры (зовётся на тике, пока игра не в фокусе). При ошибке — жив: лучше не закрыть сессию лишний раз.</summary>
-    internal static bool IsAlive(int pid)
-    {
-        try { using var p = System.Diagnostics.Process.GetProcessById(pid); return !p.HasExited; }
-        catch (ArgumentException) { return false; } // процесса с таким pid нет
-        catch { return true; }
-    }
-
     /// <summary>Какие состояния считаем «не беспокоить». Чистая функция — покрыта тестом.</summary>
     internal static bool IsBusyState(int state) => FullscreenRules.IsBusyState(state);
 

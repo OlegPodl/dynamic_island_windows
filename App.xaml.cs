@@ -109,6 +109,7 @@ public partial class App : Application
         _island.AttachPip(new PipWatcher());
 
         _island.Show();
+        WireSession();
         ApplyFullscreenHide();
         _ = _media.StartAsync();
 
@@ -217,6 +218,12 @@ public partial class App : Application
     /// <summary>Игровая сессия: ведётся от того же замера полноэкранного, отдельного таймера нет.</summary>
     public GameSession Session { get; } = new();
 
+    private void WireSession()
+    {
+        Session.SessionStarted += (_, _) => Interop.GameProcess.Open(Session.Pid); // хэндл процесса на время сессии
+        Session.Closed += Interop.GameProcess.Close;
+    }
+
     /// <summary>замер полноэкранного на мониторе пилюли; прятать после 2 замеров подряд, переход — в журнал с кодом и окном.</summary>
     private void FullscreenTick()
     {
@@ -229,7 +236,7 @@ public partial class App : Application
                 ? $"fullscreen: hide (state {p.State}, fg {p.Class} {p.Foreground}, monitor {p.Monitor})"
                 : $"fullscreen: show (state {p.State})");
         _island.SetAutoHidden(hide);
-        Session.Next(hide, p.Pid, Interop.FullscreenState.GameName, DateTime.UtcNow, Interop.FullscreenState.IsAlive);
+        Session.Next(hide, p.Pid, Interop.FullscreenState.GameName, DateTime.UtcNow, Interop.GameProcess.IsAlive);
     }
 
     /// <summary>Назначенное сейчас сочетание и ошибка последней попытки (для окна настроек).</summary>
