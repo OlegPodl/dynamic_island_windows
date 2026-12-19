@@ -769,7 +769,7 @@ public partial class IslandWindow : Window
         CompactCount.Text = text;
         CompactBadge.Visibility = visibility;
         // Есть уведомления — справа счётчик, нет — загрузка ПК
-        CompactLoad.Visibility = count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        UpdateGameText(); // заодно решает, что справа: загрузка ПК, игра или счётчик
         UpdateLoadTimer();
         UpdateProgress();
         HoverBellCount.Text = text;
@@ -786,9 +786,10 @@ public partial class IslandWindow : Window
         _minuteTimer.Interval = TimeSpan.FromSeconds(60 - now.Second) - TimeSpan.FromMilliseconds(now.Millisecond)
                                 + TimeSpan.FromMilliseconds(50);
         _minuteTimer.Start();
+        UpdateGameText();
     }
 
-    private bool LoadVisible => !Dormant && _state == IslandState.Compact && !IsMusicPlaying && (_notifService?.Count ?? 0) == 0;
+    private bool LoadVisible => !Dormant && _state == IslandState.Compact && !IsMusicPlaying && (_notifService?.Count ?? 0) == 0 && !GameLoadBlocked;
 
     private void UpdateLoadTimer()
     {
@@ -1030,6 +1031,7 @@ public partial class IslandWindow : Window
     private void GoCompact()
     {
         _state = IslandState.Compact;
+        UpdateGameText();
         _screens.Reset();
         ExitHubEdit(); // свернули пилюлю — режим правки закрывается, расстановка сохраняется
         _hubPager.Reset(); // раскрылась снова — с главной страницы

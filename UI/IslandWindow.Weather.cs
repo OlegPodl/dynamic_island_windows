@@ -48,6 +48,7 @@ public partial class IslandWindow
         var v = show ? Visibility.Visible : Visibility.Collapsed;
         CompactWeather.Visibility = v;
         HubWeather.Visibility = v;
+        UpdateGameText(); // игровая строка занимает место погоды
 
         if (show == _weatherShown) return;
         _weatherShown = show;

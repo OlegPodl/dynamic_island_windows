@@ -354,3 +354,25 @@ public class Tv97Tests
         Assert.Contains("WireSession();", app);
     }
 }
+
+public class Tv97GameTextTests
+{
+    [Theory]
+    [InlineData(0, "0 мин")]
+    [InlineData(45, "45 мин")]
+    [InlineData(60, "1 ч")]
+    [InlineData(80, "1 ч 20 мин")]
+    [InlineData(135, "2 ч 15 мин")]
+    public void Duration(int min, string expected) =>
+        Assert.Equal(expected, DynamicIsland.Core.GameText.Duration(TimeSpan.FromMinutes(min)));
+
+    [Fact] public void DurationNegativeIsZero() => Assert.Equal("0 мин", DynamicIsland.Core.GameText.Duration(TimeSpan.FromMinutes(-5)));
+    [Fact] public void EmptyNameIsGame() => Assert.Equal("Игра — 1 ч 20 мин", DynamicIsland.Core.GameText.Final("  ", TimeSpan.FromMinutes(80)));
+    [Fact] public void LongNameTrimmed()
+    {
+        var s = DynamicIsland.Core.GameText.ShortName("Cyberpunk 2077 Phantom Liberty");
+        Assert.Equal(DynamicIsland.Core.GameText.MaxName, s.Length);
+        Assert.EndsWith("…", s);
+    }
+    [Fact] public void Live() => Assert.Equal("Hades · 5 мин", DynamicIsland.Core.GameText.Live("Hades", TimeSpan.FromMinutes(5)));
+}
