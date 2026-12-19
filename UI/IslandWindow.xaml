@@ -686,8 +686,16 @@
                 </Border>
 
                 <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="NotifApp" FontSize="11" Opacity="0.6"
-                               TextTrimming="CharacterEllipsis" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="NotifApp" FontSize="11" Opacity="0.6"
+                                   TextTrimming="CharacterEllipsis" />
+                        <!-- несколько одинаковых уведомлений склеены в одно: «×3» -->
+                        <Border x:Name="NotifRepeat" Background="#40FFFFFF" CornerRadius="7" Padding="6,0" Margin="6,0,0,0"
+                                VerticalAlignment="Center" Visibility="Collapsed"
+                                AutomationProperties.AutomationId="NotifRepeat">
+                            <TextBlock x:Name="NotifRepeatText" FontSize="10" FontWeight="SemiBold" />
+                        </Border>
+                    </StackPanel>
                     <TextBlock x:Name="NotifTitle" FontSize="14" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="NotifBody" FontSize="12" Opacity="0.8"

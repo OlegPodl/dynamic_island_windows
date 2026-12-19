@@ -378,6 +378,30 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE8C8;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <TextBox x:Name="MergeBox" Style="{StaticResource FluentTextBox}" Width="56" MaxLength="3" TextAlignment="Center"
+                             LostFocus="MergeBox_LostFocus" AutomationProperties.Name="Склеивать повторы уведомлений за столько секунд, 0 — выключить" />
+                    <TextBlock Text=" с" Style="{StaticResource Value}" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Склеивать повторы" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="Одинаковые уведомления подряд: «×3» вместо трёх показов, 0 — выключить" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Показывать уведомления от приложений" Style="{StaticResource RowTitle}" />
+                <TextBlock x:Name="NotifAppsHint" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                           Text="Пока пусто — приложения появятся, когда пришлют первое уведомление. Выключенные остаются в центре уведомлений Windows" />
+                <StackPanel x:Name="NotifAppsList" Margin="0,6,0,0" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE740;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="QuietFullscreenBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                           Checked="QuietFullscreen_Changed" Unchecked="QuietFullscreen_Changed"

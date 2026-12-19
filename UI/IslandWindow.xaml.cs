@@ -1158,6 +1158,9 @@ public partial class IslandWindow : Window
         NotifApp.Text = item.AppName ?? "";
         NotifApp.Visibility = string.IsNullOrEmpty(item.AppName) ? Visibility.Collapsed : Visibility.Visible;
         NotifTitle.Text = item.Title;
+        var rep = RepeatText.Badge(item.Repeat);
+        NotifRepeatText.Text = rep ?? "";
+        NotifRepeat.Visibility = rep == null ? Visibility.Collapsed : Visibility.Visible;
         NotifBody.Text = item.Body ?? "";
         NotifBody.Visibility = string.IsNullOrEmpty(item.Body) ? Visibility.Collapsed : Visibility.Visible;
         NotifIconBrush.ImageSource = item.Icon;

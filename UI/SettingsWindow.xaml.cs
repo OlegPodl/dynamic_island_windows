@@ -47,6 +47,8 @@ public partial class SettingsWindow : Window
         OpacitySlider.Value = settings.Opacity;
         TopSlider.Value = settings.TopOffset;
         DurationSlider.Value = settings.NotificationSeconds;
+        MergeBox.Text = settings.NotificationMergeSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        BuildNotifApps();
         AutoStartBox.IsChecked = settings.AutoStart;
         SystemNotifBox.IsChecked = settings.ShowSystemNotifications;
         QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
@@ -128,6 +130,47 @@ public partial class SettingsWindow : Window
         if (!_ready) return;
         _settings.AutoStart = AutoStartBox.IsChecked == true;
         AutoStartService.Sync(_settings.AutoStart);
+    }
+
+    private void MergeBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        if (MergeSecondsInput.Parse(MergeBox.Text) is int n) _settings.NotificationMergeSeconds = n; // окно читается при каждом приходе
+        MergeBox.Text = _settings.NotificationMergeSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Список приложений с переключателями: включено = не в MutedNotificationApps. Имя — как есть, только текстом.</summary>
+    private void BuildNotifApps()
+    {
+        NotifAppsList.Children.Clear();
+        var apps = _settings.KnownNotificationApps;
+        NotifAppsHint.Visibility = apps is { Count: > 0 } ? Visibility.Collapsed : Visibility.Visible;
+        if (apps == null) return;
+        foreach (var app in apps)
+        {
+            var id = app.Id;
+            var box = new CheckBox
+            {
+                Style = (Style)FindResource("ToggleSwitch"),
+                IsChecked = !NotificationPolicy.IsMuted(id, _settings.MutedNotificationApps),
+            };
+            System.Windows.Automation.AutomationProperties.SetName(box, $"Показывать уведомления: {app.Name}");
+            box.Checked += (_, _) => SetAppEnabled(id, true);
+            box.Unchecked += (_, _) => SetAppEnabled(id, false);
+            var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), LastChildFill = true };
+            DockPanel.SetDock(box, Dock.Right);
+            row.Children.Add(box);
+            var name = new TextBlock { Text = app.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            name.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
+            row.Children.Add(name);
+            NotifAppsList.Children.Add(row);
+        }
+    }
+
+    private void SetAppEnabled(string id, bool enabled)
+    {
+        if (!_ready) return;
+        _settings.MutedNotificationApps = MergeSecondsInput.Toggle(_settings.MutedNotificationApps, id, enabled);
     }
 
     private void SystemNotif_Changed(object sender, RoutedEventArgs e)
