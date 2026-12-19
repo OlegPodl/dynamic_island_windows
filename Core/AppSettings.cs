@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Text.Json;
 
@@ -143,11 +145,32 @@ public sealed class AppSettings
             s.PlayPauseHotkey ??= "";
             s.NextTrackHotkey ??= "";
             s.PrevTrackHotkey ??= "";
+            s.CleanNotificationLists();
             return s;
         }
         catch (JsonException)
         {
             return new AppSettings();
+        }
+    }
+
+    /// <summary>
+    /// Списки приложений для уведомлений из файла: пустые/null-элементы выбрасываются (руками вписанный [null] не должен ронять
+    /// окно настроек), строки чистятся и обрезаются как при записи, известных не больше MaxKnownApps (лишнее с головы).
+    /// </summary>
+    internal void CleanNotificationLists()
+    {
+        if (MutedNotificationApps != null)
+            MutedNotificationApps = MutedNotificationApps.Select(m => SafeText.Clean(m, SafeText.MaxAppId)).Where(m => m.Length > 0).ToArray();
+        if (KnownNotificationApps != null)
+        {
+            var clean = new List<KnownNotificationApp>();
+            foreach (var a in KnownNotificationApps)
+            {
+                if (a == null) continue;
+                NotificationPolicy.Remember(clean, a.Id, a.Name);
+            }
+            KnownNotificationApps = clean;
         }
     }
 

@@ -298,3 +298,47 @@ public class Tv99SafeTextTests
         Assert.True(clean > 0 && cleanName > 0 && clean < seen && cleanName < seen && seen < log);
     }
 }
+
+/// <summary>руками испорченные списки приложений в settings.json не роняют окно настроек.</summary>
+public class Tv99SettingsFileTests
+{
+    [Fact]
+    public void NullAndBlankElements_Dropped_FromBothLists()
+    {
+        var s = AppSettings.FromJson("{\"MutedNotificationApps\":[null,\"a\",\"\",\"  \"],\"KnownNotificationApps\":[null,{\"Id\":\"x\",\"Name\":\"X\"},{\"Id\":null,\"Name\":\"n\"},{\"Id\":\"\",\"Name\":\"n\"},null]}");
+        Assert.Equal(new[] { "a" }, s.MutedNotificationApps);
+        var k = Assert.Single(s.KnownNotificationApps!);
+        Assert.Equal("x", k.Id); Assert.Equal("X", k.Name);
+    }
+
+    [Fact]
+    public void NullName_BecomesId_NoNre_AndRememberWorksAfterLoad()
+    {
+        var s = AppSettings.FromJson("{\"KnownNotificationApps\":[{\"Id\":\"x\",\"Name\":null}]}");
+        Assert.Equal("x", s.KnownNotificationApps![0].Name);
+        Assert.True(NotificationPolicy.Remember(s.KnownNotificationApps, "y", "Y")); // Find по списку не падает
+        Assert.Equal(2, s.KnownNotificationApps.Count);
+    }
+
+    [Fact]
+    public void LongAndControlStrings_FromFile_Cleaned_AndKnownCapped()
+    {
+        var items = string.Join(",", Enumerable.Range(0, 60).Select(i => "{\"Id\":\"id" + i + "\",\"Name\":\"n" + i + "\"}"));
+        var s = AppSettings.FromJson("{\"KnownNotificationApps\":[" + items + "],\"MutedNotificationApps\":[\"a\\r\\nb" + new string('k', 400) + "\"]}");
+        Assert.Equal(NotificationPolicy.MaxKnownApps, s.KnownNotificationApps!.Count);
+        Assert.Equal("id10", s.KnownNotificationApps[0].Id);
+        var m = Assert.Single(s.MutedNotificationApps!);
+        Assert.Equal(SafeText.MaxAppId, m.Length); Assert.DoesNotContain('\n', m);
+    }
+
+    [Fact]
+    public void NullLists_StayNull_AndCleanIsCalledOnLoad()
+    {
+        var s = AppSettings.FromJson("{}");
+        Assert.Null(s.MutedNotificationApps); Assert.Null(s.KnownNotificationApps);
+        var src = File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Path_()) !, "..", "..", "Core", "AppSettings.cs")));
+        Assert.Contains("s.CleanNotificationLists();", src);
+    }
+
+    private static string Path_([CallerFilePath] string here = "") => here;
+}
