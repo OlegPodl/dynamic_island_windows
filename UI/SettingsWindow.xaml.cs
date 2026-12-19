@@ -373,6 +373,11 @@ public partial class SettingsWindow : Window
 
     private void Test_Click(object sender, RoutedEventArgs e) => App.ShowTestNotification();
 
+    private void OpenLog_Click(object sender, RoutedEventArgs e)
+    {
+        OpenLogHint.Text = Core.LogOpenHint.Text(Interop.LogOpener.Open());
+    }
+
     // ---------- тема пилюли ----------
 
     private static SolidColorBrush Solid(byte r, byte g, byte b)

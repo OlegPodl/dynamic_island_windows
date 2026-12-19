@@ -603,6 +603,19 @@
             </DockPanel>
         </Border>
 
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <TextBlock Text="&#xE8A5;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                <Button x:Name="OpenLogButton" Content="Открыть" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                        Click="OpenLog_Click" AutomationProperties.Name="Открыть журнал работы" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Журнал" Style="{StaticResource RowTitle}" />
+                    <TextBlock x:Name="OpenLogHint" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                               Text="Файл журнала работы — пригодится, если что-то пошло не так" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
         <!-- ===== Управление ===== -->
         <TextBlock Text="Управление" Style="{StaticResource SectionTitle}" />
 
