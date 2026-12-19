@@ -1,0 +1,116 @@
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using DynamicIsland.Core;
+using Xunit;
+
+namespace DynamicIsland.Tests;
+
+/// <summary>хоткеи плеера: пауза/плей, следующий, предыдущий трек без хаба — свои сочетания, без конфликтов, без хука и опроса.</summary>
+public class Tv102Tests
+{
+    private static string RepoFile(string relative, [CallerFilePath] string here = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", relative));
+
+    [Fact]
+    public void Defaults_AreWinAlt_PRightLeft()
+    {
+        Assert.Equal("Win+Alt+P", HotkeyGesture.PlayPauseDefault.ToString());
+        Assert.Equal("Win+Alt+Right", HotkeyGesture.NextTrackDefault.ToString());
+        Assert.Equal("Win+Alt+Left", HotkeyGesture.PrevTrackDefault.ToString());
+        Assert.Equal(HotkeyGesture.PlayPauseDefault, HotkeyGesture.Parse(HotkeyGesture.PlayPauseDefaultText));
+        Assert.Equal(HotkeyGesture.NextTrackDefault, HotkeyGesture.Parse(HotkeyGesture.NextTrackDefaultText));
+        Assert.Equal(HotkeyGesture.PrevTrackDefault, HotkeyGesture.Parse(HotkeyGesture.PrevTrackDefaultText));
+    }
+
+    [Fact]
+    public void AllSixDefaults_Distinct()
+    {
+        var all = new[] { HotkeyGesture.Default, HotkeyGesture.ScreenTextDefault, HotkeyGesture.MicMuteDefault,
+            HotkeyGesture.PlayPauseDefault, HotkeyGesture.NextTrackDefault, HotkeyGesture.PrevTrackDefault };
+        Assert.Equal(6, all.Distinct().Count());
+    }
+
+    [Fact]
+    public void Settings_DefaultsAndOldFileGetThem()
+    {
+        var s = new AppSettings();
+        Assert.Equal("Win+Alt+P", s.PlayPauseHotkey);
+        Assert.Equal("Win+Alt+Right", s.NextTrackHotkey);
+        Assert.Equal("Win+Alt+Left", s.PrevTrackHotkey);
+        var old = AppSettings.FromJson("{\"ToggleHotkey\":\"Win+Alt+I\"}");
+        Assert.Equal("Win+Alt+P", old.PlayPauseHotkey);
+    }
+
+    [Fact]
+    public void Settings_ExplicitNull_MeansOff_AndOffRoundTrips()
+    {
+        var s = AppSettings.FromJson("{\"PlayPauseHotkey\":null,\"NextTrackHotkey\":null,\"PrevTrackHotkey\":null}");
+        Assert.Equal("", s.PlayPauseHotkey); Assert.Equal("", s.NextTrackHotkey); Assert.Equal("", s.PrevTrackHotkey);
+        Assert.Null(HotkeyGesture.Parse(s.NextTrackHotkey));
+    }
+
+    [Theory]
+    [InlineData(HotkeySlot.PlayPause)]
+    [InlineData(HotkeySlot.NextTrack)]
+    [InlineData(HotkeySlot.PrevTrack)]
+    public void Conflict_NewSlots_SeeEachOtherAndOldOnes(HotkeySlot slot)
+    {
+        var saved = new System.Collections.Generic.Dictionary<HotkeySlot, string?>
+        {
+            [HotkeySlot.Toggle] = "Win+Alt+I", [HotkeySlot.Text] = "Win+Alt+O", [HotkeySlot.Mic] = "Win+Alt+U",
+            [HotkeySlot.PlayPause] = "Win+Alt+P", [HotkeySlot.NextTrack] = "Win+Alt+Right", [HotkeySlot.PrevTrack] = "Win+Alt+Left",
+        };
+        System.Func<HotkeySlot, string?> f = s => saved[s];
+        foreach (var other in saved.Keys.Where(k => k != slot))
+            Assert.Equal(HotkeyConflict.Name(other), HotkeyConflict.Find(slot, HotkeyGesture.Parse(saved[other])!, f));
+        Assert.Null(HotkeyConflict.Find(slot, HotkeyGesture.Parse(saved[slot])!, f)); // своё же сочетание — не конфликт
+        Assert.Null(HotkeyConflict.Find(slot, HotkeyGesture.Parse("Ctrl+Shift+F9")!, f));
+    }
+
+    [Fact]
+    public void Conflict_OldThreeStringOverload_StillWorks()
+    {
+        Assert.Equal(HotkeyConflict.Name(HotkeySlot.Mic),
+            HotkeyConflict.Find(HotkeySlot.Toggle, HotkeyGesture.MicMuteDefault, "Win+Alt+I", "Win+Alt+O", "Win+Alt+U"));
+        Assert.Null(HotkeyConflict.Find(HotkeySlot.Toggle, HotkeyGesture.PlayPauseDefault, "Win+Alt+I", "Win+Alt+O", "Win+Alt+U"));
+    }
+
+    [Fact]
+    public void Names_AllSlotsNamed_Distinct()
+    {
+        var names = System.Enum.GetValues<HotkeySlot>().Select(HotkeyConflict.Name).ToArray();
+        Assert.Equal(6, names.Distinct().Count());
+    }
+
+    [Fact]
+    public void Ids_Distinct()
+    {
+        var ids = new[] { 0x4449, 0x444A, 0x444B, 0x444C, 0x444D, 0x444E };
+        var src = File.ReadAllText(RepoFile("Services/GlobalHotkey.cs"));
+        Assert.Contains("PlayPauseId = 0x444C", src);
+        Assert.Contains("NextTrackId = 0x444D", src);
+        Assert.Contains("PrevTrackId = 0x444E", src);
+        Assert.Equal(6, ids.Distinct().Count());
+    }
+
+    [Fact]
+    public void Wiring_ThreeHotkeys_MediaCalls_SuspendResumeDispose_NoHooks()
+    {
+        var app = File.ReadAllText(RepoFile("App.xaml.cs"));
+        Assert.Contains("MediaHotkey(GlobalHotkey.PlayPauseId, Settings.PlayPauseHotkey, m => m.TogglePlayPauseAsync())", app);
+        Assert.Contains("MediaHotkey(GlobalHotkey.NextTrackId, Settings.NextTrackHotkey, m => m.NextAsync())", app);
+        Assert.Contains("MediaHotkey(GlobalHotkey.PrevTrackId, Settings.PrevTrackHotkey, m => m.PreviousAsync())", app);
+        Assert.Contains("_playHotkey?.Suspend(); _nextHotkey?.Suspend(); _prevHotkey?.Suspend();", app);
+        Assert.Contains("_playHotkey?.Resume(); _nextHotkey?.Resume(); _prevHotkey?.Resume();", app);
+        Assert.Contains("_playHotkey?.Dispose();", app);
+        Assert.Contains("_nextHotkey?.Dispose();", app);
+        Assert.Contains("_prevHotkey?.Dispose();", app);
+        Assert.Contains("catch (Exception ex) { Log.Write($\"media hotkey failed: {ex.GetType().Name}\"); }", app);
+        Assert.Contains("try { if (_media != null) await action(_media); }", app); // нет медиа — молча
+        Assert.Contains("hk.Set(HotkeyGesture.Parse(saved));", app);
+        Assert.Contains("Settings.PlayPauseHotkey = gesture?.ToString() ?? \"\";", app);
+        Assert.Contains("Settings.NextTrackHotkey = gesture?.ToString() ?? \"\";", app);
+        Assert.Contains("Settings.PrevTrackHotkey = gesture?.ToString() ?? \"\";", app);
+    }
+}

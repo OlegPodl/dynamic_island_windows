@@ -33,7 +33,7 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private GlobalHotkey? _hotkey;
     private GlobalHotkey? _textHotkey;
-    private GlobalHotkey? _micHotkey;
+    private GlobalHotkey? _micHotkey, _playHotkey, _nextHotkey, _prevHotkey;
 
     /// <summary>Таймер Pomodoro: пока не запущен, ни потоков, ни таймеров не держит.</summary>
     public PomodoroTimer Pomodoro { get; } = new();
@@ -168,6 +168,9 @@ public partial class App : Application
         _micHotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle, GlobalHotkey.MicMuteId);
         _micHotkey.Pressed += () => { try { _hud?.ToggleMicMute(); } catch (Exception ex) { Log.Write($"mic mute failed: {ex.GetType().Name}"); } };
         _micHotkey.Set(HotkeyGesture.Parse(Settings.MicMuteHotkey));
+        _playHotkey = MediaHotkey(GlobalHotkey.PlayPauseId, Settings.PlayPauseHotkey, m => m.TogglePlayPauseAsync());
+        _nextHotkey = MediaHotkey(GlobalHotkey.NextTrackId, Settings.NextTrackHotkey, m => m.NextAsync());
+        _prevHotkey = MediaHotkey(GlobalHotkey.PrevTrackId, Settings.PrevTrackHotkey, m => m.PreviousAsync());
         if (BenchMode.IsOn) Log.Write("hotkey: bench mode, not registered");
 
         // Окончание фазы приходит из потока таймера — в UI только через Dispatcher, ошибка не должна ронять пилюлю
@@ -261,6 +264,30 @@ public partial class App : Application
         return _textHotkey?.Set(gesture) ?? false;
     }
 
+    /// <summary>Сочетание плеера: RegisterHotKey, без хука и опроса. Нет медиа-сессии — молча ничего; ошибка — в журнал только типом.</summary>
+    private GlobalHotkey MediaHotkey(int id, string saved, Func<MediaService, System.Threading.Tasks.Task> action)
+    {
+        var hk = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island!).Handle, id);
+        hk.Pressed += async () =>
+        {
+            try { if (_media != null) await action(_media); }
+            catch (Exception ex) { Log.Write($"media hotkey failed: {ex.GetType().Name}"); }
+        };
+        hk.Set(HotkeyGesture.Parse(saved));
+        return hk;
+    }
+
+    /// <summary>То же для «пауза/плей», «следующий» и «предыдущий трек».</summary>
+    public HotkeyGesture? CurrentPlayHotkey => _playHotkey?.Current;
+    public string? PlayHotkeyError => _playHotkey?.Error;
+    public bool SetPlayHotkey(HotkeyGesture? gesture) { Settings.PlayPauseHotkey = gesture?.ToString() ?? ""; return _playHotkey?.Set(gesture) ?? false; }
+    public HotkeyGesture? CurrentNextHotkey => _nextHotkey?.Current;
+    public string? NextHotkeyError => _nextHotkey?.Error;
+    public bool SetNextHotkey(HotkeyGesture? gesture) { Settings.NextTrackHotkey = gesture?.ToString() ?? ""; return _nextHotkey?.Set(gesture) ?? false; }
+    public HotkeyGesture? CurrentPrevHotkey => _prevHotkey?.Current;
+    public string? PrevHotkeyError => _prevHotkey?.Error;
+    public bool SetPrevHotkey(HotkeyGesture? gesture) { Settings.PrevTrackHotkey = gesture?.ToString() ?? ""; return _prevHotkey?.Set(gesture) ?? false; }
+
     /// <summary>То же для «микрофон вкл/выкл».</summary>
     public HotkeyGesture? CurrentMicHotkey => _micHotkey?.Current;
     public string? MicHotkeyError => _micHotkey?.Error;
@@ -272,8 +299,8 @@ public partial class App : Application
     }
 
     /// <summary>Пока окно настроек ловит новое сочетание, старые снимаем, иначе Windows не отдаст их окну.</summary>
-    public void SuspendHotkey() { _hotkey?.Suspend(); _textHotkey?.Suspend(); _micHotkey?.Suspend(); }
-    public void ResumeHotkey() { _hotkey?.Resume(); _textHotkey?.Resume(); _micHotkey?.Resume(); }
+    public void SuspendHotkey() { _hotkey?.Suspend(); _textHotkey?.Suspend(); _micHotkey?.Suspend(); _playHotkey?.Suspend(); _nextHotkey?.Suspend(); _prevHotkey?.Suspend(); }
+    public void ResumeHotkey() { _hotkey?.Resume(); _textHotkey?.Resume(); _micHotkey?.Resume(); _playHotkey?.Resume(); _nextHotkey?.Resume(); _prevHotkey?.Resume(); }
 
     public void OpenSettings()
     {
@@ -342,6 +369,9 @@ public partial class App : Application
         _hotkey?.Dispose();
         _textHotkey?.Dispose();
         _micHotkey?.Dispose();
+        _playHotkey?.Dispose();
+        _nextHotkey?.Dispose();
+        _prevHotkey?.Dispose();
         _hud?.Dispose();
         _dl?.Dispose();
         _shots?.Dispose();

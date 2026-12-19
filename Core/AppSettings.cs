@@ -84,6 +84,15 @@ public sealed class AppSettings
     /// <summary>Глобальное сочетание «микрофон вкл/выкл». Пусто — выключено.</summary>
     public string MicMuteHotkey { get; set; } = HotkeyGesture.MicMuteDefaultText;
 
+    /// <summary>Глобальное сочетание «пауза/плей» плеера. Пусто — выключено.</summary>
+    public string PlayPauseHotkey { get; set; } = HotkeyGesture.PlayPauseDefaultText;
+
+    /// <summary>Глобальное сочетание «следующий трек». Пусто — выключено.</summary>
+    public string NextTrackHotkey { get; set; } = HotkeyGesture.NextTrackDefaultText;
+
+    /// <summary>Глобальное сочетание «предыдущий трек». Пусто — выключено.</summary>
+    public string PrevTrackHotkey { get; set; } = HotkeyGesture.PrevTrackDefaultText;
+
     /// <summary>Расстановка плиток хаба по местам (HubTileLayout); null — как по умолчанию.</summary>
     public string[]? HubTileOrder { get; set; }
 
@@ -122,6 +131,9 @@ public sealed class AppSettings
             s.ToggleHotkey ??= ""; // явный null в файле — как «выключено»
             s.ScreenTextHotkey ??= "";
             s.MicMuteHotkey ??= "";
+            s.PlayPauseHotkey ??= "";
+            s.NextTrackHotkey ??= "";
+            s.PrevTrackHotkey ??= "";
             return s;
         }
         catch (JsonException)
