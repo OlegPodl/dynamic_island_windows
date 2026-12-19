@@ -376,4 +376,6 @@ public class Tv97GameTextTests
     }
     [Fact] public void Live() => Assert.Equal("Hades · 5 мин", DynamicIsland.Core.GameText.Live("Hades", TimeSpan.FromMinutes(5)));
     [Fact] public void LivePaused() => Assert.Equal("⏸ Hades · 5 мин", DynamicIsland.Core.GameText.Live("Hades", TimeSpan.FromMinutes(5), true));
+    [Fact] public void NameControlCharsRemoved() => Assert.Equal("Ha des", DynamicIsland.Core.GameText.ShortName("Ha\r\ndes"));
+    [Fact] public void NameOnlyControlIsGame() => Assert.Equal("Игра", DynamicIsland.Core.GameText.ShortName("\u0001\u0002"));
 }

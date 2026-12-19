@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace DynamicIsland.Core;
 
@@ -17,6 +18,8 @@ public static class GameText
     public static string ShortName(string? name)
     {
         var n = string.IsNullOrWhiteSpace(name) ? "Игра" : name.Trim();
+        if (n.Any(char.IsControl)) n = string.Join(" ", n.Split(n.Where(char.IsControl).Distinct().ToArray(), StringSplitOptions.RemoveEmptyEntries)).Trim();
+        if (n.Length == 0) n = "Игра";
         return n.Length <= MaxName ? n : n[..(MaxName - 1)] + "…";
     }
 
