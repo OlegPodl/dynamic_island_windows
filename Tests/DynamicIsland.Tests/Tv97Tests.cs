@@ -378,4 +378,13 @@ public class Tv97GameTextTests
     [Fact] public void LivePaused() => Assert.Equal("⏸ Hades · 5 мин", DynamicIsland.Core.GameText.Live("Hades", TimeSpan.FromMinutes(5), true));
     [Fact] public void NameControlCharsRemoved() => Assert.Equal("Ha des", DynamicIsland.Core.GameText.ShortName("Ha\r\ndes"));
     [Fact] public void NameOnlyControlIsGame() => Assert.Equal("Игра", DynamicIsland.Core.GameText.ShortName("\u0001\u0002"));
+    [Fact] public void RtlOverrideRemoved() => Assert.Equal("Hades", DynamicIsland.Core.GameText.ShortName("\u202EHa\u2066des\u200F"));
+    [Fact] public void EmojiAtBoundaryNotSplit()
+    {
+        var s = DynamicIsland.Core.GameText.ShortName(new string('a', 12) + "😀😀😀");
+        Assert.Equal(new string('a', 12) + "😀…", s);
+        Assert.DoesNotContain('\uFFFD', s);
+        foreach (var ch in s) Assert.False(char.IsLowSurrogate(ch) && s.IndexOf(ch) == 0);
+    }
+    [Fact] public void ExactlyMaxNotTrimmed() => Assert.Equal(new string('a', 14), DynamicIsland.Core.GameText.ShortName(new string('a', 14)));
 }
