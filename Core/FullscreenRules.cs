@@ -27,13 +27,14 @@ public static class FullscreenRules
 
     public static bool IsBusyState(int state) => state is Busy or D3DFullScreen or Presentation;
 
-    /// <summary>Прятать ли пилюлю по одному замеру.</summary>
-    public static bool ShouldHide(int state, ScreenRect foreground, ScreenRect pillMonitor, string? foregroundClass, bool foregroundIsOwn)
+    /// <summary>Прятать ли пилюлю по одному замеру. foregroundIsBrowser — переднее окно браузер и включено «не прятать в браузере» (режим презентации это не отменяет).</summary>
+    public static bool ShouldHide(int state, ScreenRect foreground, ScreenRect pillMonitor, string? foregroundClass, bool foregroundIsOwn, bool foregroundIsBrowser = false)
     {
         if (!IsBusyState(state)) return false;
         if (state == Presentation) return true; // режим презентации включают руками — верим без окна
         if (foregroundIsOwn) return false;
         if (foregroundClass != null && Array.IndexOf(ShellClasses, foregroundClass) >= 0) return false;
+        if (foregroundIsBrowser) return false;
         return foreground.Covers(pillMonitor);
     }
 }

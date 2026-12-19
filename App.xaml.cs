@@ -229,7 +229,7 @@ public partial class App : Application
     private void FullscreenTick()
     {
         if (_island == null) return;
-        var p = Interop.FullscreenState.Probe(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
+        var p = Interop.FullscreenState.Probe(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.ShowOverBrowserFullscreen);
         bool was = _fsDebounce.Hidden;
         bool hide = _fsDebounce.Next(p.Hide);
         if (hide != was)

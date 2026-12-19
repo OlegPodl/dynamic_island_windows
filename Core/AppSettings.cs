@@ -23,6 +23,9 @@ public sealed class AppSettings
     /// <summary>Не показывать уведомления, пока открыто полноэкранное приложение (игра, видео, презентация). Статус Claude это не касается.</summary>
     public bool QuietDuringFullscreen { get; set; } = true;
 
+    /// <summary>Не прятать пилюлю, когда на весь экран открыт браузер (видео по F11). Игры и остальное прячутся как раньше. По умолчанию выключено.</summary>
+    public bool ShowOverBrowserFullscreen { get; set; } = false;
+
     /// <summary>Сообщения о зарядке, низком заряде и подключении Bluetooth-наушников.</summary>
     public bool ShowPowerAlerts { get; set; } = true;
 

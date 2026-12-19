@@ -55,11 +55,32 @@ internal static class FullscreenState
         catch { return null; }
     }
 
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool QueryFullProcessImageName(IntPtr h, uint flags, StringBuilder sb, ref int size);
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
+
+    /// <summary>Браузер ли процесс pid (по имени exe). Не получилось узнать — не браузер (прячем, как раньше).</summary>
+    internal static bool IsBrowserPid(int pid)
+    {
+        if (pid <= 0) return false;
+        IntPtr h = IntPtr.Zero;
+        try
+        {
+            h = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
+            if (h == IntPtr.Zero) return false;
+            var sb = new StringBuilder(520);
+            int n = sb.Capacity;
+            return QueryFullProcessImageName(h, 0, sb, ref n) && BrowserList.IsBrowser(sb.ToString());
+        }
+        catch { return false; }
+        finally { if (h != IntPtr.Zero) CloseHandle(h); }
+    }
+
     /// <summary>Какие состояния считаем «не беспокоить». Чистая функция — покрыта тестом.</summary>
     internal static bool IsBusyState(int state) => FullscreenRules.IsBusyState(state);
 
     /// <summary>Замер для пилюли pill. При любой ошибке — «не прятать» (лучше показать лишнее, чем потерять пилюлю).</summary>
-    public static FullscreenProbe Probe(IntPtr pill)
+    public static FullscreenProbe Probe(IntPtr pill, bool showOverBrowser = false)
     {
         try
         {
@@ -83,7 +104,10 @@ internal static class FullscreenState
                 own = pid == (uint)Environment.ProcessId;
                 fpid = (int)pid;
             }
-            return new FullscreenProbe(s, FullscreenRules.ShouldHide(s, win, mon, cls, own), cls, win, mon, fpid);
+            bool hide = FullscreenRules.ShouldHide(s, win, mon, cls, own);
+            // имя exe спрашиваем, только если опция включена и замер уже решил «прятать»: в обычном состоянии это ничего не стоит
+            if (hide && showOverBrowser && s != FullscreenRules.Presentation && IsBrowserPid(fpid)) hide = false;
+            return new FullscreenProbe(s, hide, cls, win, mon, fpid);
         }
         catch { return default; }
     }
