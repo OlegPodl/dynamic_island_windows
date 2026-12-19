@@ -207,11 +207,15 @@ public partial class App : Application
         {
             _fsTimer?.Stop();
             _fsDebounce.Reset();
+            Session.Reset(DateTime.UtcNow);
             _island?.SetAutoHidden(false);
         }
     }
 
     private readonly FullscreenDebounce _fsDebounce = new();
+
+    /// <summary>Игровая сессия: ведётся от того же замера полноэкранного, отдельного таймера нет.</summary>
+    public GameSession Session { get; } = new();
 
     /// <summary>замер полноэкранного на мониторе пилюли; прятать после 2 замеров подряд, переход — в журнал с кодом и окном.</summary>
     private void FullscreenTick()
@@ -225,6 +229,7 @@ public partial class App : Application
                 ? $"fullscreen: hide (state {p.State}, fg {p.Class} {p.Foreground}, monitor {p.Monitor})"
                 : $"fullscreen: show (state {p.State})");
         _island.SetAutoHidden(hide);
+        Session.Next(hide, p.Pid, Interop.FullscreenState.GameName, DateTime.UtcNow);
     }
 
     /// <summary>Назначенное сейчас сочетание и ошибка последней попытки (для окна настроек).</summary>

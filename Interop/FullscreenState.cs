@@ -6,7 +6,7 @@ using DynamicIsland.Core;
 namespace DynamicIsland.Interop;
 
 /// <summary>Один замер «занят ли пользователь полноэкранным»: код системы и что за окно спереди — для решения и для журнала.</summary>
-internal readonly record struct FullscreenProbe(int State, bool Hide, string? Class, ScreenRect Foreground, ScreenRect Monitor);
+internal readonly record struct FullscreenProbe(int State, bool Hide, string? Class, ScreenRect Foreground, ScreenRect Monitor, int Pid = 0);
 
 /// <summary>
 /// Занят ли пользователь полноэкранным приложением (игра, видео, презентация) на мониторе пилюли.
@@ -28,6 +28,32 @@ internal static class FullscreenState
     [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr mon, ref MONITORINFO mi);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, StringBuilder sb, int n);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder sb, int n);
+
+    /// <summary>Имя игры по pid: заголовок переднего окна, иначе описание файла, иначе имя exe. Зовётся один раз на старте сессии.</summary>
+    internal static string? GameName(int pid)
+    {
+        try
+        {
+            var fg = GetForegroundWindow();
+            if (fg != IntPtr.Zero && GetWindowThreadProcessId(fg, out uint p) != 0 && p == (uint)pid)
+            {
+                var sb = new StringBuilder(256);
+                if (GetWindowText(fg, sb, sb.Capacity) > 0 && !string.IsNullOrWhiteSpace(sb.ToString())) return sb.ToString();
+            }
+            using var proc = System.Diagnostics.Process.GetProcessById(pid);
+            string? exe = null;
+            try { exe = proc.MainModule?.FileName; } catch { }
+            if (exe != null)
+            {
+                var d = System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).FileDescription;
+                if (!string.IsNullOrWhiteSpace(d)) return d;
+                return System.IO.Path.GetFileNameWithoutExtension(exe);
+            }
+            return proc.ProcessName;
+        }
+        catch { return null; }
+    }
 
     /// <summary>Какие состояния считаем «не беспокоить». Чистая функция — покрыта тестом.</summary>
     internal static bool IsBusyState(int state) => FullscreenRules.IsBusyState(state);
@@ -47,6 +73,7 @@ internal static class FullscreenState
             ScreenRect win = default;
             string? cls = null;
             bool own = false;
+            int fpid = 0;
             if (fg != IntPtr.Zero && GetWindowRect(fg, out var r))
             {
                 win = new ScreenRect(r.L, r.T, r.R, r.B);
@@ -54,8 +81,9 @@ internal static class FullscreenState
                 cls = GetClassName(fg, sb, sb.Capacity) > 0 ? sb.ToString() : null;
                 GetWindowThreadProcessId(fg, out uint pid);
                 own = pid == (uint)Environment.ProcessId;
+                fpid = (int)pid;
             }
-            return new FullscreenProbe(s, FullscreenRules.ShouldHide(s, win, mon, cls, own), cls, win, mon);
+            return new FullscreenProbe(s, FullscreenRules.ShouldHide(s, win, mon, cls, own), cls, win, mon, fpid);
         }
         catch { return default; }
     }
