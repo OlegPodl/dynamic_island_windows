@@ -375,7 +375,6 @@ public class Tv97GameTextTests
         Assert.EndsWith("…", s);
     }
     [Fact] public void Live() => Assert.Equal("Hades · 5 мин", DynamicIsland.Core.GameText.Live("Hades", TimeSpan.FromMinutes(5)));
-    [Fact] public void LivePaused() => Assert.Equal("⏸ Hades · 5 мин", DynamicIsland.Core.GameText.Live("Hades", TimeSpan.FromMinutes(5), true));
     [Fact] public void NameControlCharsRemoved() => Assert.Equal("Ha des", DynamicIsland.Core.GameText.ShortName("Ha\r\ndes"));
     [Fact] public void NameOnlyControlIsGame() => Assert.Equal("Игра", DynamicIsland.Core.GameText.ShortName("\u0001\u0002"));
     [Fact] public void RtlOverrideRemoved() => Assert.Equal("Hades", DynamicIsland.Core.GameText.ShortName("\u202EHa\u2066des\u200F"));
@@ -387,4 +386,36 @@ public class Tv97GameTextTests
         foreach (var ch in s) Assert.False(char.IsLowSurrogate(ch) && s.IndexOf(ch) == 0);
     }
     [Fact] public void ExactlyMaxNotTrimmed() => Assert.Equal(new string('a', 14), DynamicIsland.Core.GameText.ShortName(new string('a', 14)));
+
+    private static string Src(params string[] parts) =>
+        File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", Path.Combine(parts))));
+    private static string Here([CallerFilePath] string p = "") => p;
+
+    [Fact]
+    public void Game_PauseUsesIconFontGlyph_NotEmojiText()
+    {
+        var cs = Src("UI", "IslandWindow.Game.cs");
+        Assert.Contains("\"\\uE769\"", cs);
+        Assert.Contains("Segoe Fluent Icons, Segoe MDL2 Assets", cs);
+        Assert.DoesNotContain("⏸", cs);
+        Assert.DoesNotContain("⏸", File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "Core", "GameText.cs"))));
+    }
+
+    [Fact]
+    public void Game_ClosedEventRefreshesLine()
+    {
+        var cs = Src("UI", "IslandWindow.Game.cs");
+        Assert.Contains("game.Closed += () => Dispatcher.BeginInvoke(new Action(UpdateGameText))", cs);
+    }
+
+    [Fact]
+    public void Game_LineBeatsUnreadCount()
+    {
+        var cs = Src("UI", "IslandWindow.Game.cs");
+        var body = cs.Substring(cs.IndexOf("private void UpdateGameText"));
+        // условие показа строки не зависит от числа уведомлений, а счётчик прячется, пока строка видна
+        Assert.DoesNotContain("_notifService?.Count ?? 0) == 0", body.Split("bool show")[0]);
+        Assert.Contains("CompactBadge.Visibility = unread > 0 && !show", body);
+        Assert.Contains("CompactLoad.Visibility = show || unread > 0", body);
+    }
 }

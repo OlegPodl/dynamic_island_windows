@@ -23,6 +23,7 @@ public partial class IslandWindow
     {
         _game = game;
         game.SessionStarted += (_, _) => Dispatcher.BeginInvoke(new Action(UpdateGameText));
+        game.Closed += () => Dispatcher.BeginInvoke(new Action(UpdateGameText)); // короткая сессия (<1 мин) кончилась без итога — убрать строку сразу
         game.SessionEnded += (name, total) => Dispatcher.BeginInvoke(new Action(() => ShowGameFinal(name, total)));
     }
 
@@ -44,20 +45,32 @@ public partial class IslandWindow
         UpdateGameText();
     }
 
-    /// <summary>Показать/скрыть игровую строку на месте загрузки ПК и погоды (вызывается из минутного тика и по событиям).</summary>
+    private const string PauseGlyph = "\uE769"; // Segoe Fluent Icons / MDL2: Pause
+
+    /// <summary>Показать/скрыть игровую строку на месте загрузки ПК и погоды (вызывается из минутного тика и по событиям).
+    /// Пока сессия идёт, игровая строка важнее счётчика непрочитанных уведомлений.</summary>
     private void UpdateGameText()
     {
         string? text = null;
-        if (!Dormant && _state == IslandState.Compact && !IsMusicPlaying && (_notifService?.Count ?? 0) == 0)
+        bool paused = false;
+        if (!Dormant && _state == IslandState.Compact && !IsMusicPlaying)
         {
             if (_gameFinal != null) text = _gameFinal;
-            else if (_game is { Active: true } g) text = GameText.Live(g.Name, g.Elapsed(DateTime.UtcNow), g.Paused);
+            else if (_game is { Active: true } g) { paused = g.Paused; text = GameText.Live(g.Name, g.Elapsed(DateTime.UtcNow)); }
         }
         bool show = text != null;
-        if (show) CompactGame.Text = text;
+        if (show)
+        {
+            CompactGame.Inlines.Clear();
+            if (paused)
+                CompactGame.Inlines.Add(new System.Windows.Documents.Run(PauseGlyph + " ") { FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets") });
+            CompactGame.Inlines.Add(new System.Windows.Documents.Run(text));
+        }
         CompactGame.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         CompactWeather.Visibility = _weatherShown && !show ? Visibility.Visible : Visibility.Collapsed;
-        CompactLoad.Visibility = show || (_notifService?.Count ?? 0) > 0 ? Visibility.Collapsed : Visibility.Visible;
+        int unread = _notifService?.Count ?? 0;
+        CompactBadge.Visibility = unread > 0 && !show ? Visibility.Visible : Visibility.Collapsed;
+        CompactLoad.Visibility = show || unread > 0 ? Visibility.Collapsed : Visibility.Visible;
         if (show != _gameShown)
         {
             _gameShown = show;
