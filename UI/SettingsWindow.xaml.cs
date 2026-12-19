@@ -49,6 +49,7 @@ public partial class SettingsWindow : Window
         DurationSlider.Value = settings.NotificationSeconds;
         MergeBox.Text = settings.NotificationMergeSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         BuildNotifApps();
+        PomodoroQuietBox.IsChecked = settings.PomodoroQuiet;
         AutoStartBox.IsChecked = settings.AutoStart;
         SystemNotifBox.IsChecked = settings.ShowSystemNotifications;
         QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
@@ -172,6 +173,12 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.MutedNotificationApps = MergeSecondsInput.Toggle(_settings.MutedNotificationApps, id, enabled);
+    }
+
+    private void PomodoroQuiet_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.PomodoroQuiet = PomodoroQuietBox.IsChecked == true; // читается при каждом изменении состояния таймера
     }
 
     private void SystemNotif_Changed(object sender, RoutedEventArgs e)

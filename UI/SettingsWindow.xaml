@@ -600,6 +600,16 @@
                 <Button x:Name="PomoBreakPlus" Content="+" Style="{StaticResource FluentButton}" MinWidth="32" Tag="break+" Click="PomoLength_Click" AutomationProperties.Name="Перерыв: больше" />
             </StackPanel>
             </WrapPanel>
+            <!-- «Не беспокоить» на время фокуса: настройка читается сразу -->
+            <DockPanel Margin="40,10,0,0">
+                <CheckBox x:Name="PomodoroQuietBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                          Checked="PomodoroQuiet_Changed" Unchecked="PomodoroQuiet_Changed"
+                          AutomationProperties.Name="Не беспокоить во время фокуса Pomodoro" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Не беспокоить во время фокуса" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="Уведомления не показываются, пока идёт работа; после неё одной сводкой" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
             </StackPanel>
         </Border>
 
