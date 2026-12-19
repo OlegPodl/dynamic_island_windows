@@ -38,6 +38,11 @@ public sealed class GameSession
         return now > _since ? _accum + (now - _since) : _accum;
     }
 
+    /// <summary>Paused изменился (true — игра ушла из фокуса, false — вернулась или сессия закончилась на паузе). Приходит на тике замера, без своего таймера.</summary>
+    public event Action<bool>? PausedChanged;
+
+    private void RaisePaused(bool paused) { try { PausedChanged?.Invoke(paused); } catch { } }
+
     /// <summary>Игра сейчас не спереди, ждём возврата (льгота).</summary>
     public bool Paused => Active && _leftAt != null;
 
@@ -52,13 +57,13 @@ public sealed class GameSession
         {
             if (hidden && pid == _pid)
             {
-                if (_leftAt != null) { _since = now; _leftAt = null; } // вернулись — продолжаем
+                if (_leftAt != null) { _since = now; _leftAt = null; RaisePaused(false); } // вернулись — продолжаем
                 return;
             }
             if (hidden) End(now); // другой полноэкранный процесс — старая закрывается по моменту ухода
             else
             {
-                if (_leftAt == null) { _leftAt = now; _accum += now > _since ? now - _since : TimeSpan.Zero; } // пауза
+                if (_leftAt == null) { _leftAt = now; _accum += now > _since ? now - _since : TimeSpan.Zero; RaisePaused(true); } // пауза
                 bool live = true;
                 try { live = alive?.Invoke(_pid, now - _leftAt.Value) ?? true; } catch { }
                 if (live) return;
@@ -89,7 +94,9 @@ public sealed class GameSession
     {
         var name = Name!;
         var dur = Elapsed(at);
+        bool wasPaused = _leftAt != null;
         Active = false; Name = null; Start = null; _pid = 0; _leftAt = null;
+        if (wasPaused) RaisePaused(false); // сессия закончилась на паузе — Paused стал false
         try { Closed?.Invoke(); } catch { }
         if (dur >= MinDuration) SessionEnded?.Invoke(name, dur);
     }

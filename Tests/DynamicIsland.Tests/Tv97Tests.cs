@@ -301,6 +301,49 @@ public class Tv97Tests
     }
 
     [Fact]
+    public void PausedChanged_FiresOnPause_AndOnReturn_NotOnEveryTick()
+    {
+        var g = new GameSession(); var log = new System.Collections.Generic.List<bool>();
+        g.PausedChanged += p => log.Add(p);
+        g.Next(true, 7, Name, T0, Live);
+        Assert.Empty(log);
+        g.Next(false, 7, Name, T0.AddMinutes(5), Live); g.Next(false, 7, Name, T0.AddMinutes(5).AddSeconds(2), Live); // тик на паузе — без события
+        Assert.Equal(new[] { true }, log);
+        g.Next(true, 7, Name, T0.AddMinutes(6), Live); g.Next(true, 7, Name, T0.AddMinutes(6).AddSeconds(2), Live);
+        Assert.Equal(new[] { true, false }, log);
+        Assert.False(g.Paused);
+    }
+
+    [Fact]
+    public void PausedChanged_SessionEndsWhilePaused_FalseBeforeClosed()
+    {
+        var g = new GameSession(); var order = new System.Collections.Generic.List<string>();
+        g.PausedChanged += p => order.Add("paused" + p); g.Closed += () => order.Add("closed");
+        g.Next(true, 7, Name, T0, Live); g.Next(false, 7, Name, T0.AddMinutes(5), Live);
+        g.Next(false, 7, Name, T0.AddMinutes(9), Dead);
+        Assert.Equal(new[] { "pausedTrue", "pausedFalse", "closed" }, order);
+    }
+
+    [Fact]
+    public void PausedChanged_ReplacedByOtherPidWhilePaused_FalseThenNewSessionNotPaused()
+    {
+        var g = new GameSession(); var log = new System.Collections.Generic.List<bool>(); g.PausedChanged += p => log.Add(p);
+        g.Next(true, 7, Name, T0, Live); g.Next(false, 7, Name, T0.AddMinutes(5), Live);
+        g.Next(true, 8, Name, T0.AddMinutes(6), Live);
+        Assert.Equal(new[] { true, false }, log); Assert.False(g.Paused); Assert.True(g.Active);
+    }
+
+    [Fact]
+    public void PausedChanged_EndNotPaused_NoEvent_AndHandlerThrowsIsHarmless()
+    {
+        var g = new GameSession(); int fired = 0; g.PausedChanged += _ => { fired++; throw new System.InvalidOperationException(); };
+        g.Next(true, 7, Name, T0, Live); g.Reset(T0.AddMinutes(3)); // закрыли в фокусе
+        Assert.Equal(0, fired); Assert.False(g.Active);
+        g.Next(true, 7, Name, T0.AddMinutes(4), Live); g.Next(false, 7, Name, T0.AddMinutes(5), Live); // обработчик бросает на паузе
+        Assert.Equal(1, fired); Assert.True(g.Paused);
+    }
+
+    [Fact]
     public void Wiring_NoEnumeration_ClosedWired()
     {
         var src = File.ReadAllText(RepoFile("Interop/GameProcess.cs"));
