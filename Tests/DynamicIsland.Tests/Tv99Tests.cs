@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using DynamicIsland.Core;
+using Xunit;
+
+namespace DynamicIsland.Tests;
+
+/// <summary>уведомления: приложения можно отключить, повторы одного отправителя склеиваются в одно с «×N».</summary>
+public class Tv99Tests
+{
+    private static string RepoFile(string relative, [CallerFilePath] string here = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", relative));
+
+    private static readonly DateTime T0 = new(2026, 12, 19, 20, 0, 0, DateTimeKind.Utc);
+
+    private sealed class Clock { public DateTime Now = T0; }
+
+    private static (IslandQueue q, Clock c) MakeQueue(int mergeSeconds = 10)
+    {
+        var c = new Clock();
+        var q = new IslandQueue(20, TimeSpan.FromSeconds(5), () => c.Now) { MergeWindow = () => NotificationPolicy.MergeWindow(mergeSeconds) };
+        return (q, c);
+    }
+
+    private static IslandItem N(string app, string who, string body, IslandPriority p = IslandPriority.Normal) =>
+        new() { AppName = app, Title = who, Body = body, Priority = p, MergeKey = app + "\n" + who };
+
+    // ---------- фильтр ----------
+
+    [Fact]
+    public void Muted_ListedApp_IsMuted_CaseInsensitive() =>
+        Assert.True(NotificationPolicy.IsMuted("TelegramDesktop.Telegram", new[] { "other", "telegramdesktop.telegram" }));
+
+    [Fact]
+    public void Muted_NotListed_NullEmpty_NoId_NotMuted()
+    {
+        Assert.False(NotificationPolicy.IsMuted("a", new[] { "b" }));
+        Assert.False(NotificationPolicy.IsMuted("a", null));
+        Assert.False(NotificationPolicy.IsMuted("a", Array.Empty<string>()));
+        Assert.False(NotificationPolicy.IsMuted("", new[] { "" }));
+        Assert.False(NotificationPolicy.IsMuted(null, new[] { "a" }));
+    }
+
+    [Fact]
+    public void Known_AddsNew_UpdatesName_NoChangeIsFalse()
+    {
+        var l = new List<KnownNotificationApp>();
+        Assert.True(NotificationPolicy.Remember(l, "a.b", "App"));
+        Assert.False(NotificationPolicy.Remember(l, "A.B", "App"));      // тот же id (регистр) и имя — без записи в настройки
+        Assert.True(NotificationPolicy.Remember(l, "a.b", "App 2"));
+        Assert.Equal("App 2", Assert.Single(l).Name);
+        Assert.True(NotificationPolicy.Remember(l, "x", ""));
+        Assert.Equal("x", l[1].Name);                                      // нет имени — показываем id
+        Assert.False(NotificationPolicy.Remember(l, "", "n"));
+        Assert.False(NotificationPolicy.Remember(l, null, "n"));
+    }
+
+    [Fact]
+    public void Known_Overflow_DropsOldest_At50()
+    {
+        var l = new List<KnownNotificationApp>();
+        for (int i = 0; i < 52; i++) NotificationPolicy.Remember(l, "id" + i, "n" + i);
+        Assert.Equal(50, l.Count);
+        Assert.Equal("id2", l[0].Id); Assert.Equal("id51", l[^1].Id);
+    }
+
+    // ---------- склейка ----------
+
+    [Fact]
+    public void Merge_SeriesFromOneSender_BecomesOneWithRepeat()
+    {
+        var (q, c) = MakeQueue();
+        q.Enqueue(N("TG", "Иван", "раз"));
+        c.Now = T0.AddSeconds(2); q.Enqueue(N("TG", "Иван", "два"));
+        c.Now = T0.AddSeconds(4); q.Enqueue(N("TG", "Иван", "три"));
+        Assert.Equal(1, q.Count);
+        Assert.True(q.TryDequeue(out var it));
+        Assert.Equal(3, it!.Repeat); Assert.Equal("три", it.Body); // свежий текст
+    }
+
+    [Fact]
+    public void Merge_DifferentSenders_NotMerged()
+    {
+        var (q, c) = MakeQueue();
+        q.Enqueue(N("TG", "Иван", "а")); q.Enqueue(N("TG", "Пётр", "б")); q.Enqueue(N("Mail", "Иван", "в"));
+        Assert.Equal(3, q.Count);
+    }
+
+    [Fact]
+    public void Merge_WindowCountedFromFirstInSeries_ThenNewOne()
+    {
+        var (q, c) = MakeQueue(10);
+        q.Enqueue(N("TG", "Иван", "1"));
+        c.Now = T0.AddSeconds(9); q.Enqueue(N("TG", "Иван", "2"));   // внутри окна
+        c.Now = T0.AddSeconds(10); q.Enqueue(N("TG", "Иван", "3"));  // окно от первого вышло — новое событие
+        Assert.Equal(2, q.Count);
+    }
+
+    [Fact]
+    public void Merge_Zero_Off()
+    {
+        var (q, c) = MakeQueue(0);
+        q.Enqueue(N("TG", "Иван", "1")); c.Now = T0.AddSeconds(1); q.Enqueue(N("TG", "Иван", "2"));
+        Assert.Equal(2, q.Count);
+    }
+
+    [Fact]
+    public void Merge_NoWindowDelegate_Off()
+    {
+        var c = new Clock(); var q = new IslandQueue(20, TimeSpan.FromSeconds(5), () => c.Now);
+        q.Enqueue(N("TG", "Иван", "1")); c.Now = T0.AddSeconds(1); q.Enqueue(N("TG", "Иван", "2"));
+        Assert.Equal(2, q.Count);
+    }
+
+    [Fact]
+    public void Merge_High_NotMerged_NeitherAsNewNorAsOld()
+    {
+        var (q, c) = MakeQueue();
+        q.Enqueue(N("TG", "Иван", "1", IslandPriority.High)); c.Now = T0.AddSeconds(1);
+        q.Enqueue(N("TG", "Иван", "2", IslandPriority.High));
+        q.Enqueue(N("TG", "Иван", "3"));
+        Assert.Equal(3, q.Count);
+    }
+
+    [Fact]
+    public void Merge_HighIncoming_NotMergedIntoNormalOld()
+    {
+        var (q, c) = MakeQueue();
+        q.Enqueue(N("TG", "Иван", "1")); c.Now = T0.AddSeconds(1);
+        q.Enqueue(N("TG", "Иван", "2", IslandPriority.High));
+        Assert.Equal(2, q.Count);
+    }
+
+    [Fact]
+    public void Merge_ThenIdenticalAfterWindow_StillDroppedAsDuplicate()
+    {
+        var (q, c) = MakeQueue(10);
+        q.Enqueue(N("TG", "Иван", "1")); c.Now = T0.AddSeconds(1); q.Enqueue(N("TG", "Иван", "2"));
+        c.Now = T0.AddSeconds(30);
+        Assert.False(q.Enqueue(N("TG", "Иван", "2"))); // последнее содержимое запомнено после склейки
+        Assert.Equal(1, q.Count);
+    }
+
+    [Fact]
+    public void Merge_AlreadyShown_NotTouched_NewOneQueued()
+    {
+        var (q, c) = MakeQueue();
+        q.Enqueue(N("TG", "Иван", "1"));
+        Assert.True(q.TryDequeue(out var shown));                    // показано
+        c.Now = T0.AddSeconds(1); q.Enqueue(N("TG", "Иван", "2"));
+        Assert.Equal(1, shown!.Repeat);
+        Assert.True(q.TryDequeue(out var next)); Assert.Equal(1, next!.Repeat); Assert.Equal("2", next.Body);
+    }
+
+    [Fact]
+    public void Merge_NoKey_NeverMerged()
+    {
+        var (q, c) = MakeQueue();
+        q.Enqueue(new IslandItem { AppName = "P", Title = "t", Body = "1" });
+        q.Enqueue(new IslandItem { AppName = "P", Title = "t", Body = "2" });
+        Assert.Equal(2, q.Count);
+    }
+
+    [Fact]
+    public void Merge_ReplacesInPlace_OrderKept_AndKeepsOnClickOfLatest()
+    {
+        var (q, c) = MakeQueue();
+        q.Enqueue(N("A", "x", "1")); q.Enqueue(N("B", "y", "1"));
+        int clicked = 0;
+        c.Now = T0.AddSeconds(1);
+        q.Enqueue(new IslandItem { AppName = "A", Title = "x", Body = "2", MergeKey = "A\nx", OnClick = () => clicked++ });
+        Assert.Equal(2, q.Count);
+        Assert.True(q.TryDequeue(out var first)); Assert.Equal("A", first!.AppName); Assert.Equal(2, first.Repeat);
+        first.OnClick!(); Assert.Equal(1, clicked);
+        Assert.True(q.TryDequeue(out var second)); Assert.Equal("B", second!.AppName);
+    }
+
+    [Fact]
+    public void Merge_StillSuppressedByDoNotDisturb_AndDuplicatesStillDropped()
+    {
+        var (q, c) = MakeQueue();
+        q.Suppress = () => true;
+        Assert.False(q.Enqueue(N("TG", "Иван", "1"))); Assert.Equal(0, q.Count);
+        q.Suppress = null;
+        Assert.True(q.Enqueue(N("TG", "Иван", "1")));
+        // тот же текст, но первый уже показан — дубль в окне дубля отбрасывается как раньше
+        Assert.True(q.TryDequeue(out _));
+        c.Now = T0.AddSeconds(1);
+        Assert.False(q.Enqueue(N("TG", "Иван", "1")));
+    }
+
+    // ---------- настройки ----------
+
+    [Fact]
+    public void Settings_Defaults_AndOldFile()
+    {
+        var s = new AppSettings();
+        Assert.Equal(10, s.NotificationMergeSeconds); Assert.Null(s.MutedNotificationApps); Assert.Null(s.KnownNotificationApps);
+        var old = AppSettings.FromJson("{\"NotificationSeconds\":7}");
+        Assert.Equal(10, old.NotificationMergeSeconds); Assert.Null(old.MutedNotificationApps);
+        var withList = AppSettings.FromJson("{\"MutedNotificationApps\":[\"a\"],\"KnownNotificationApps\":[{\"Id\":\"a\",\"Name\":\"A\"}],\"NotificationMergeSeconds\":0}");
+        Assert.Equal(new[] { "a" }, withList.MutedNotificationApps); Assert.Equal("A", withList.KnownNotificationApps![0].Name); Assert.Equal(0, withList.NotificationMergeSeconds);
+    }
+
+    [Fact]
+    public void MergeWindow_Clamped()
+    {
+        Assert.Equal(TimeSpan.Zero, NotificationPolicy.MergeWindow(-5));
+        Assert.Equal(TimeSpan.Zero, NotificationPolicy.MergeWindow(0));
+        Assert.Equal(TimeSpan.FromSeconds(10), NotificationPolicy.MergeWindow(10));
+        Assert.Equal(TimeSpan.FromSeconds(120), NotificationPolicy.MergeWindow(100000));
+    }
+
+    // ---------- сборка ----------
+
+    [Fact]
+    public void Wiring_MutedChecked_BeforeParsing_NoContentInLog_NoTimers()
+    {
+        var svc = File.ReadAllText(RepoFile("Services/NotificationService.cs"));
+        Assert.Contains("if (muted)", svc);
+        int muted = svc.IndexOf("IsAppMuted?.Invoke(seenId)", StringComparison.Ordinal);
+        int parse = svc.IndexOf("var entry = await ToEntryAsync(n);", StringComparison.Ordinal);
+        Assert.True(muted > 0 && muted < parse); // заглушённое не разбираем и иконку не грузим
+        Assert.Contains("Log.Write($\"notif {n.Id}: muted app {seenId}\");", svc);
+        Assert.Contains("MergeKey = entry.AppId + \"\\n\" + entry.Title,", svc);
+        var app = File.ReadAllText(RepoFile("App.xaml.cs"));
+        Assert.Contains("NotificationPolicy.IsMuted(id, Settings.MutedNotificationApps)", app);
+        Assert.Contains("Queue.MergeWindow = () => NotificationPolicy.MergeWindow(Settings.NotificationMergeSeconds);", app);
+        Assert.Contains("if (NotificationPolicy.Remember(Settings.KnownNotificationApps, id, name)) Settings.Save();", app);
+        var q = File.ReadAllText(RepoFile("Core/IslandQueue.cs"));
+        Assert.DoesNotContain("Timer", q);
+    }
+}

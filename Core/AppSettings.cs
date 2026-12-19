@@ -17,6 +17,15 @@ public sealed class AppSettings
 
     public bool AutoStart { get; set; }
 
+    /// <summary>Приложения (AppUserModelId), уведомления которых пилюля не показывает. null/пусто — показываются все. В центре уведомлений Windows они остаются.</summary>
+    public string[]? MutedNotificationApps { get; set; }
+
+    /// <summary>Приложения, чьи уведомления уже приходили (id и имя, до 50) — для списка переключателей в настройках.</summary>
+    public System.Collections.Generic.List<KnownNotificationApp>? KnownNotificationApps { get; set; }
+
+    /// <summary>Повторы уведомлений одного отправителя за столько секунд склеиваются в одно с «×N». 0 — не склеивать.</summary>
+    public int NotificationMergeSeconds { get; set; } = NotificationPolicy.DefaultMergeSeconds;
+
     /// <summary>Показывать уведомления других приложений.</summary>
     public bool ShowSystemNotifications { get; set; } = true;
 

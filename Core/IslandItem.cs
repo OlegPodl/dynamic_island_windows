@@ -34,6 +34,15 @@ public sealed class IslandItem
     /// <summary>Своё действие по клику; важнее, чем LaunchTarget.</summary>
     public Action? OnClick { get; init; }
 
+    /// <summary>Сколько таких событий склеено в это (1 — одно). Показывается как «×N».</summary>
+    public int Repeat { get; init; } = 1;
+
+    /// <summary>Ключ склейки (приложение + отправитель); null — не склеивается.</summary>
+    public string? MergeKey { get; init; }
+
+    /// <summary>Когда поставлено в очередь (для окна склейки); задаёт очередь.</summary>
+    internal DateTime QueuedAt { get; set; }
+
     /// <summary>Сколько показывать; null — значение из настроек.</summary>
     public TimeSpan? Duration { get; init; }
 }

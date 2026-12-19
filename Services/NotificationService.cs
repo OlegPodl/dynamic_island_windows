@@ -57,6 +57,12 @@ public sealed class NotificationService : IDisposable
 
     public bool IsAvailable => _listener != null;
 
+    /// <summary>Отключено ли приложение пользователем (проверяется до разбора уведомления). Задаёт App.</summary>
+    public Func<string, bool>? IsAppMuted { get; set; }
+
+    /// <summary>Приложение прислало уведомление: id и имя (для списка в настройках). Зовётся не в UI-потоке.</summary>
+    public Action<string, string>? AppSeen { get; set; }
+
     public NotificationService(IslandQueue queue, Func<bool> isEnabled)
     {
         _queue = queue;
@@ -289,6 +295,17 @@ public sealed class NotificationService : IDisposable
         }
         if (!_isEnabled()) return;
 
+        string seenId = "", seenName = "";
+        try { seenId = n.AppInfo?.AppUserModelId ?? ""; seenName = n.AppInfo?.DisplayInfo?.DisplayName ?? ""; } catch { }
+        try { if (seenId.Length > 0) AppSeen?.Invoke(seenId, seenName); } catch { }
+        bool muted = false;
+        try { muted = seenId.Length > 0 && IsAppMuted?.Invoke(seenId) == true; } catch { }
+        if (muted)
+        {
+            Log.Write($"notif {n.Id}: muted app {seenId}"); // содержимое не пишем и не разбираем
+            return;
+        }
+
         var entry = await ToEntryAsync(n);
         Log.Write($"notif {n.Id}: '{entry.AppName}' ({entry.AppId})");
 
@@ -299,6 +316,7 @@ public sealed class NotificationService : IDisposable
             Body = entry.Body,
             Icon = entry.Icon,
             Glyph = "",
+            MergeKey = entry.AppId + "\n" + entry.Title, // повторы одного отправителя склеиваются в одно «×N»
             OnClick = () => Open(entry),
         });
     }

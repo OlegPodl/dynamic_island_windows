@@ -31,6 +31,12 @@ public sealed class IslandQueue
     /// </summary>
     public Func<bool>? Suppress { get; set; }
 
+    /// <summary>
+    /// Окно склейки повторов (<see cref=IslandItem.MergeKey/>): ещё не показанные события одного отправителя за это время
+    /// сливаются в одно с растущим Repeat. null или 0 — не склеивать. Спрашивается только в момент прихода.
+    /// </summary>
+    public Func<TimeSpan>? MergeWindow { get; set; }
+
     /// <summary>Вызывается в потоке того, кто добавил элемент.</summary>
     public event Action? ItemAdded;
 
@@ -57,6 +63,7 @@ public sealed class IslandQueue
             if (item.Priority < IslandPriority.High && Suppress?.Invoke() == true)
                 return false;
             var now = _now();
+            if (TryMerge(item, now)) return true;
             if (_last != null && SameContent(_last, item)
                 && (_lastInQueue || now - _lastAt < _duplicateWindow))
                 return false;
@@ -70,6 +77,7 @@ public sealed class IslandQueue
                 if (ReferenceEquals(_items[drop], _last)) _lastInQueue = false;
                 _items.RemoveAt(drop);
             }
+            item.QueuedAt = now;
             _items.Add(item);
             _last = item;
             _lastAt = now;
@@ -94,6 +102,30 @@ public sealed class IslandQueue
             if (ReferenceEquals(item, _last)) _lastInQueue = false;
             return true;
         }
+    }
+
+    /// <summary>Склеить с ещё не показанным событием того же отправителя (кроме High). Вызывается под замком.</summary>
+    private bool TryMerge(IslandItem item, DateTime now)
+    {
+        if (item.MergeKey == null || item.Priority >= IslandPriority.High) return false;
+        var window = MergeWindow?.Invoke() ?? TimeSpan.Zero;
+        if (window <= TimeSpan.Zero) return false;
+        for (int i = 0; i < _items.Count; i++)
+        {
+            var old = _items[i];
+            if (old.MergeKey != item.MergeKey || old.Priority >= IslandPriority.High || now - old.QueuedAt >= window) continue;
+            var merged = new IslandItem
+            {
+                Priority = item.Priority, AppName = item.AppName, Title = item.Title, Body = item.Body, Icon = item.Icon,
+                Glyph = item.Glyph, LaunchTarget = item.LaunchTarget, OnClick = item.OnClick, Duration = item.Duration,
+                MergeKey = item.MergeKey, Repeat = old.Repeat + Math.Max(1, item.Repeat),
+                QueuedAt = old.QueuedAt, // окно считается от первого в серии
+            };
+            _items[i] = merged;
+            if (ReferenceEquals(old, _last)) _last = merged;
+            return true;
+        }
+        return false;
     }
 
     internal static bool SameContent(IslandItem a, IslandItem b) =>

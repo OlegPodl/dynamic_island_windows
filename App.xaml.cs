@@ -115,6 +115,14 @@ public partial class App : Application
         _ = _media.StartAsync();
 
         _notifications = new NotificationService(Queue, () => Settings.ShowSystemNotifications);
+        _notifications.IsAppMuted = id => NotificationPolicy.IsMuted(id, Settings.MutedNotificationApps);
+        _notifications.AppSeen = (id, name) => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            // список приложений для настроек: только id и имя; сохраняем, лишь когда он изменился
+            Settings.KnownNotificationApps ??= new();
+            if (NotificationPolicy.Remember(Settings.KnownNotificationApps, id, name)) Settings.Save();
+        }));
+        Queue.MergeWindow = () => NotificationPolicy.MergeWindow(Settings.NotificationMergeSeconds);
         _island.AttachNotifications(_notifications);
         _ = _notifications.StartAsync();
 
