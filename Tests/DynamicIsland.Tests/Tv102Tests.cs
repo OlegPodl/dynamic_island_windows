@@ -13,14 +13,25 @@ public class Tv102Tests
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", relative));
 
     [Fact]
-    public void Defaults_AreWinAlt_PRightLeft()
+    public void Defaults_AreWinAlt_SpaceRightLeft()
     {
-        Assert.Equal("Win+Alt+P", HotkeyGesture.PlayPauseDefault.ToString());
+        Assert.Equal("Win+Alt+Space", HotkeyGesture.PlayPauseDefault.ToString());
         Assert.Equal("Win+Alt+Right", HotkeyGesture.NextTrackDefault.ToString());
         Assert.Equal("Win+Alt+Left", HotkeyGesture.PrevTrackDefault.ToString());
         Assert.Equal(HotkeyGesture.PlayPauseDefault, HotkeyGesture.Parse(HotkeyGesture.PlayPauseDefaultText));
         Assert.Equal(HotkeyGesture.NextTrackDefault, HotkeyGesture.Parse(HotkeyGesture.NextTrackDefaultText));
         Assert.Equal(HotkeyGesture.PrevTrackDefault, HotkeyGesture.Parse(HotkeyGesture.PrevTrackDefaultText));
+    }
+
+    [Fact]
+    public void PlayPauseDefault_IsSpace_BusyIsReportedNotSilent()
+    {
+        Assert.Equal(0x20, HotkeyGesture.PlayPauseDefault.VirtualKey);
+        Assert.Equal(HotkeyModifiers.Win | HotkeyModifiers.Alt, HotkeyGesture.PlayPauseDefault.Modifiers);
+        // Win+Alt+Space занято PowerToys Command Palette: отказ RegisterHotKey показывается ошибкой, а не молчит
+        var g = File.ReadAllText(RepoFile("Services/GlobalHotkey.cs"));
+        Assert.Contains("уже занято другой программой или Windows", g);
+        Assert.Contains("hotkey: {Error}", g);
     }
 
     [Fact]
@@ -35,11 +46,11 @@ public class Tv102Tests
     public void Settings_DefaultsAndOldFileGetThem()
     {
         var s = new AppSettings();
-        Assert.Equal("Win+Alt+P", s.PlayPauseHotkey);
+        Assert.Equal("Win+Alt+Space", s.PlayPauseHotkey);
         Assert.Equal("Win+Alt+Right", s.NextTrackHotkey);
         Assert.Equal("Win+Alt+Left", s.PrevTrackHotkey);
         var old = AppSettings.FromJson("{\"ToggleHotkey\":\"Win+Alt+I\"}");
-        Assert.Equal("Win+Alt+P", old.PlayPauseHotkey);
+        Assert.Equal("Win+Alt+Space", old.PlayPauseHotkey);
     }
 
     [Fact]
@@ -59,7 +70,7 @@ public class Tv102Tests
         var saved = new System.Collections.Generic.Dictionary<HotkeySlot, string?>
         {
             [HotkeySlot.Toggle] = "Win+Alt+I", [HotkeySlot.Text] = "Win+Alt+O", [HotkeySlot.Mic] = "Win+Alt+U",
-            [HotkeySlot.PlayPause] = "Win+Alt+P", [HotkeySlot.NextTrack] = "Win+Alt+Right", [HotkeySlot.PrevTrack] = "Win+Alt+Left",
+            [HotkeySlot.PlayPause] = "Win+Alt+Space", [HotkeySlot.NextTrack] = "Win+Alt+Right", [HotkeySlot.PrevTrack] = "Win+Alt+Left",
         };
         System.Func<HotkeySlot, string?> f = s => saved[s];
         foreach (var other in saved.Keys.Where(k => k != slot))
