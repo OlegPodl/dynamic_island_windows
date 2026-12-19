@@ -33,6 +33,6 @@ public class Tv101uiTests
     {
         var cs = File.ReadAllText(RepoFile("UI", "SettingsWindow.xaml.cs"));
         Assert.Contains("PomodoroQuietBox.IsChecked = settings.PomodoroQuiet;", cs);
-        Assert.Contains("_settings.PomodoroQuiet = PomodoroQuietBox.IsChecked == true;", cs);
+        Assert.Contains("_settings.PomodoroQuiet = PomodoroQuietBox.IsChecked == true;\r\n        _apply();", cs.Replace("\r\n", "\n").Replace("\n", "\r\n"));
     }
 }

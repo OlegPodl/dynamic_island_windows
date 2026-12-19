@@ -178,7 +178,8 @@ public partial class SettingsWindow : Window
     private void PomodoroQuiet_Changed(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
-        _settings.PomodoroQuiet = PomodoroQuietBox.IsChecked == true; // читается при каждом изменении состояния таймера
+        _settings.PomodoroQuiet = PomodoroQuietBox.IsChecked == true;
+        _apply(); // сразу: App.ApplySettings -> RefreshQuiet, тишина включается/снимается посреди фазы
     }
 
     private void SystemNotif_Changed(object sender, RoutedEventArgs e)
