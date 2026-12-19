@@ -50,6 +50,8 @@ public partial class SettingsWindow : Window
         AutoStartBox.IsChecked = settings.AutoStart;
         SystemNotifBox.IsChecked = settings.ShowSystemNotifications;
         QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
+        OverBrowserBox.IsChecked = settings.ShowOverBrowserFullscreen;
+        OverBrowserBox.IsEnabled = settings.QuietDuringFullscreen;
         PowerAlertsBox.IsChecked = settings.ShowPowerAlerts;
         GamepadBox.IsChecked = settings.GamepadBatteryEnabled;
         DownloadBox.IsChecked = settings.ShowDownloadAlerts;
@@ -258,7 +260,15 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.QuietDuringFullscreen = QuietFullscreenBox.IsChecked == true;
+        OverBrowserBox.IsEnabled = _settings.QuietDuringFullscreen; // без «Тихо» переключать нечего
         ((App)System.Windows.Application.Current).ApplyFullscreenHide();
+    }
+
+    private void OverBrowser_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.ShowOverBrowserFullscreen = OverBrowserBox.IsChecked == true;
+        ((App)System.Windows.Application.Current).ApplyFullscreenHide(); // со следующего замера
     }
 
     // ---------- лимит подписки ----------
