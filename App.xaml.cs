@@ -229,7 +229,7 @@ public partial class App : Application
                 ? $"fullscreen: hide (state {p.State}, fg {p.Class} {p.Foreground}, monitor {p.Monitor})"
                 : $"fullscreen: show (state {p.State})");
         _island.SetAutoHidden(hide);
-        Session.Next(hide, p.Pid, Interop.FullscreenState.GameName, DateTime.UtcNow);
+        Session.Next(hide, p.Pid, Interop.FullscreenState.GameName, DateTime.UtcNow, Interop.FullscreenState.IsAlive);
     }
 
     /// <summary>Назначенное сейчас сочетание и ошибка последней попытки (для окна настроек).</summary>

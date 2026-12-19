@@ -12,9 +12,6 @@ public sealed class GameSession
     /// <summary>Короче этого сессией не считаем (случайный полноэкранный ролик, мимолётный запуск).</summary>
     public static readonly TimeSpan MinDuration = TimeSpan.FromMinutes(1);
 
-    /// <summary>Alt-tab из игры не рвёт сессию: возврат того же процесса в течение этого времени продолжает её.</summary>
-    public static readonly TimeSpan Grace = TimeSpan.FromSeconds(10);
-
     private int _pid;
     private TimeSpan _accum; // накоплено времени с игрой спереди (прошлые отрезки)
     private DateTime _since;  // начало текущего отрезка с игрой спереди
@@ -38,27 +35,37 @@ public sealed class GameSession
     /// <summary>Игра сейчас не спереди, ждём возврата (льгота).</summary>
     public bool Paused => Active && _leftAt != null;
 
-    /// <summary>Очередной замер: hidden — пилюля спрятана полноэкранным (после дебаунса), pid — процесс переднего окна.</summary>
-    public void Next(bool hidden, int pid, Func<int, string?> nameOf, DateTime now)
+    /// <summary>
+    /// Очередной замер: hidden — пилюля спрятана полноэкранным (после дебаунса), pid — процесс переднего окна,
+    /// alive — жив ли процесс игры (спрашивается только пока игра не спереди; null — считаем живым).
+    /// Сессия идёт, пока процесс игры жив: уход из фокуса — пауза, другой полноэкранный процесс — новая сессия на месте старой.
+    /// </summary>
+    public void Next(bool hidden, int pid, Func<int, string?> nameOf, DateTime now, Func<int, bool>? alive = null)
     {
         if (Active)
         {
-            bool back = hidden && pid == _pid;
-            if (back && (_leftAt is not { } l0 || now - l0 <= Grace)) { if (_leftAt != null) _since = now; _leftAt = null; return; } // игра в фокусе или вернулись в льготу
-            if (!back && !hidden)
+            if (hidden && pid == _pid)
             {
-                if (_leftAt == null) { _leftAt = now; _accum += now > _since ? now - _since : TimeSpan.Zero; }
-                if (now - _leftAt.Value <= Grace) return; // ждём возврата, сессия идёт
+                if (_leftAt != null) { _since = now; _leftAt = null; } // вернулись — продолжаем
+                return;
             }
-            End(_leftAt ?? now); // конец — по моменту ухода, не по концу льготы
+            if (hidden) End(now); // другой полноэкранный процесс — старая закрывается по моменту ухода
+            else
+            {
+                if (_leftAt == null) { _leftAt = now; _accum += now > _since ? now - _since : TimeSpan.Zero; } // пауза
+                bool live = true;
+                try { live = alive?.Invoke(_pid) ?? true; } catch { }
+                if (live) return;
+                End(now); // процесс игры завершился
+            }
         }
         if (!Active && hidden && pid > 0) Begin(pid, nameOf, now);
     }
 
-    /// <summary>Закрыть сессию (выключили настройку, выход из приложения).</summary>
+    /// <summary>Закрыть сессию (выключили настройку, выход из приложения): по моменту ухода из игры, если она на паузе.</summary>
     public void Reset(DateTime now)
     {
-        if (Active) End(_leftAt ?? now);
+        if (Active) End(now);
     }
 
     private void Begin(int pid, Func<int, string?> nameOf, DateTime now)

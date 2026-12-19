@@ -17,7 +17,7 @@ public class Tv97Tests
     public void Wiring_SessionFedFromExistingFullscreenTick_NoNewTimer()
     {
         var app = File.ReadAllText(RepoFile("App.xaml.cs"));
-        Assert.Contains("Session.Next(hide, p.Pid, Interop.FullscreenState.GameName", app);
+        Assert.Contains("Session.Next(hide, p.Pid, Interop.FullscreenState.GameName, DateTime.UtcNow, Interop.FullscreenState.IsAlive", app);
         Assert.Contains("Session.Reset(", app);
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(app, "_fsTimer = new").Count);
         Assert.Contains("fpid = (int)pid;", File.ReadAllText(RepoFile("Interop/FullscreenState.cs")));
@@ -41,17 +41,58 @@ public class Tv97Tests
         Assert.False(g.Active);
     }
 
+    private static bool Dead(int pid) => false;
+    private static bool Live(int pid) => true;
+
     [Fact]
-    public void Show_EndsSession_WithDuration()
+    public void LeavingFocus_Pauses_SessionStaysActive_NoEnd()
+    {
+        var g = new GameSession(); int ended = 0; g.SessionEnded += (_, _) => ended++;
+        g.Next(true, 7, Name, T0, Live);
+        g.Next(false, 7, Name, T0.AddMinutes(30), Live);
+        g.Next(false, 7, Name, T0.AddHours(5), Live); // сколько угодно не в фокусе
+        Assert.True(g.Active); Assert.True(g.Paused); Assert.Equal(0, ended);
+        Assert.Equal(TimeSpan.FromMinutes(30), g.Elapsed(T0.AddHours(9)));
+    }
+
+    [Fact]
+    public void ProcessExit_WhilePaused_EndsWithElapsedWithoutPause()
     {
         var g = new GameSession(); string? n = null; TimeSpan d = default;
         g.SessionEnded += (a, b) => { n = a; d = b; };
-        g.Next(true, 7, Name, T0);
-        g.Next(true, 7, Name, T0.AddMinutes(30));
-        g.Next(false, 7, Name, T0.AddMinutes(45));
-        Assert.True(g.Active); // льгота: ждём возврата
-        g.Next(false, 7, Name, T0.AddMinutes(45).AddSeconds(12));
-        Assert.False(g.Active); Assert.Equal("Game7", n); Assert.Equal(TimeSpan.FromMinutes(45), d); // до ухода, не до конца льготы
+        g.Next(true, 7, Name, T0, Live);
+        g.Next(false, 7, Name, T0.AddMinutes(45), Live);
+        g.Next(false, 7, Name, T0.AddMinutes(90), Dead);
+        Assert.False(g.Active); Assert.Equal("Game7", n); Assert.Equal(TimeSpan.FromMinutes(45), d);
+    }
+
+    [Fact]
+    public void ProcessExit_InFocus_EndsAtNextTickWhenWindowGone()
+    {
+        var g = new GameSession(); TimeSpan d = default; g.SessionEnded += (_, b) => d = b;
+        g.Next(true, 7, Name, T0, Live);
+        g.Next(true, 7, Name, T0.AddMinutes(20), Live);
+        g.Next(false, 7, Name, T0.AddMinutes(20).AddSeconds(2), Dead); // окно исчезло, процесса нет
+        Assert.False(g.Active); Assert.Equal(TimeSpan.FromMinutes(20).Add(TimeSpan.FromSeconds(2)), d);
+    }
+
+    [Fact]
+    public void Alive_NotAskedWhileInFocus()
+    {
+        var g = new GameSession(); int asked = 0;
+        g.Next(true, 7, Name, T0, _ => { asked++; return true; });
+        g.Next(true, 7, Name, T0.AddSeconds(2), _ => { asked++; return true; });
+        Assert.Equal(0, asked);
+        g.Next(false, 7, Name, T0.AddSeconds(4), _ => { asked++; return true; });
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
+    public void AliveThrows_TreatedAlive()
+    {
+        var g = new GameSession(); g.Next(true, 7, Name, T0);
+        g.Next(false, 7, Name, T0.AddMinutes(2), _ => throw new InvalidOperationException());
+        Assert.True(g.Active);
     }
 
     [Fact]
@@ -59,116 +100,62 @@ public class Tv97Tests
     {
         var g = new GameSession(); int ended = 0; g.SessionEnded += (_, _) => ended++;
         g.Next(true, 7, Name, T0);
-        g.Next(false, 7, Name, T0.AddSeconds(59));
-        g.Next(false, 7, Name, T0.AddSeconds(80));
+        g.Next(false, 7, Name, T0.AddSeconds(59), Dead);
         Assert.Equal(0, ended);
         g.Next(true, 7, Name, T0.AddSeconds(100));
-        g.Next(false, 7, Name, T0.AddSeconds(160));
-        g.Next(false, 7, Name, T0.AddSeconds(180));
+        g.Next(false, 7, Name, T0.AddSeconds(160), Dead);
         Assert.Equal(1, ended); // ровно минута — считается
     }
 
     [Fact]
-    public void Grace_ReturnWithin10s_ContinuesSameSession()
+    public void ReturnToSameGame_ContinuesSession_ElapsedWithoutPause()
     {
         var g = new GameSession(); int started = 0, ended = 0;
         g.SessionStarted += (_, _) => started++; g.SessionEnded += (_, _) => ended++;
-        g.Next(true, 7, Name, T0);
-        g.Next(false, 7, Name, T0.AddMinutes(5));
-        g.Next(false, 7, Name, T0.AddMinutes(5).AddSeconds(6));
-        g.Next(true, 7, Name, T0.AddMinutes(5).AddSeconds(8));
-        Assert.True(g.Active); Assert.Equal(T0, g.Start); Assert.Equal(1, started); Assert.Equal(0, ended);
-        // второй уход считается заново от нового момента ухода
-        g.Next(false, 7, Name, T0.AddMinutes(9));
-        g.Next(false, 7, Name, T0.AddMinutes(9).AddSeconds(10));
-        Assert.True(g.Active);
-        g.Next(false, 7, Name, T0.AddMinutes(9).AddSeconds(11));
-        Assert.False(g.Active); Assert.Equal(1, ended);
+        g.Next(true, 7, Name, T0, Live);
+        g.Next(false, 7, Name, T0.AddMinutes(10), Live);
+        g.Next(true, 7, Name, T0.AddMinutes(10).AddHours(1), Live); // час в паузе
+        Assert.True(g.Active); Assert.False(g.Paused); Assert.Equal(1, started); Assert.Equal(0, ended);
+        Assert.Equal(TimeSpan.FromMinutes(10), g.Elapsed(T0.AddMinutes(10).AddHours(1)));
+        Assert.Equal(TimeSpan.FromMinutes(15), g.Elapsed(T0.AddMinutes(15).AddHours(1)));
     }
 
     [Fact]
-    public void Grace_ReturnAfter10s_NewSession_OldEndsAtDeparture()
-    {
-        var g = new GameSession(); TimeSpan d = default; int started = 0; g.SessionEnded += (_, b) => d = b; g.SessionStarted += (_, _) => started++;
-        g.Next(true, 7, Name, T0);
-        g.Next(false, 7, Name, T0.AddMinutes(5));
-        g.Next(true, 7, Name, T0.AddMinutes(5).AddSeconds(11)); // тик пропущен — вернулись позже льготы
-        Assert.Equal(TimeSpan.FromMinutes(5), d); Assert.Equal(2, started);
-        Assert.Equal(T0.AddMinutes(5).AddSeconds(11), g.Start);
-    }
-
-    [Fact]
-    public void Grace_OtherPidWithinGrace_EndsOldAtDeparture_StartsNew()
-    {
-        var g = new GameSession(); TimeSpan d = default; string? ns = null; g.SessionEnded += (_, b) => d = b; g.SessionStarted += (a, _) => ns = a;
-        g.Next(true, 7, Name, T0);
-        g.Next(false, 7, Name, T0.AddMinutes(5));
-        g.Next(true, 8, Name, T0.AddMinutes(5).AddSeconds(4));
-        Assert.Equal(TimeSpan.FromMinutes(5), d); Assert.Equal("Game8", ns); Assert.Equal(T0.AddMinutes(5).AddSeconds(4), g.Start);
-    }
-
-    [Fact]
-    public void Grace_Reset_EndsAtDeparture()
+    public void SeveralPauses_AllExcluded_EndOnExit()
     {
         var g = new GameSession(); TimeSpan d = default; g.SessionEnded += (_, b) => d = b;
-        g.Next(true, 7, Name, T0); g.Next(false, 7, Name, T0.AddMinutes(5));
-        g.Reset(T0.AddMinutes(5).AddSeconds(3));
-        Assert.Equal(TimeSpan.FromMinutes(5), d);
+        g.Next(true, 7, Name, T0, Live);
+        g.Next(false, 7, Name, T0.AddMinutes(10), Live);               // 10:00
+        g.Next(true, 7, Name, T0.AddMinutes(10).AddMinutes(30), Live); // пауза 30 мин
+        g.Next(false, 7, Name, T0.AddMinutes(50), Live);               // ещё 10:00 -> 20:00
+        g.Next(true, 7, Name, T0.AddMinutes(50).AddSeconds(15), Live); // пауза 15 с
+        Assert.Equal(TimeSpan.FromMinutes(20), g.Elapsed(T0.AddMinutes(50).AddSeconds(15)));
+        g.Next(true, 7, Name, T0.AddMinutes(55).AddSeconds(15), Live); // +5 мин
+        g.Next(false, 7, Name, T0.AddMinutes(55).AddSeconds(15), Live);
+        g.Next(false, 7, Name, T0.AddHours(3), Dead);
+        Assert.Equal(TimeSpan.FromMinutes(25), d);
     }
 
     [Fact]
-    public void Pause_Under10s_NotCounted_ElapsedFrozenThenResumes()
+    public void OtherFullscreenPid_WhilePaused_ReplacesOld_OldClosedWithItsElapsed()
     {
-        var g = new GameSession(); TimeSpan d = default; g.SessionEnded += (_, b) => d = b;
-        g.Next(true, 7, Name, T0);
-        g.Next(true, 7, Name, T0.AddMinutes(10));
-        Assert.Equal(TimeSpan.FromMinutes(10), g.Elapsed(T0.AddMinutes(10)));
-        g.Next(false, 7, Name, T0.AddMinutes(10).AddSeconds(2)); // alt-tab
-        Assert.True(g.Paused);
-        Assert.Equal(TimeSpan.FromMinutes(10).Add(TimeSpan.FromSeconds(2)), g.Elapsed(T0.AddMinutes(10).AddSeconds(5))); // заморожено
-        g.Next(true, 7, Name, T0.AddMinutes(10).AddSeconds(8)); // вернулись, пауза 6 с
-        Assert.False(g.Paused);
-        Assert.Equal(TimeSpan.FromMinutes(10).Add(TimeSpan.FromSeconds(2 + 4)), g.Elapsed(T0.AddMinutes(10).AddSeconds(12)));
-        g.Reset(T0.AddMinutes(11).AddSeconds(8));
-        Assert.Equal(TimeSpan.FromMinutes(11).Add(TimeSpan.FromSeconds(2)), d); // 10:02 до ухода + 60 с после возврата, пауза 6 с не в счёт
-    }
-
-    [Fact]
-    public void Pause_Over10s_EndsWithoutPause()
-    {
-        var g = new GameSession(); TimeSpan d = default; g.SessionEnded += (_, b) => d = b;
-        g.Next(true, 7, Name, T0);
-        g.Next(false, 7, Name, T0.AddMinutes(20));
-        g.Next(false, 7, Name, T0.AddMinutes(20).AddSeconds(12));
-        Assert.Equal(TimeSpan.FromMinutes(20), d);
-    }
-
-    [Fact]
-    public void Pause_OtherPid_EndsOldWithoutPause_NewStartsFromZero()
-    {
-        var g = new GameSession(); TimeSpan d = default; g.SessionEnded += (_, b) => d = b;
-        g.Next(true, 7, Name, T0);
-        g.Next(false, 7, Name, T0.AddMinutes(20));
-        g.Next(true, 8, Name, T0.AddMinutes(20).AddSeconds(5));
-        Assert.Equal(TimeSpan.FromMinutes(20), d);
+        var g = new GameSession(); TimeSpan d = default; string? ended = null, started = null;
+        g.SessionEnded += (a, b) => { ended = a; d = b; }; g.SessionStarted += (a, _) => started = a;
+        g.Next(true, 7, Name, T0, Live);
+        g.Next(false, 7, Name, T0.AddMinutes(20), Live);
+        g.Next(true, 8, Name, T0.AddMinutes(20).AddSeconds(5), Live);
+        Assert.Equal("Game7", ended); Assert.Equal(TimeSpan.FromMinutes(20), d); Assert.Equal("Game8", started);
         Assert.Equal(TimeSpan.Zero, g.Elapsed(T0.AddMinutes(20).AddSeconds(5)));
         Assert.Equal(TimeSpan.FromSeconds(30), g.Elapsed(T0.AddMinutes(20).AddSeconds(35)));
     }
 
     [Fact]
-    public void SeveralPauses_AllExcluded()
+    public void Reset_WhilePaused_EndsAtDeparture()
     {
         var g = new GameSession(); TimeSpan d = default; g.SessionEnded += (_, b) => d = b;
-        g.Next(true, 7, Name, T0);
-        g.Next(false, 7, Name, T0.AddMinutes(10));                  // играли 10:00
-        g.Next(true, 7, Name, T0.AddMinutes(10).AddSeconds(8));     // пауза 8 с
-        g.Next(false, 7, Name, T0.AddMinutes(20).AddSeconds(8));    // ещё 10:00 -> 20:00
-        g.Next(true, 7, Name, T0.AddMinutes(20).AddSeconds(15));    // пауза 7 с
-        Assert.Equal(TimeSpan.FromMinutes(20), g.Elapsed(T0.AddMinutes(20).AddSeconds(15)));
-        g.Next(true, 7, Name, T0.AddMinutes(25).AddSeconds(15));    // +5:00 = 25:00
-        g.Next(false, 7, Name, T0.AddMinutes(25).AddSeconds(15));
-        g.Next(false, 7, Name, T0.AddMinutes(25).AddSeconds(30));
-        Assert.Equal(TimeSpan.FromMinutes(25), d);
+        g.Next(true, 7, Name, T0, Live); g.Next(false, 7, Name, T0.AddMinutes(5), Live);
+        g.Reset(T0.AddHours(2));
+        Assert.Equal(TimeSpan.FromMinutes(5), d);
     }
 
     [Fact]
