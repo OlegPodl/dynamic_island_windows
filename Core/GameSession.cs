@@ -16,6 +16,8 @@ public sealed class GameSession
     public static readonly TimeSpan Grace = TimeSpan.FromSeconds(10);
 
     private int _pid;
+    private TimeSpan _accum; // накоплено времени с игрой спереди (прошлые отрезки)
+    private DateTime _since;  // начало текущего отрезка с игрой спереди
     private DateTime? _leftAt; // когда пилюля показалась (игра ушла из фокуса); null — игра в фокусе
 
     public bool Active { get; private set; }
@@ -25,7 +27,16 @@ public sealed class GameSession
     public event Action<string, DateTime>? SessionStarted;
     public event Action<string, TimeSpan>? SessionEnded;
 
-    public TimeSpan Elapsed(DateTime now) => Active && Start is { } s ? (now > s ? now - s : TimeSpan.Zero) : TimeSpan.Zero;
+    /// <summary>Играли в этой сессии: только время, пока игра была спереди (alt-tab и пауза не считаются). Во время паузы не растёт.</summary>
+    public TimeSpan Elapsed(DateTime now)
+    {
+        if (!Active) return TimeSpan.Zero;
+        if (_leftAt != null) return _accum;
+        return now > _since ? _accum + (now - _since) : _accum;
+    }
+
+    /// <summary>Игра сейчас не спереди, ждём возврата (льгота).</summary>
+    public bool Paused => Active && _leftAt != null;
 
     /// <summary>Очередной замер: hidden — пилюля спрятана полноэкранным (после дебаунса), pid — процесс переднего окна.</summary>
     public void Next(bool hidden, int pid, Func<int, string?> nameOf, DateTime now)
@@ -33,10 +44,10 @@ public sealed class GameSession
         if (Active)
         {
             bool back = hidden && pid == _pid;
-            if (back && (_leftAt is not { } l0 || now - l0 <= Grace)) { _leftAt = null; return; } // игра в фокусе или вернулись в льготу
+            if (back && (_leftAt is not { } l0 || now - l0 <= Grace)) { if (_leftAt != null) _since = now; _leftAt = null; return; } // игра в фокусе или вернулись в льготу
             if (!back && !hidden)
             {
-                _leftAt ??= now;
+                if (_leftAt == null) { _leftAt = now; _accum += now > _since ? now - _since : TimeSpan.Zero; }
                 if (now - _leftAt.Value <= Grace) return; // ждём возврата, сессия идёт
             }
             End(_leftAt ?? now); // конец — по моменту ухода, не по концу льготы
@@ -56,7 +67,7 @@ public sealed class GameSession
         try { n = nameOf(pid); } catch { }
         Name = string.IsNullOrWhiteSpace(n) ? "Игра" : n.Trim();
         _pid = pid;
-        Start = now;
+        Start = now; _since = now; _accum = TimeSpan.Zero;
         Active = true;
         SessionStarted?.Invoke(Name, now);
     }
@@ -64,7 +75,7 @@ public sealed class GameSession
     private void End(DateTime at)
     {
         var name = Name!;
-        var dur = at - Start!.Value;
+        var dur = Elapsed(at);
         Active = false; Name = null; Start = null; _pid = 0; _leftAt = null;
         if (dur >= MinDuration) SessionEnded?.Invoke(name, dur);
     }
