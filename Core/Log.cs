@@ -5,7 +5,7 @@ using System.Threading;
 namespace DynamicIsland.Core;
 
 /// <summary>
-/// Простой журнал для отладки: %LocalAppData%\DynamicIsland\log.txt (при 256 КБ начинается заново).
+/// Простой журнал для отладки: %LocalAppData%\DynamicIsland\log.txt (при 256 КБ уходит в log.1.txt, тот — в log.2.txt, самый старый удаляется: не больше трёх файлов).
 /// Не рядом с exe: папка установки может быть недоступна для записи.
 /// Путь не берётся из окружения: хук наследует env Claude Code, а его может задать проектный
 /// .claude/settings.json чужого репозитория (журнал и удаление при ротации ушли бы в любую папку).
@@ -16,6 +16,12 @@ namespace DynamicIsland.Core;
 public static class Log
 {
     public const int MaxBytes = 256 * 1024;
+
+    /// <summary>Сколько старых файлов храним рядом с log.txt (log.1.txt — свежее, log.2.txt — старее).</summary>
+    public const int OldFiles = 2;
+
+    internal static string OldPath(string path, int n) =>
+        Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + "." + n + Path.GetExtension(path));
 
     /// <summary>
     /// Дольше мьютекс не ждём: строку всё равно пишем (лучше перемешанная строка, чем потерянная).
@@ -105,7 +111,23 @@ public static class Log
         }
     }
 
-    private static void WriteLine(string path, string line)
+    private static void WriteLine(string path, string line) => WriteLine(path, line, MaxBytes);
+
+    /// <summary>Сдвиг log.txt -> log.1.txt -> log.2.txt; самый старый удаляется. Не удалось сдвинуть — удаляем текущий (как раньше), строка не теряется.</summary>
+    internal static void Rotate(string path)
+    {
+        try
+        {
+            File.Delete(OldPath(path, OldFiles));
+            for (int n = OldFiles - 1; n >= 1; n--)
+                if (File.Exists(OldPath(path, n))) File.Move(OldPath(path, n), OldPath(path, n + 1));
+            File.Move(path, OldPath(path, 1));
+        }
+        catch (IOException) { File.Delete(path); }
+        catch (UnauthorizedAccessException) { File.Delete(path); }
+    }
+
+    internal static void WriteLine(string path, string line, int maxBytes)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         // Файл может держать процесс без мьютекса (старая версия хука): несколько коротких повторов
@@ -114,8 +136,8 @@ public static class Log
             try
             {
                 var info = new FileInfo(path);
-                if (info.Exists && info.Length > MaxBytes)
-                    info.Delete();
+                if (info.Exists && info.Length > maxBytes)
+                    Rotate(path);
                 File.AppendAllText(path, line);
                 return;
             }
