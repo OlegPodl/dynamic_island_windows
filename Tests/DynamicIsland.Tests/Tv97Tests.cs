@@ -409,6 +409,13 @@ public class Tv97GameTextTests
     }
 
     [Fact]
+    public void Game_PausedChangedRefreshesLine()
+    {
+        var cs = Src("UI", "IslandWindow.Game.cs");
+        Assert.Contains("game.PausedChanged += _ => Dispatcher.BeginInvoke(new Action(UpdateGameText))", cs);
+    }
+
+    [Fact]
     public void Game_LineBeatsUnreadCount()
     {
         var cs = Src("UI", "IslandWindow.Game.cs");

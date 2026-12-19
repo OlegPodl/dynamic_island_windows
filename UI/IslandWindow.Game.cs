@@ -23,6 +23,7 @@ public partial class IslandWindow
     {
         _game = game;
         game.SessionStarted += (_, _) => Dispatcher.BeginInvoke(new Action(UpdateGameText));
+        game.PausedChanged += _ => Dispatcher.BeginInvoke(new Action(UpdateGameText)); // alt-tab: значок паузы сразу, не на минутном тике
         game.Closed += () => Dispatcher.BeginInvoke(new Action(UpdateGameText)); // короткая сессия (<1 мин) кончилась без итога — убрать строку сразу
         game.SessionEnded += (name, total) => Dispatcher.BeginInvoke(new Action(() => ShowGameFinal(name, total)));
     }
