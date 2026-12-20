@@ -35,13 +35,10 @@ public sealed record HotkeyGesture(HotkeyModifiers Modifiers, int VirtualKey)
 
     public const string MicMuteDefaultText = "Win+Alt+U";
 
-    /// <summary>Плеер без хаба: Win+Alt+Space — пауза/плей, Win+Alt+Right — следующий, Win+Alt+Left — предыдущий трек. Game Bar занимает Win+Alt+G/R/M/B/PrtSc. Win+Alt+Space по умолчанию занят Command Palette из PowerToys — тогда RegisterHotKey откажет и настройки покажут «занято» (сочетание меняется).</summary>
+    /// <summary>Плеер без хаба: предлагаемые сочетания. По умолчанию выключены (стрелки на Win11 заняты Windows, пробел — PowerToys) — пользователь назначает сам.</summary>
     public static readonly HotkeyGesture PlayPauseDefault = new(HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x20);
-    public const string PlayPauseDefaultText = "Win+Alt+Space";
     public static readonly HotkeyGesture NextTrackDefault = new(HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x27);
-    public const string NextTrackDefaultText = "Win+Alt+Right";
     public static readonly HotkeyGesture PrevTrackDefault = new(HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x25);
-    public const string PrevTrackDefaultText = "Win+Alt+Left";
 
     private static readonly (HotkeyModifiers Mod, string Name)[] ModOrder =
     {

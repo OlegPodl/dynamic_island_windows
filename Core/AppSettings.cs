@@ -98,14 +98,14 @@ public sealed class AppSettings
     /// <summary>Глобальное сочетание «микрофон вкл/выкл». Пусто — выключено.</summary>
     public string MicMuteHotkey { get; set; } = HotkeyGesture.MicMuteDefaultText;
 
-    /// <summary>Глобальное сочетание «пауза/плей» плеера. Пусто — выключено.</summary>
-    public string PlayPauseHotkey { get; set; } = HotkeyGesture.PlayPauseDefaultText;
+    /// <summary>Глобальное сочетание «пауза/плей» плеера. Пусто — выключено (так по умолчанию).</summary>
+    public string PlayPauseHotkey { get; set; } = "";
 
-    /// <summary>Глобальное сочетание «следующий трек». Пусто — выключено.</summary>
-    public string NextTrackHotkey { get; set; } = HotkeyGesture.NextTrackDefaultText;
+    /// <summary>Глобальное сочетание «следующий трек». Пусто — выключено (так по умолчанию).</summary>
+    public string NextTrackHotkey { get; set; } = "";
 
-    /// <summary>Глобальное сочетание «предыдущий трек». Пусто — выключено.</summary>
-    public string PrevTrackHotkey { get; set; } = HotkeyGesture.PrevTrackDefaultText;
+    /// <summary>Глобальное сочетание «предыдущий трек». Пусто — выключено (так по умолчанию).</summary>
+    public string PrevTrackHotkey { get; set; } = "";
 
     /// <summary>Расстановка плиток хаба по местам (HubTileLayout); null — как по умолчанию.</summary>
     public string[]? HubTileOrder { get; set; }

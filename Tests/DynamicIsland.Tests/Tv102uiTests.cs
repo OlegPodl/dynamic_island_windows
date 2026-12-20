@@ -65,7 +65,7 @@ public class Tv102uiTests
     [Fact]
     public void Conflict_PlayPauseVsNext_Detected()
     {
-        var s = new AppSettings();
+        var s = new AppSettings { NextTrackHotkey = "Win+Alt+Right" }; // по умолчанию выключено — сочетание назначено пользователем
         string? Saved(HotkeySlot k) => k switch
         {
             HotkeySlot.Toggle => s.ToggleHotkey, HotkeySlot.Text => s.ScreenTextHotkey, HotkeySlot.Mic => s.MicMuteHotkey,

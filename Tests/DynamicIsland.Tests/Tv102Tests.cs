@@ -18,9 +18,6 @@ public class Tv102Tests
         Assert.Equal("Win+Alt+Space", HotkeyGesture.PlayPauseDefault.ToString());
         Assert.Equal("Win+Alt+Right", HotkeyGesture.NextTrackDefault.ToString());
         Assert.Equal("Win+Alt+Left", HotkeyGesture.PrevTrackDefault.ToString());
-        Assert.Equal(HotkeyGesture.PlayPauseDefault, HotkeyGesture.Parse(HotkeyGesture.PlayPauseDefaultText));
-        Assert.Equal(HotkeyGesture.NextTrackDefault, HotkeyGesture.Parse(HotkeyGesture.NextTrackDefaultText));
-        Assert.Equal(HotkeyGesture.PrevTrackDefault, HotkeyGesture.Parse(HotkeyGesture.PrevTrackDefaultText));
     }
 
     [Fact]
@@ -43,14 +40,16 @@ public class Tv102Tests
     }
 
     [Fact]
-    public void Settings_DefaultsAndOldFileGetThem()
+    public void Settings_PlayerHotkeys_OffByDefault_SavedOnesKept()
     {
         var s = new AppSettings();
-        Assert.Equal("Win+Alt+Space", s.PlayPauseHotkey);
-        Assert.Equal("Win+Alt+Right", s.NextTrackHotkey);
-        Assert.Equal("Win+Alt+Left", s.PrevTrackHotkey);
-        var old = AppSettings.FromJson("{\"ToggleHotkey\":\"Win+Alt+I\"}");
-        Assert.Equal("Win+Alt+Space", old.PlayPauseHotkey);
+        foreach (var fresh in new[] { s, AppSettings.FromJson("{\"ToggleHotkey\":\"Win+Alt+I\"}") })
+        {
+            Assert.Equal("", fresh.PlayPauseHotkey); Assert.Equal("", fresh.NextTrackHotkey); Assert.Equal("", fresh.PrevTrackHotkey);
+            Assert.Null(HotkeyGesture.Parse(fresh.PlayPauseHotkey)); // нечего регистрировать — нет и ошибки «занято»
+        }
+        var saved = AppSettings.FromJson("{\"PlayPauseHotkey\":\"Win+Alt+Space\",\"NextTrackHotkey\":\"Ctrl+Shift+F9\",\"PrevTrackHotkey\":\"Win+Alt+Left\"}");
+        Assert.Equal("Win+Alt+Space", saved.PlayPauseHotkey); Assert.Equal("Ctrl+Shift+F9", saved.NextTrackHotkey); Assert.Equal("Win+Alt+Left", saved.PrevTrackHotkey);
     }
 
     [Fact]
