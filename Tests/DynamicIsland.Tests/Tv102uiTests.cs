@@ -17,20 +17,42 @@ public class Tv102uiTests
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", relative));
 
     [Theory]
-    [InlineData("Play", "Win+Alt+Space")]
-    [InlineData("Next", "Win+Alt+Right")]
-    [InlineData("Prev", "Win+Alt+Left")]
-    public void Row_HasControlsHandlersAndDefaultText(string pre, string def)
+    [InlineData("Play")]
+    [InlineData("Next")]
+    [InlineData("Prev")]
+    public void Row_HasControlsAndNoResetBecauseNoDefault(string pre)
     {
         var doc = XDocument.Load(RepoFile(Path.Combine("UI", "SettingsWindow.xaml")));
         var byName = doc.Descendants().Where(e => e.Attribute(X + "Name") != null).GroupBy(e => (string)e.Attribute(X + "Name")!).Select(g => g.First()).ToDictionary(e => (string)e.Attribute(X + "Name")!);
-        foreach (var n in new[] { "HotkeyButton", "HotkeyHint", "HotkeyStatus", "HotkeyResetButton", "HotkeyOffButton" })
+        foreach (var n in new[] { "HotkeyButton", "HotkeyHint", "HotkeyStatus", "HotkeyOffButton" })
             Assert.True(byName.ContainsKey(pre + n), pre + n);
+        Assert.False(byName.ContainsKey(pre + "HotkeyResetButton"));
         Assert.Equal(pre + "HotkeyButton_Click", (string?)byName[pre + "HotkeyButton"].Attribute("Click"));
-        Assert.Equal(pre + "HotkeyReset_Click", (string?)byName[pre + "HotkeyResetButton"].Attribute("Click"));
         Assert.Equal(pre + "HotkeyOff_Click", (string?)byName[pre + "HotkeyOffButton"].Attribute("Click"));
-        Assert.Equal("Вернуть " + def, (string?)byName[pre + "HotkeyResetButton"].Attribute("Content"));
         Assert.False(string.IsNullOrWhiteSpace((string?)byName[pre + "HotkeyButton"].Attribute("AutomationProperties.Name")));
+    }
+
+    [Fact]
+    public void PlayerRows_EmptyState_SaysNotSetWithoutOldDefaults()
+    {
+        var cs = File.ReadAllText(RepoFile(Path.Combine("UI", "SettingsWindow.xaml.cs")));
+        var xaml = File.ReadAllText(RepoFile(Path.Combine("UI", "SettingsWindow.xaml")));
+        foreach (var old in new[] { "Win+Alt+Space", "Win+Alt+Right", "Win+Alt+Left" })
+        {
+            Assert.DoesNotContain(old, xaml);
+            Assert.DoesNotContain(old, cs);
+        }
+        Assert.Equal(3, cs.Split("\"Сочетание не задано — ").Length - 1);
+        foreach (var pre in new[] { "Play", "Next", "Prev" })
+            Assert.Contains($"{pre}HotkeyOffButton, null, {pre}HotkeyStatus", cs);
+    }
+
+    [Fact]
+    public void MergeSecondsUnit_HasNoMinWidthGap()
+    {
+        var doc = XDocument.Load(RepoFile(Path.Combine("UI", "SettingsWindow.xaml")));
+        var unit = doc.Descendants(Wpf + "TextBlock").Single(e => (string?)e.Attribute("Text") == " с");
+        Assert.Equal("0", (string?)unit.Attribute("MinWidth"));
     }
 
     [Fact]
@@ -41,8 +63,6 @@ public class Tv102uiTests
             "HotkeySlot.PlayPause => PlayHotkeyButton", "HotkeySlot.NextTrack => NextHotkeyButton", "HotkeySlot.PrevTrack => PrevHotkeyButton",
             "App.SetPlayHotkey(gesture)", "App.SetNextHotkey(gesture)", "App.SetPrevHotkey(gesture)",
             "App.CurrentPlayHotkey, App.PlayHotkeyError", "App.CurrentNextHotkey, App.NextHotkeyError", "App.CurrentPrevHotkey, App.PrevHotkeyError",
-            "Reset(HotkeySlot.PlayPause, HotkeyGesture.PlayPauseDefault)", "Reset(HotkeySlot.NextTrack, HotkeyGesture.NextTrackDefault)",
-            "Reset(HotkeySlot.PrevTrack, HotkeyGesture.PrevTrackDefault)",
             "Off(HotkeySlot.PlayPause)", "Off(HotkeySlot.NextTrack)", "Off(HotkeySlot.PrevTrack)",
             "BeginCapture(HotkeySlot.PlayPause)", "BeginCapture(HotkeySlot.NextTrack)", "BeginCapture(HotkeySlot.PrevTrack)",
             "HotkeyConflict.Find(slot, gesture, SavedText)" })

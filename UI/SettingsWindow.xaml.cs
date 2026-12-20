@@ -636,12 +636,6 @@ public partial class SettingsWindow : Window
 
     private void MicHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.Mic, HotkeyGesture.MicMuteDefault);
 
-    private void PlayHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.PlayPause, HotkeyGesture.PlayPauseDefault);
-
-    private void NextHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.NextTrack, HotkeyGesture.NextTrackDefault);
-
-    private void PrevHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.PrevTrack, HotkeyGesture.PrevTrackDefault);
-
     private void Reset(HotkeySlot slot, HotkeyGesture gesture)
     {
         if (_capturing) EndCapture();
@@ -684,23 +678,23 @@ public partial class SettingsWindow : Window
         ShowHotkey(HotkeyGesture.Parse(_settings.MicMuteHotkey), HotkeyGesture.MicMuteDefault, App.CurrentMicHotkey, App.MicHotkeyError,
             MicHotkeyButton, MicHotkeyOffButton, MicHotkeyResetButton, MicHotkeyStatus,
             "Сочетание выключено — микрофон можно выключить в параметрах звука Windows");
-        ShowHotkey(HotkeyGesture.Parse(_settings.PlayPauseHotkey), HotkeyGesture.PlayPauseDefault, App.CurrentPlayHotkey, App.PlayHotkeyError,
-            PlayHotkeyButton, PlayHotkeyOffButton, PlayHotkeyResetButton, PlayHotkeyStatus,
-            "Сочетание выключено — пауза есть в раскрытой пилюле и на медиаклавише");
-        ShowHotkey(HotkeyGesture.Parse(_settings.NextTrackHotkey), HotkeyGesture.NextTrackDefault, App.CurrentNextHotkey, App.NextHotkeyError,
-            NextHotkeyButton, NextHotkeyOffButton, NextHotkeyResetButton, NextHotkeyStatus,
-            "Сочетание выключено — трек можно переключить в раскрытой пилюле");
-        ShowHotkey(HotkeyGesture.Parse(_settings.PrevTrackHotkey), HotkeyGesture.PrevTrackDefault, App.CurrentPrevHotkey, App.PrevHotkeyError,
-            PrevHotkeyButton, PrevHotkeyOffButton, PrevHotkeyResetButton, PrevHotkeyStatus,
-            "Сочетание выключено — трек можно переключить в раскрытой пилюле");
+        ShowHotkey(HotkeyGesture.Parse(_settings.PlayPauseHotkey), null, App.CurrentPlayHotkey, App.PlayHotkeyError,
+            PlayHotkeyButton, PlayHotkeyOffButton, null, PlayHotkeyStatus,
+            "Сочетание не задано — пауза есть в раскрытой пилюле и на медиаклавише");
+        ShowHotkey(HotkeyGesture.Parse(_settings.NextTrackHotkey), null, App.CurrentNextHotkey, App.NextHotkeyError,
+            NextHotkeyButton, NextHotkeyOffButton, null, NextHotkeyStatus,
+            "Сочетание не задано — трек можно переключить в раскрытой пилюле");
+        ShowHotkey(HotkeyGesture.Parse(_settings.PrevTrackHotkey), null, App.CurrentPrevHotkey, App.PrevHotkeyError,
+            PrevHotkeyButton, PrevHotkeyOffButton, null, PrevHotkeyStatus,
+            "Сочетание не задано — трек можно переключить в раскрытой пилюле");
     }
 
-    private void ShowHotkey(HotkeyGesture? saved, HotkeyGesture standard, HotkeyGesture? current, string? error,
-        Button button, Button off, Button reset, TextBlock status, string offText)
+    private void ShowHotkey(HotkeyGesture? saved, HotkeyGesture? standard, HotkeyGesture? current, string? error,
+        Button button, Button off, Button? reset, TextBlock status, string offText)
     {
         button.Content = saved?.ToString() ?? "Не задано";
         off.Visibility = saved != null ? Visibility.Visible : Visibility.Collapsed;
-        reset.Visibility = saved == standard ? Visibility.Collapsed : Visibility.Visible;
+        if (reset != null) reset.Visibility = saved == standard ? Visibility.Collapsed : Visibility.Visible;
 
         if (BenchMode.IsOn)
             ShowStatus(status, $"Стендовый режим ({BenchMode.Variable}=1): сочетание и автозапуск отключены, настройки — во временной папке", error: true);

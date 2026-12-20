@@ -382,7 +382,7 @@
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                     <TextBox x:Name="MergeBox" Style="{StaticResource FluentTextBox}" Width="56" MaxLength="3" TextAlignment="Center"
                              LostFocus="MergeBox_LostFocus" AutomationProperties.Name="Склеивать повторы уведомлений за столько секунд, 0 — выключить" />
-                    <TextBlock Text=" с" Style="{StaticResource Value}" VerticalAlignment="Center" />
+                    <TextBlock Text=" с" Style="{StaticResource Value}" MinWidth="0" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                     <TextBlock Text="Склеивать повторы" Style="{StaticResource RowTitle}" />
@@ -757,8 +757,6 @@
                     </DockPanel>
                     <TextBlock x:Name="PlayHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="PlayHotkeyResetButton" Content="Вернуть Win+Alt+Space" Style="{StaticResource LinkButton}"
-                                Click="PlayHotkeyReset_Click" Margin="0,0,16,0" />
                         <Button x:Name="PlayHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
                                 Click="PlayHotkeyOff_Click" />
                     </StackPanel>
@@ -782,8 +780,6 @@
                     </DockPanel>
                     <TextBlock x:Name="NextHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="NextHotkeyResetButton" Content="Вернуть Win+Alt+Right" Style="{StaticResource LinkButton}"
-                                Click="NextHotkeyReset_Click" Margin="0,0,16,0" />
                         <Button x:Name="NextHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
                                 Click="NextHotkeyOff_Click" />
                     </StackPanel>
@@ -807,8 +803,6 @@
                     </DockPanel>
                     <TextBlock x:Name="PrevHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="PrevHotkeyResetButton" Content="Вернуть Win+Alt+Left" Style="{StaticResource LinkButton}"
-                                Click="PrevHotkeyReset_Click" Margin="0,0,16,0" />
                         <Button x:Name="PrevHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
                                 Click="PrevHotkeyOff_Click" />
                     </StackPanel>
