@@ -1147,7 +1147,7 @@ public partial class IslandWindow : Window
         if (_autoHidden && !IsVisible) ShowWindowCore(); // полноэкранное: на время уведомления пилюля показывается
 
         ResetHud();
-        Log.Write($"show '{item.AppName}': {item.Title}");
+        Log.Write($"show '{SafeText.Clean(item.AppName, SafeText.MaxAppName)}'"); // заголовок и текст — чужие, в журнал не пишем
         bool wasShowingNotification = _state == IslandState.Notification;
         _current = item;
         _pendingFinish = false;
