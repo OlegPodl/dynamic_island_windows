@@ -402,6 +402,14 @@ public class Tv97GameTextTests
     }
 
     [Fact]
+    public void Game_PauseFontIsCachedNotRecreated()
+    {
+        var cs = Src("UI", "IslandWindow.Game.cs");
+        Assert.Contains("static readonly System.Windows.Media.FontFamily PauseFont", cs);
+        Assert.DoesNotContain("new System.Windows.Media.FontFamily", cs.Substring(cs.IndexOf("private void UpdateGameText")));
+    }
+
+    [Fact]
     public void Game_ClosedEventRefreshesLine()
     {
         var cs = Src("UI", "IslandWindow.Game.cs");

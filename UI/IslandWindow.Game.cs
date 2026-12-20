@@ -47,6 +47,7 @@ public partial class IslandWindow
     }
 
     private const string PauseGlyph = "\uE769"; // Segoe Fluent Icons / MDL2: Pause
+    private static readonly System.Windows.Media.FontFamily PauseFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
     /// <summary>Показать/скрыть игровую строку на месте загрузки ПК и погоды (вызывается из минутного тика и по событиям).
     /// Пока сессия идёт, игровая строка важнее счётчика непрочитанных уведомлений.</summary>
@@ -64,7 +65,7 @@ public partial class IslandWindow
         {
             CompactGame.Inlines.Clear();
             if (paused)
-                CompactGame.Inlines.Add(new System.Windows.Documents.Run(PauseGlyph + " ") { FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets") });
+                CompactGame.Inlines.Add(new System.Windows.Documents.Run(PauseGlyph + " ") { FontFamily = PauseFont });
             CompactGame.Inlines.Add(new System.Windows.Documents.Run(text));
         }
         CompactGame.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
