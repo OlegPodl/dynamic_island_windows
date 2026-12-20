@@ -303,6 +303,28 @@ public class Tv99Tests
     }
 }
 
+/// <summary>строка журнала о показанном уведомлении не пропускает чужие управляющие символы.</summary>
+public class Tv104LogLineTests
+{
+    [Fact]
+    public void SeenLine_CleansAndCutsNameAndId()
+    {
+        var line = NotificationPolicy.SeenLine(7, "Бан\r\nnotif 8: \u202Eфейк", "id\n\u200B" + new string('a', 400));
+        Assert.Equal("notif 7: 'Банnotif 8: фейк' (id" + new string('a', SafeText.MaxAppId - 2) + ")", line);
+        Assert.Equal("notif 1: '" + new string('n', SafeText.MaxAppName) + "' ()", NotificationPolicy.SeenLine(1, new string('n', 500), null));
+    }
+
+    [Fact]
+    public void Service_LogsShownNotification_OnlyThroughSeenLine()
+    {
+        var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "DynamicIsland.csproj"))) dir = dir.Parent;
+        var svc = System.IO.File.ReadAllText(System.IO.Path.Combine(dir!.FullName, "Services", "NotificationService.cs"));
+        Assert.Contains("Log.Write(NotificationPolicy.SeenLine(n.Id, entry.AppName, entry.AppId));", svc);
+        Assert.DoesNotContain("{entry.App", svc);
+    }
+}
+
 /// <summary>чужие строки (id и имя уведомляющего приложения) чистятся и обрезаются до записи в настройки, журнал и сводки.</summary>
 public class Tv99SafeTextTests
 {

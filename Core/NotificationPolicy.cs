@@ -31,6 +31,10 @@ public static class NotificationPolicy
     /// <summary>Окно склейки из настройки: 0 и меньше — выключено, иначе не больше MaxMergeSeconds.</summary>
     public static TimeSpan MergeWindow(int seconds) => TimeSpan.FromSeconds(Math.Clamp(seconds, 0, MaxMergeSeconds));
 
+    /// <summary>Строка журнала о показанном уведомлении: имя и id приложения — чужие строки, только очищенные и обрезанные.</summary>
+    public static string SeenLine(uint id, string? appName, string? appId) =>
+        $"notif {id}: '{SafeText.Clean(appName, SafeText.MaxAppName)}' ({SafeText.Clean(appId, SafeText.MaxAppId)})";
+
     /// <summary>
     /// Запомнить приложение для списка настроек. true — список изменился (его надо сохранить).
     /// Новое приложение уходит в конец, при переполнении выбрасывается самое старое (первое).

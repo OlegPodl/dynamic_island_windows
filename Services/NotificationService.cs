@@ -320,7 +320,7 @@ public sealed class NotificationService : IDisposable
         }
 
         var entry = await ToEntryAsync(n);
-        Log.Write($"notif {n.Id}: '{entry.AppName}' ({entry.AppId})");
+        Log.Write(NotificationPolicy.SeenLine(n.Id, entry.AppName, entry.AppId));
 
         _queue.Enqueue(new IslandItem
         {
