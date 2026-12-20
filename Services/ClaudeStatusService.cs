@@ -41,8 +41,7 @@ public sealed class ClaudeStatusService
     {
         if (ev.ValueKind != JsonValueKind.Object)
         {
-            var raw = ev.ToString();
-            Log.Write($"claude: bad event ({ev.ValueKind}) {raw[..Math.Min(80, raw.Length)]}");
+            Log.Write(BadEventLine(ev));
             return;
         }
         var name = GetString(ev, "hook_event_name") ?? "";
@@ -57,7 +56,7 @@ public sealed class ClaudeStatusService
             _ => null,
         };
 
-        Log.Write($"claude {session[..Math.Min(8, session.Length)]}: {name} -> {(name == "SessionEnd" ? "end" : state?.ToString() ?? "-")}" +
+        Log.Write($"claude {SafeText.Clean(session, 8)}: {SafeText.Clean(name, MaxLoggedType)} -> {(name == "SessionEnd" ? "end" : state?.ToString() ?? "-")}" +
                   (hwnd != 0 || pids is { Length: > 0 } ? $" (hwnd {hwnd:X}, pids {string.Join(",", pids ?? Array.Empty<int>())})" : ""));
 
         if (name == "SessionEnd")
@@ -84,7 +83,7 @@ public sealed class ClaudeStatusService
     {
         var type = GetString(ev, "notification_type") ?? "";
         var message = (GetString(ev, "message") ?? "").ToLowerInvariant();
-        Log.Write($"claude notification: type='{type}' message='{message[..Math.Min(80, message.Length)]}'");
+        Log.Write(NotificationLine(type, message));
 
         if (type == "idle_prompt") return ClaudeState.Done;
         if (type == "permission_prompt" || type == "elicitation_dialog") return ClaudeState.Waiting;
@@ -95,6 +94,15 @@ public sealed class ClaudeStatusService
         if (message.Contains("permission") || message.Contains("needs your")) return ClaudeState.Waiting;
         return null;
     }
+
+    private const int MaxLoggedType = 64;
+
+    // Журнал лежит на диске: текст сообщения и сырое событие туда не пишутся — только тип и длина
+
+    internal static string BadEventLine(JsonElement ev) => $"claude: bad event ({ev.ValueKind}), length {ev.ToString().Length}";
+
+    internal static string NotificationLine(string type, string message) =>
+        $"claude notification: type='{SafeText.Clean(type, MaxLoggedType)}' length {message.Length}";
 
     /// <summary>Процесс самого Claude Code среди родителей хука: по нему видно, что сессию закрыли без SessionEnd.</summary>
     private static int FindClaudeProcess(int[] chain)
