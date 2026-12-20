@@ -39,6 +39,13 @@ public class Tv99uiTests
     }
 
     [Fact]
+    public void Ui_AppListSkipsNullEntries()
+    {
+        var s = Src("UI", "SettingsWindow.xaml.cs");
+        Assert.Contains("if (app is null) continue;", s);
+    }
+
+    [Fact]
     public void Ui_ShowsBadgeAndSettingsWired()
     {
         var w = Src("UI", "IslandWindow.xaml.cs");

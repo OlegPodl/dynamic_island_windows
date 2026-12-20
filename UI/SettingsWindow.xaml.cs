@@ -148,6 +148,7 @@ public partial class SettingsWindow : Window
         if (apps == null) return;
         foreach (var app in apps)
         {
+            if (app is null) continue;
             var id = app.Id;
             var box = new CheckBox
             {
