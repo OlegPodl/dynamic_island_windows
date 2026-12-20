@@ -329,6 +329,7 @@ public sealed class NotificationService : IDisposable
             Body = entry.Body,
             Icon = entry.Icon,
             Glyph = "",
+            SourceId = n.Id,
             MergeKey = entry.AppId + "\n" + entry.Title, // повторы одного отправителя склеиваются в одно «×N»
             OnClick = () => Open(entry),
         });

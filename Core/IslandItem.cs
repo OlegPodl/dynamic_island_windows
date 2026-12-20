@@ -40,9 +40,23 @@ public sealed class IslandItem
     /// <summary>Ключ склейки (приложение + отправитель); null — не склеивается.</summary>
     public string? MergeKey { get; init; }
 
+    /// <summary>
+    /// Номер уведомления у источника (Windows): тот же номер — то же самое уведомление, пришедшее повторно,
+    /// другой — новый повтор, даже если текст совпадает. null — источник не различает, повторы отсекаются по тексту.
+    /// </summary>
+    public uint? SourceId { get; init; }
+
     /// <summary>Когда поставлено в очередь (для окна склейки); задаёт очередь.</summary>
     internal DateTime QueuedAt { get; set; }
 
     /// <summary>Сколько показывать; null — значение из настроек.</summary>
     public TimeSpan? Duration { get; init; }
+
+    /// <summary>Копия с другим счётчиком «×N».</summary>
+    internal IslandItem WithRepeat(int repeat) => new()
+    {
+        Priority = Priority, AppName = AppName, Title = Title, Body = Body, Icon = Icon, Glyph = Glyph,
+        LaunchTarget = LaunchTarget, OnClick = OnClick, Duration = Duration, MergeKey = MergeKey, SourceId = SourceId,
+        Repeat = repeat,
+    };
 }

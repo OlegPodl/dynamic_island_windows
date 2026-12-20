@@ -24,6 +24,8 @@ public sealed class IslandQueue
     private IslandItem? _last;
     private DateTime _lastAt;
     private bool _lastInQueue;
+    private const int RememberedSources = 64;
+    private readonly Queue<uint> _sources = new();
 
     /// <summary>
     /// «Не беспокоить»: если вернёт true, элемент ниже High отбрасывается при добавлении.
@@ -63,10 +65,32 @@ public sealed class IslandQueue
             if (item.Priority < IslandPriority.High && Suppress?.Invoke() == true)
                 return false;
             var now = _now();
-            if (TryMerge(item, now)) return true;
-            if (_last != null && SameContent(_last, item)
-                && (_lastInQueue || now - _lastAt < _duplicateWindow))
-                return false;
+            if (item.SourceId is uint source && _sources.Contains(source))
+                return false; // то же самое уведомление пришло повторно — это не повтор
+            if (TryMerge(item, now))
+            {
+                RememberSource(item);
+                return true;
+            }
+            int repeat = item.Repeat;
+            var since = now;
+            if (_last != null && SameContent(_last, item))
+            {
+                // Новое уведомление с тем же текстом при включённой склейке не дубль: первое уже на экране,
+                // следующее встаёт в очередь и несёт общий счёт «×N»
+                var window = CountsRepeats(item) ? MergeWindow?.Invoke() ?? TimeSpan.Zero : TimeSpan.Zero;
+                if (window > TimeSpan.Zero)
+                {
+                    if (now - _last.QueuedAt < window)
+                    {
+                        repeat += _last.Repeat;
+                        since = _last.QueuedAt; // окно по-прежнему считается от первого в серии
+                    }
+                }
+                else if (_lastInQueue || now - _lastAt < _duplicateWindow)
+                    return false;
+            }
+            if (repeat != item.Repeat) item = item.WithRepeat(repeat);
 
             while (_items.Count >= _capacity)
             {
@@ -77,7 +101,8 @@ public sealed class IslandQueue
                 if (ReferenceEquals(_items[drop], _last)) _lastInQueue = false;
                 _items.RemoveAt(drop);
             }
-            item.QueuedAt = now;
+            item.QueuedAt = since;
+            RememberSource(item);
             _items.Add(item);
             _last = item;
             _lastAt = now;
@@ -104,6 +129,16 @@ public sealed class IslandQueue
         }
     }
 
+    private static bool CountsRepeats(IslandItem item) =>
+        item.SourceId != null && item.MergeKey != null && item.Priority < IslandPriority.High;
+
+    private void RememberSource(IslandItem item)
+    {
+        if (item.SourceId is not uint id) return;
+        _sources.Enqueue(id);
+        if (_sources.Count > RememberedSources) _sources.Dequeue();
+    }
+
     /// <summary>Склеить с ещё не показанным событием того же отправителя (кроме High). Вызывается под замком.</summary>
     private bool TryMerge(IslandItem item, DateTime now)
     {
@@ -114,13 +149,8 @@ public sealed class IslandQueue
         {
             var old = _items[i];
             if (old.MergeKey != item.MergeKey || old.Priority >= IslandPriority.High || now - old.QueuedAt >= window) continue;
-            var merged = new IslandItem
-            {
-                Priority = item.Priority, AppName = item.AppName, Title = item.Title, Body = item.Body, Icon = item.Icon,
-                Glyph = item.Glyph, LaunchTarget = item.LaunchTarget, OnClick = item.OnClick, Duration = item.Duration,
-                MergeKey = item.MergeKey, Repeat = old.Repeat + Math.Max(1, item.Repeat),
-                QueuedAt = old.QueuedAt, // окно считается от первого в серии
-            };
+            var merged = item.WithRepeat(old.Repeat + Math.Max(1, item.Repeat));
+            merged.QueuedAt = old.QueuedAt; // окно считается от первого в серии
             _items[i] = merged;
             if (ReferenceEquals(old, _last)) _last = merged;
             return true;

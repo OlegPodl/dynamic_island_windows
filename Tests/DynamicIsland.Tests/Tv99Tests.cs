@@ -192,6 +192,73 @@ public class Tv99Tests
         Assert.False(q.Enqueue(N("TG", "Иван", "1")));
     }
 
+    // ---------- одинаковый текст ----------
+
+    private static IslandItem W(uint id, string body = "привет") =>
+        new() { AppName = "TG", Title = "Иван", Body = body, MergeKey = "TG\nИван", SourceId = id };
+
+    [Fact]
+    public void Identical_AfterFirstShown_CountedAsRepeats()
+    {
+        var (q, c) = MakeQueue();
+        q.Enqueue(W(1));
+        Assert.True(q.TryDequeue(out var shown));
+        c.Now = T0.AddSeconds(1.5); Assert.True(q.Enqueue(W(2)));
+        c.Now = T0.AddSeconds(3); Assert.True(q.Enqueue(W(3)));
+        Assert.Equal(1, shown!.Repeat);
+        Assert.True(q.TryDequeue(out var next)); Assert.Equal(3, next!.Repeat); Assert.Equal(3u, next.SourceId);
+        Assert.Equal(0, q.Count);
+    }
+
+    [Fact]
+    public void Identical_AllStillQueued_Counted()
+    {
+        var (q, c) = MakeQueue();
+        q.Enqueue(W(1)); q.Enqueue(W(2)); q.Enqueue(W(3));
+        Assert.True(q.TryDequeue(out var item)); Assert.Equal(3, item!.Repeat);
+    }
+
+    [Fact]
+    public void SameNotificationTwice_NotCounted()
+    {
+        var (q, c) = MakeQueue();
+        Assert.True(q.Enqueue(W(1)));
+        Assert.False(q.Enqueue(W(1)));                       // пока в очереди
+        Assert.True(q.TryDequeue(out var shown)); Assert.Equal(1, shown!.Repeat);
+        c.Now = T0.AddSeconds(1); Assert.False(q.Enqueue(W(1))); // уже показано
+        c.Now = T0.AddSeconds(2); Assert.True(q.Enqueue(W(2)));
+        c.Now = T0.AddSeconds(3); Assert.False(q.Enqueue(W(1))); // после другого
+        Assert.False(q.Enqueue(W(2)));                       // склеенное или поставленное — тоже помнится
+        c.Now = T0.AddSeconds(60); Assert.False(q.Enqueue(W(1)));
+        Assert.True(q.TryDequeue(out var next)); Assert.Equal(2, next!.Repeat);
+    }
+
+    [Fact]
+    public void SameNotificationTwice_AfterBeingMerged_NotCounted()
+    {
+        var (q, c) = MakeQueue();
+        q.Enqueue(W(1)); q.Enqueue(W(2)); Assert.False(q.Enqueue(W(2)));
+        Assert.True(q.TryDequeue(out var item)); Assert.Equal(2, item!.Repeat);
+    }
+
+    [Fact]
+    public void Identical_WindowCountedFromFirst_ThenNewSeriesNotLost()
+    {
+        var (q, c) = MakeQueue(10);
+        q.Enqueue(W(1)); q.TryDequeue(out _);
+        c.Now = T0.AddSeconds(9); q.Enqueue(W(2)); Assert.True(q.TryDequeue(out var second)); Assert.Equal(2, second!.Repeat);
+        c.Now = T0.AddSeconds(11); Assert.True(q.Enqueue(W(3))); // 2 с после предыдущего, но серия кончилась
+        Assert.True(q.TryDequeue(out var third)); Assert.Equal(1, third!.Repeat);
+    }
+
+    [Fact]
+    public void Identical_MergeOff_DroppedAsBefore()
+    {
+        var (q, c) = MakeQueue(0);
+        q.Enqueue(W(1)); q.TryDequeue(out _);
+        c.Now = T0.AddSeconds(1); Assert.False(q.Enqueue(W(2)));
+    }
+
     // ---------- настройки ----------
 
     [Fact]
@@ -226,6 +293,7 @@ public class Tv99Tests
         Assert.True(muted > 0 && muted < parse); // заглушённое не разбираем и иконку не грузим
         Assert.Contains("Log.Write($\"notif {n.Id}: muted app {seenId}\");", svc);
         Assert.Contains("MergeKey = entry.AppId + \"\\n\" + entry.Title,", svc);
+        Assert.Contains("SourceId = n.Id,", svc);
         var app = File.ReadAllText(RepoFile("App.xaml.cs"));
         Assert.Contains("NotificationPolicy.IsMuted(id, Settings.MutedNotificationApps)", app);
         Assert.Contains("Queue.MergeWindow = () => NotificationPolicy.MergeWindow(Settings.NotificationMergeSeconds);", app);
