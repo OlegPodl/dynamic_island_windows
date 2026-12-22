@@ -41,15 +41,10 @@ internal static class FullscreenState
                 var sb = new StringBuilder(256);
                 if (GetWindowText(fg, sb, sb.Capacity) > 0 && !string.IsNullOrWhiteSpace(sb.ToString())) return sb.ToString();
             }
-            using var proc = System.Diagnostics.Process.GetProcessById(pid);
-            string? exe = null;
-            try { exe = proc.MainModule?.FileName; } catch { }
+            var exe = ImagePath(pid);
             if (exe != null)
-            {
-                var d = System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).FileDescription;
-                if (!string.IsNullOrWhiteSpace(d)) return d;
-                return System.IO.Path.GetFileNameWithoutExtension(exe);
-            }
+                return NameFromImage(exe, p => System.Diagnostics.FileVersionInfo.GetVersionInfo(p).FileDescription, DriveTypeOf);
+            using var proc = System.Diagnostics.Process.GetProcessById(pid);
             return proc.ProcessName;
         }
         catch { return null; }
@@ -59,21 +54,47 @@ internal static class FullscreenState
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool QueryFullProcessImageName(IntPtr h, uint flags, StringBuilder sb, ref int size);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
 
-    /// <summary>Браузер ли процесс pid (по имени exe). Не получилось узнать — не браузер (прячем, как раньше).</summary>
-    internal static bool IsBrowserPid(int pid)
+    /// <summary>
+    /// Имя по пути exe: описание файла, иначе имя файла. Сетевой путь (UNC, сетевой диск) не открываем: чтение версии по SMB
+    /// на UI-потоке зависает или шлёт NTLM-хэш на чужой сервер (TV-113) — берём имя файла из самого пути.
+    /// </summary>
+    internal static string NameFromImage(string exe, Func<string, string?> description, Func<string, System.IO.DriveType> driveType)
     {
-        if (pid <= 0) return false;
+        if (!FileShelf.IsNetworkPath(exe, driveType))
+        {
+            string? d = null;
+            try { d = description(exe); } catch { }
+            if (!string.IsNullOrWhiteSpace(d)) return d;
+        }
+        return System.IO.Path.GetFileNameWithoutExtension(exe);
+    }
+
+    private static System.IO.DriveType DriveTypeOf(string root) => new System.IO.DriveInfo(root).DriveType;
+
+    /// <summary>
+    /// Путь exe процесса от ядра (QueryFullProcessImageName), а не Process.MainModule: тот читает путь из PEB процесса,
+    /// а его процесс может подделать (например, на UNC-путь). null — не удалось узнать.
+    /// </summary>
+    internal static string? ImagePath(int pid)
+    {
+        if (pid <= 0) return null;
         IntPtr h = IntPtr.Zero;
         try
         {
             h = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
-            if (h == IntPtr.Zero) return false;
-            var sb = new StringBuilder(520);
+            if (h == IntPtr.Zero) return null;
+            var sb = new StringBuilder(1024);
             int n = sb.Capacity;
-            return QueryFullProcessImageName(h, 0, sb, ref n) && BrowserList.IsBrowser(sb.ToString());
+            return QueryFullProcessImageName(h, 0, sb, ref n) ? sb.ToString() : null;
         }
-        catch { return false; }
+        catch { return null; }
         finally { if (h != IntPtr.Zero) CloseHandle(h); }
+    }
+
+    /// <summary>Браузер ли процесс pid (по имени exe). Не получилось узнать — не браузер (прячем, как раньше).</summary>
+    internal static bool IsBrowserPid(int pid)
+    {
+        return BrowserList.IsBrowser(ImagePath(pid));
     }
 
     /// <summary>Какие состояния считаем «не беспокоить». Чистая функция — покрыта тестом.</summary>

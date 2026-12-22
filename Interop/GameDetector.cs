@@ -32,7 +32,7 @@ internal static class GameDetector
         {
             using var p = Process.GetProcessById(pid);
             string? exe = null;
-            try { exe = p.MainModule?.FileName; } catch { }
+            exe = FullscreenState.ImagePath(pid); // путь от ядра, не из PEB (TV-113)
             r = GameRules.IsGame(state, exe, () =>
             {
                 try { return p.Modules.Cast<ProcessModule>().Select(m => m.ModuleName).ToList(); } catch { return null; }

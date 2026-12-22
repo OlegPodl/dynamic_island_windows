@@ -120,10 +120,14 @@ internal static class AppLauncher
             var hwnd = WindowFinder.FindByAppId(appId, null);
             if (hwnd != IntPtr.Zero)
             {
-                using var p = Process.GetProcessById((int)WindowFinder.GetProcessId(hwnd));
-                var desc = p.MainModule?.FileVersionInfo.FileDescription;
-                if (!string.IsNullOrWhiteSpace(desc))
-                    return desc;
+                // путь от ядра, не из PEB; сетевой не открываем — чтение версии по SMB на UI-потоке (TV-113)
+                var exe = FullscreenState.ImagePath((int)WindowFinder.GetProcessId(hwnd));
+                if (exe != null && !FileShelf.IsNetworkPath(exe, root => new System.IO.DriveInfo(root).DriveType))
+                {
+                    var desc = FileVersionInfo.GetVersionInfo(exe).FileDescription;
+                    if (!string.IsNullOrWhiteSpace(desc))
+                        return desc;
+                }
             }
         }
         catch
