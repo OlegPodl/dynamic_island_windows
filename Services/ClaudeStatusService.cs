@@ -45,7 +45,7 @@ public sealed class ClaudeStatusService
             return;
         }
         var name = GetString(ev, "hook_event_name") ?? "";
-        var session = GetString(ev, "session_id") ?? "default";
+        var session = LimitSessionId(GetString(ev, "session_id"));
 
         ClaudeState? state = name switch
         {
@@ -65,6 +65,7 @@ public sealed class ClaudeStatusService
         {
             // Окно запоминаем из последнего события, где оно было
             _sessions.TryGetValue(session, out var old);
+            if (old == null) EvictOldest();
             var chain = pids is { Length: > 0 } ? pids : old?.Pids ?? Array.Empty<int>();
             _sessions[session] = new Session(state.Value, DateTime.UtcNow,
                 hwnd != 0 ? hwnd : old?.Hwnd ?? 0,
@@ -96,6 +97,25 @@ public sealed class ClaudeStatusService
     }
 
     private const int MaxLoggedType = 64;
+
+    /// <summary>Сессий не больше стольки (хук из чужого процесса не должен растить словарь без предела, TV-110).</summary>
+    internal const int MaxSessions = 64;
+    internal const int MaxSessionIdLength = 128;
+
+    internal static string LimitSessionId(string? id) =>
+        string.IsNullOrEmpty(id) ? "default" : id.Length > MaxSessionIdLength ? id[..MaxSessionIdLength] : id;
+
+    internal int SessionCount => _sessions.Count;
+
+    /// <summary>Перед добавлением новой сессии: при переполнении уходит самая давняя по времени события.</summary>
+    private void EvictOldest()
+    {
+        while (_sessions.Count >= MaxSessions)
+        {
+            var oldest = _sessions.MinBy(kv => kv.Value.At).Key;
+            _sessions.Remove(oldest);
+        }
+    }
 
     // Журнал лежит на диске: текст сообщения и сырое событие туда не пишутся — только тип и длина
 

@@ -22,7 +22,7 @@ namespace DynamicIsland.Services;
 /// </summary>
 public sealed class LocalApiServer : IDisposable
 {
-    public const string PipeName = ApiClient.PipeName;
+    public static readonly string PipeName = ApiClient.PipeName;
 
     /// <summary>Больше — отбрасываем: защищает от переполнения памяти.</summary>
     public const int MaxMessageBytes = 64 * 1024;
@@ -51,11 +51,26 @@ public sealed class LocalApiServer : IDisposable
     public void Start()
     {
         for (int i = 0; i < ServerInstances; i++)
-            _ = Task.Run(ListenAsync);
+        {
+            int index = i;
+            _ = Task.Run(() => ListenAsync(index));
+        }
     }
 
-    private async Task ListenAsync()
+    /// <summary>FILE_FLAG_FIRST_PIPE_INSTANCE: создание не удаётся, если канал с таким именем уже занят кем-то другим.</summary>
+    internal const PipeOptions FirstPipeInstance = (PipeOptions)0x00080000;
+
+    // Первый экземпляр создаётся с FIRST_PIPE_INSTANCE, остальные ждут его: иначе чужой процесс мог бы занять имя раньше (TV-110)
+    private readonly TaskCompletionSource _firstReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private async Task ListenAsync(int index)
     {
+        if (index > 0)
+        {
+            try { await _firstReady.Task.WaitAsync(_cts.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+        }
+        bool needFirst = index == 0;
         // Каждый цикл — один экземпляр канала. Ожидание асинхронное: пока никто не пишет, поток не занят
         int failures = 0;
         while (!_cts.IsCancellationRequested)
@@ -64,7 +79,8 @@ public sealed class LocalApiServer : IDisposable
             try
             {
                 server = new NamedPipeServerStream(_pipeName, PipeDirection.In, ServerInstances,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | (needFirst ? FirstPipeInstance : 0));
+                if (needFirst) { needFirst = false; _firstReady.TrySetResult(); }
                 await server.WaitForConnectionAsync(_cts.Token).ConfigureAwait(false);
                 failures = 0;
                 await HandleConnectionAsync(server).ConfigureAwait(false);

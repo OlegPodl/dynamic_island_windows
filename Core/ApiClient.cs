@@ -12,7 +12,14 @@ namespace DynamicIsland.Core;
 /// </summary>
 internal static class ApiClient
 {
-    public const string PipeName = "DynamicIsland.Api";
+    /// <summary>Имя канала с SID пользователя: у разных пользователей машины каналы разные, чужой не займёт имя (TV-110).</summary>
+    public static readonly string PipeName = "DynamicIsland.Api." + CurrentSid();
+
+    private static string CurrentSid()
+    {
+        try { return System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value ?? "user"; }
+        catch { return "user"; }
+    }
 
     /// <summary>
     /// Сколько ждать свободный экземпляр канала. Пилюля обслуживает 4 подключения одновременно,
@@ -39,8 +46,9 @@ internal static class ApiClient
         }.ToJsonString();
     }
 
-    public static int Notify(string[] args, string pipeName = PipeName, int timeoutMs = DefaultConnectTimeoutMs)
+    public static int Notify(string[] args, string? pipeName = null, int timeoutMs = DefaultConnectTimeoutMs)
     {
+        pipeName ??= PipeName;
         var json = BuildNotify(args);
         if (json == null) return ExitUsage;
         var result = Send(json, pipeName, timeoutMs);
@@ -52,8 +60,9 @@ internal static class ApiClient
     }
 
     /// <summary>Отправляет одну строку. Не бросает исключений. Неудачу из-за занятого канала пишет в журнал.</summary>
-    public static Result Send(string json, string pipeName = PipeName, int timeoutMs = DefaultConnectTimeoutMs)
+    public static Result Send(string json, string? pipeName = null, int timeoutMs = DefaultConnectTimeoutMs)
     {
+        pipeName ??= PipeName;
         try
         {
             // Пилюли нет — ждать нечего, выходим сразу (иначе каждый хук тормозил бы Claude на весь таймаут).
