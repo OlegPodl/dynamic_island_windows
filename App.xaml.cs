@@ -250,7 +250,9 @@ public partial class App : Application
                 ? $"fullscreen: hide (state {p.State}, fg {p.Class} {p.Foreground}, monitor {p.Monitor})"
                 : $"fullscreen: show (state {p.State})");
         _island.SetAutoHidden(hide);
-        Session.Next(hide, p.Pid, Interop.FullscreenState.GameName, DateTime.UtcNow, Interop.GameProcess.IsAlive);
+        // Игровая сессия — только для игры: видео, браузер, IDE на весь экран пилюлю прячут, но «Игра» не запускают (TV-111)
+        bool gameHidden = hide && Interop.GameDetector.IsGame(p.State, p.Pid);
+        Session.Next(gameHidden, p.Pid, Interop.FullscreenState.GameName, DateTime.UtcNow, Interop.GameProcess.IsAlive);
     }
 
     /// <summary>Назначенное сейчас сочетание и ошибка последней попытки (для окна настроек).</summary>
