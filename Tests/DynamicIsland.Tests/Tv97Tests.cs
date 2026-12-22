@@ -17,7 +17,8 @@ public class Tv97Tests
     public void Wiring_SessionFedFromExistingFullscreenTick_NoNewTimer()
     {
         var app = File.ReadAllText(RepoFile("App.xaml.cs"));
-        Assert.Contains("Session.Next(hide, p.Pid, Interop.FullscreenState.GameName, DateTime.UtcNow, Interop.GameProcess.IsAlive", app);
+        Assert.Contains("Session.Next(gameHidden, p.Pid, Interop.FullscreenState.GameName, DateTime.UtcNow, Interop.GameProcess.IsAlive", app);
+        Assert.Contains("bool gameHidden = hide && Interop.GameDetector.IsGame(p.State, p.Pid);", app); // TV-111
         Assert.Contains("Session.Reset(", app);
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(app, "_fsTimer = new").Count);
         Assert.Contains("fpid = (int)pid;", File.ReadAllText(RepoFile("Interop/FullscreenState.cs")));
