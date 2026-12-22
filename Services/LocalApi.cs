@@ -22,8 +22,7 @@ namespace DynamicIsland.Services;
 /// </summary>
 public sealed class LocalApiServer : IDisposable
 {
-    public static readonly string PipeName = ApiClient.PipeName;
-
+    
     /// <summary>Больше — отбрасываем: защищает от переполнения памяти.</summary>
     public const int MaxMessageBytes = 64 * 1024;
 
@@ -36,11 +35,14 @@ public sealed class LocalApiServer : IDisposable
     private readonly string _pipeName;
     private readonly TimeSpan _readTimeout;
 
-    public LocalApiServer() : this(BenchMode.Scoped(PipeName), DefaultReadTimeout) { }
+    public LocalApiServer() : this(ApiClient.NewPipeName(), DefaultReadTimeout, ApiClient.PipeFilePath) { }
+
+    private readonly string? _pipeFile; // только рабочий сервер кладёт своё имя в файл; тестовые (без файла) его не трогают
 
     /// <summary>Для тестов: своё имя канала, чтобы не мешать запущенной пилюле.</summary>
-    internal LocalApiServer(string pipeName, TimeSpan readTimeout)
+    internal LocalApiServer(string pipeName, TimeSpan readTimeout, string? pipeFile = null)
     {
+        _pipeFile = pipeFile;
         _pipeName = pipeName;
         _readTimeout = readTimeout;
     }
@@ -80,7 +82,12 @@ public sealed class LocalApiServer : IDisposable
             {
                 server = new NamedPipeServerStream(_pipeName, PipeDirection.In, ServerInstances,
                     PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | (needFirst ? FirstPipeInstance : 0));
-                if (needFirst) { needFirst = false; _firstReady.TrySetResult(); }
+                if (needFirst)
+                {
+                    needFirst = false;
+                    if (_pipeFile != null) ApiClient.PublishPipeName(_pipeName, _pipeFile); // клиенты находят канал, только когда он уже есть
+                    _firstReady.TrySetResult();
+                }
                 await server.WaitForConnectionAsync(_cts.Token).ConfigureAwait(false);
                 failures = 0;
                 await HandleConnectionAsync(server).ConfigureAwait(false);
@@ -157,7 +164,11 @@ public sealed class LocalApiServer : IDisposable
         return Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length).TrimStart('﻿');
     }
 
-    public void Dispose() => _cts.Cancel();
+    public void Dispose()
+    {
+        _cts.Cancel();
+        if (_pipeFile != null) ApiClient.UnpublishPipeName(_pipeName, _pipeFile);
+    }
 }
 
 /// <summary>Разбор сообщений канала в элементы пилюли (чистые функции — покрыты тестами).</summary>

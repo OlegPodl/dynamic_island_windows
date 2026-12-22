@@ -34,13 +34,6 @@ public class Tv110Tests
     }
 
     [Fact]
-    public void PipeName_ContainsUserSid()
-    {
-        var sid = System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
-        Assert.Equal("DynamicIsland.Api." + sid, ApiClient.PipeName);
-    }
-
-    [Fact]
     public async Task OccupiedPipeName_IsNotServed()
     {
         var name = "DynamicIsland.Tests.Squat." + Guid.NewGuid().ToString("N");
