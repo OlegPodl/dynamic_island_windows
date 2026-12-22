@@ -368,6 +368,8 @@ public sealed class MediaService : IDisposable
 
         try
         {
+            // Размеры читаются из заголовка, до декода: 1x30000 PNG иначе съест гигабайты на UI-потоке (TV-109)
+            if (!CoverSizeAllowed(bytes)) return null;
             var bmp = new BitmapImage();
             bmp.BeginInit();
             bmp.CacheOption = BitmapCacheOption.OnLoad;
@@ -382,6 +384,23 @@ public sealed class MediaService : IDisposable
         {
             return null;
         }
+    }
+
+    internal const int MaxCoverSide = 4096;
+
+    /// <summary>Обложка не больше 4096 px по стороне; размеры берутся из заголовка без декода пикселей.</summary>
+    internal static bool CoverSizeAllowed(byte[] bytes)
+    {
+        if (bytes.Length == 0 || bytes.Length > MaxCoverBytes) return false;
+        try
+        {
+            using var ms = new MemoryStream(bytes);
+            var dec = BitmapDecoder.Create(ms, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
+            if (dec.Frames.Count == 0) return false;
+            var f = dec.Frames[0];
+            return f.PixelWidth is > 0 and <= MaxCoverSide && f.PixelHeight is > 0 and <= MaxCoverSide;
+        }
+        catch { return false; }
     }
 
     public void Dispose()
