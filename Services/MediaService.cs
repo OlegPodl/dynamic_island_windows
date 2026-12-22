@@ -368,15 +368,8 @@ public sealed class MediaService : IDisposable
 
         try
         {
-            // Размеры читаются из заголовка, до декода: 1x30000 PNG иначе съест гигабайты на UI-потоке (TV-109)
-            if (!CoverSizeAllowed(bytes)) return null;
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.DecodePixelWidth = 128;
-            bmp.StreamSource = new MemoryStream(bytes);
-            bmp.EndInit();
-            bmp.Freeze();
+            var bmp = DecodeCover(bytes);
+            if (bmp == null) return null;
             _coverImages[key] = (bytes, bmp);
             return bmp;
         }
@@ -387,10 +380,29 @@ public sealed class MediaService : IDisposable
     }
 
     internal const int MaxCoverSide = 4096;
+    internal const int CoverDecodeSide = 128;
+
+    /// <summary>Декод обложки: размеры из заголовка до декода, масштаб по большей стороне (1x4096 не раздувается вширь). null — слишком большая или битая.</summary>
+    internal static BitmapImage? DecodeCover(byte[] bytes)
+    {
+        if (!TryCoverSize(bytes, out int w, out int h)) return null;
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.CacheOption = BitmapCacheOption.OnLoad;
+        if (w >= h) bmp.DecodePixelWidth = Math.Min(CoverDecodeSide, w);
+        else bmp.DecodePixelHeight = Math.Min(CoverDecodeSide, h);
+        bmp.StreamSource = new MemoryStream(bytes);
+        bmp.EndInit();
+        bmp.Freeze();
+        return bmp;
+    }
 
     /// <summary>Обложка не больше 4096 px по стороне; размеры берутся из заголовка без декода пикселей.</summary>
-    internal static bool CoverSizeAllowed(byte[] bytes)
+    internal static bool CoverSizeAllowed(byte[] bytes) => TryCoverSize(bytes, out _, out _);
+
+    internal static bool TryCoverSize(byte[] bytes, out int w, out int h)
     {
+        w = h = 0;
         if (bytes.Length == 0 || bytes.Length > MaxCoverBytes) return false;
         try
         {
@@ -398,7 +410,8 @@ public sealed class MediaService : IDisposable
             var dec = BitmapDecoder.Create(ms, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
             if (dec.Frames.Count == 0) return false;
             var f = dec.Frames[0];
-            return f.PixelWidth is > 0 and <= MaxCoverSide && f.PixelHeight is > 0 and <= MaxCoverSide;
+            w = f.PixelWidth; h = f.PixelHeight;
+            return w is > 0 and <= MaxCoverSide && h is > 0 and <= MaxCoverSide;
         }
         catch { return false; }
     }
