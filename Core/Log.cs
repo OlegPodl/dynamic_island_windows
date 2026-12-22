@@ -86,12 +86,31 @@ public static class Log
         return $@"Local\DynamicIsland.Log.{h:X8}";
     }
 
+    /// <summary>
+    /// Одна запись — одна строка: переводы строк (CR, LF, NEL, U+2028/2029) и прочие управляющие и невидимые знаки
+    /// заменяются пробелом, чтобы приложение не могло подделать соседнюю строку журнала через имя окна или устройства (TV-112).
+    /// </summary>
+    internal static string OneLine(string? message)
+    {
+        if (string.IsNullOrEmpty(message)) return message ?? "";
+        System.Text.StringBuilder? sb = null;
+        for (int i = 0; i < message.Length; i++)
+        {
+            char c = message[i];
+            bool bad = char.IsControl(c) || c is '\u2028' or '\u2029'
+                || System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format;
+            if (bad && sb == null) sb = new System.Text.StringBuilder(message, 0, i, message.Length);
+            if (sb != null) sb.Append(bad ? ' ' : c);
+        }
+        return sb?.ToString() ?? message;
+    }
+
     public static void Write(string message)
     {
         try
         {
             var path = FilePath;
-            var line = $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}";
+            var line = $"{DateTime.Now:HH:mm:ss.fff} {OneLine(message)}{Environment.NewLine}";
             var mutex = GetMutex(path);
             bool owned = false;
             try
