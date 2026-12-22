@@ -219,3 +219,21 @@ public class NotificationTextTests
         Assert.Equal("App", NotificationText.Build("App", System.Array.Empty<string>()).Title);
     }
 }
+
+public class Tv108PublisherIdTests
+{
+    [Theory]
+    [InlineData("8wekyb3d8bbwe", true)]
+    [InlineData("zpdnekdrzrea0", true)]
+    [InlineData("Photos", false)]
+    [InlineData("abcdefghijklm", false)]
+    public void PublisherId_Detected(string s, bool expected) => Assert.Equal(expected, AppLauncher.IsPublisherId(s));
+
+    [Fact]
+    public void PublisherHash_IsNotGuessedAsProcessName()
+    {
+        var names = AppLauncher.GuessProcessNames("Microsoft.Windows.Photos_8wekyb3d8bbwe!App").ToArray();
+        Assert.DoesNotContain("8wekyb3d8bbwe", names);
+        Assert.Contains("Photos", names);
+    }
+}

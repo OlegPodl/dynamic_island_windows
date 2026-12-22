@@ -36,7 +36,6 @@ internal static class AppLauncher
             }
 
             // 2. Процесс с похожим именем ("Telegram.TelegramDesktop" → Telegram, "Spotify.exe" → Spotify)
-            string? exePath = null;
             foreach (var name in GuessProcessNames(appId))
             {
                 foreach (var p in Process.GetProcessesByName(name))
@@ -49,7 +48,6 @@ internal static class AppLauncher
                             Native.ActivateWindow(p.MainWindowHandle);
                             return;
                         }
-                        try { exePath ??= p.MainModule?.FileName; } catch { }
                     }
                 }
             }
@@ -78,16 +76,7 @@ internal static class AppLauncher
                 return;
             }
 
-            // 3. Процесс есть, но окно спрятано в трей: повторный запуск exe у таких приложений
-            //    (Telegram, Discord) просто показывает уже открытое окно
-            if (exePath != null)
-            {
-                Log.Write($"open '{appId}': relaunch {exePath}");
-                Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = true });
-                return;
-            }
-
-            // 4. Запуск через список приложений оболочки
+            // 3. Запуск через список приложений оболочки
             if (allowLaunch || appId.Contains('!'))
             {
                 if (AppsFolderArgument(appId) is not { } arg)
@@ -217,9 +206,22 @@ internal static class AppLauncher
         foreach (var part in appId.Split('.', '!', '_', '\\', ' '))
         {
             var p = part.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? part[..^4] : part;
-            if (p.Length >= 4 && !IsHexHash(p) && !GenericParts.Contains(p) && !p.All(char.IsDigit) && seen.Add(p))
+            if (p.Length >= 4 && !IsHexHash(p) && !IsPublisherId(p) && !GenericParts.Contains(p) && !p.All(char.IsDigit) && seen.Add(p))
                 yield return p;
         }
+    }
+
+    /// <summary>Хэш издателя MSIX («8wekyb3d8bbwe»): 13 символов base32 с цифрой, общий у всех приложений издателя (TV-108).</summary>
+    internal static bool IsPublisherId(string s)
+    {
+        if (s.Length != 13) return false;
+        bool digit = false;
+        foreach (var c in s)
+        {
+            if (char.IsAsciiDigit(c)) digit = true;
+            else if (!char.IsAsciiLetterLower(c)) return false;
+        }
+        return digit;
     }
 
     private static bool IsHexHash(string s)
