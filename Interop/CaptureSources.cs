@@ -36,8 +36,9 @@ internal static class ProcessNames
             path = QueryFullProcessImageNameW(h, 0, sb, ref len) ? sb.ToString() : null;
         }
         finally { CloseHandle(h); }
-        return CaptureUse.DisplayName(path, root => new System.IO.DriveInfo(root).DriveType,
+        var name = CaptureUse.DisplayName(path, root => new System.IO.DriveInfo(root).DriveType,
             p => FileVersionInfo.GetVersionInfo(p).FileDescription);
+        return name == null ? null : CaptureUse.Key(name, path); // ключ с путём: подделка имени не сливается с настоящим
     }
 
     [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
