@@ -30,6 +30,13 @@ internal static class PipWindow
         return false;
     }
 
+    /// <summary>Флаги SetWindowPos для ЧУЖОГО окна: только сдвиг (NOSIZE|NOZORDER|NOACTIVATE) и ASYNCWINDOWPOS (0x4000) —
+    /// запрос уходит в очередь потока окна, а не ждёт его синхронно: окно без цикла сообщений не повесит UI пилюли (TV-116).</summary>
+    internal const uint ForeignMoveFlags = 0x0001 | 0x0004 | 0x0010 | 0x4000;
+
+    /// <summary>Окно PiP усыновляем, только если его процесс — браузер (путь exe от ядра). Не узнали путь — не усыновляем.</summary>
+    internal static bool IsPipOwner(string? exePath) => BrowserList.IsBrowser(exePath);
+
     internal const int OBJID_WINDOW = 0;
     internal const int CHILDID_SELF = 0;
 

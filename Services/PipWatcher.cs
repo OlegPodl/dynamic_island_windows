@@ -160,14 +160,16 @@ internal sealed class PipWatcher : IDisposable
         if (GetClassName(hwnd, cls, cls.Capacity) == 0 || !PipWindow.IsBrowserClass(cls.ToString())) return false;
         var title = new StringBuilder(64); // PiP-заголовок короткий; длиннее — точно не он
         GetWindowText(hwnd, title, title.Capacity);
-        return PipWindow.IsPip(cls.ToString(), title.ToString());
+        if (!PipWindow.IsPip(cls.ToString(), title.ToString())) return false;
+        GetWindowThreadProcessId(hwnd, out uint pid);
+        return PipWindow.IsPipOwner(FullscreenState.ImagePath((int)pid)); // класс и заголовок подделать может любое окно
     }
 
     private static (int W, int H) QuerySize(IntPtr hwnd) =>
         GetClientRect(hwnd, out var r) ? (r.right - r.left, r.bottom - r.top) : (0, 0);
 
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int left, top, right, bottom; }
-    private const uint SWP_MOVE_ONLY = 0x0001 | 0x0004 | 0x0010; // NOSIZE | NOZORDER | NOACTIVATE
+    private const uint SWP_MOVE_ONLY = PipWindow.ForeignMoveFlags;
     private const uint SPI_GETWORKAREA = 0x0030;
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] private static extern bool SystemParametersInfo(uint action, uint param, ref RECT r, uint ini);
