@@ -20,19 +20,16 @@ internal static class PipReturn
         try
         {
             if (!GetWindowRect(pip, out var r)) return false;
-            GetCursorPos(out var cur);
-            // Firefox отдаёт кнопку и без наведения, окно за экраном можно не трогать
+            // Firefox отдаёт кнопку и без наведения. Chrome показывает органы управления (и кнопку в UIA) по наведению:
+            // шлём окну сообщения WM_MOUSEMOVE. Курсор пользователя НЕ трогаем (TV-118: SetCursorPos ездил по экрану),
+            // окно с места не двигаем.
             var btn = FindButton(pip);
-            // Chrome: без наведения кнопки в дереве нет — спрятанное окно подводим под курсор
-            if (btn == null && PipWindow.IsParked(r.left, r.top))
-                SetWindowPos(pip, IntPtr.Zero, cur.x - (r.right - r.left) / 2, cur.y - (r.bottom - r.top) / 2, 0, 0, PipWindow.ForeignMoveFlags);
             for (int i = 0; i < 15 && btn == null; i++)
             {
-                SetCursorPos(cur.x + (i % 2 == 0 ? 1 : 0), cur.y); // шевельнуть мышь, чтобы PiP показал органы управления
+                Hover(pip, r.right - r.left, r.bottom - r.top, i);
                 Thread.Sleep(100);
                 btn = FindButton(pip);
             }
-            SetCursorPos(cur.x, cur.y);
             if (btn != null && btn.TryGetCurrentPattern(InvokePattern.Pattern, out var p))
             {
                 ((InvokePattern)p).Invoke();
@@ -42,6 +39,16 @@ internal static class PipReturn
         catch { /* UIA недоступна или окно закрылось — идём запасным путём */ }
         return ActivateBrowser(pip);
     }
+
+    /// <summary>Имитация наведения мыши на PiP сообщением в очередь окна и его дочерних окон; реальная мышь не двигается.</summary>
+    private static void Hover(IntPtr pip, int w, int h, int step)
+    {
+        IntPtr lp = PipWindow.HoverLParam(w, h, step);
+        PostMessage(pip, WM_MOUSEMOVE, IntPtr.Zero, lp);
+        EnumChildWindows(pip, (c, _) => { PostMessage(c, WM_MOUSEMOVE, IntPtr.Zero, lp); return true; }, IntPtr.Zero);
+    }
+
+    private const uint WM_MOUSEMOVE = 0x0200;
 
     private static AutomationElement? FindButton(IntPtr pip)
     {
@@ -73,14 +80,12 @@ internal static class PipReturn
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int left, top, right, bottom; }
-    [StructLayout(LayoutKind.Sequential)] private struct POINT { public int x, y; }
     private delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc p, IntPtr l);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr h, out RECT r);
-    [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
-    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr h, EnumProc p, IntPtr l);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder s, int n);

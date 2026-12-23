@@ -37,6 +37,14 @@ internal static class PipWindow
     /// <summary>Окно PiP усыновляем, только если его процесс — браузер (путь exe от ядра). Не узнали путь — не усыновляем.</summary>
     internal static bool IsPipOwner(string? exePath) => BrowserList.IsBrowser(exePath);
 
+    /// <summary>lParam для WM_MOUSEMOVE по центру клиентской области PiP; step качает точку на пиксель, чтобы движение
+    /// не склеивалось в «то же место». LOWORD=x, HIWORD=y. Мусорные размеры — (1,1).</summary>
+    internal static IntPtr HoverLParam(int w, int h, int step)
+    {
+        int x = Math.Clamp(w / 2 + (step % 2), 1, 32000), y = Math.Clamp(h / 2, 1, 32000);
+        return (IntPtr)((y << 16) | x);
+    }
+
     internal const int OBJID_WINDOW = 0;
     internal const int CHILDID_SELF = 0;
 
