@@ -33,15 +33,29 @@ internal static class WindowFinder
         return best != IntPtr.Zero ? best : any;
     }
 
-    /// <summary>Запасной вариант: любое видимое окно, в заголовке которого есть это название.</summary>
+    /// <summary>Самое короткое название, по которому ищем окно: «Hi» совпадёт с чем угодно.</summary>
+    internal const int MinHintLength = 6;
+
+    /// <summary>
+    /// Годится ли окно запасному поиску: заголовок содержит название И окно принадлежит браузеру. Название трека задаёт
+    /// чужой (сайт, ID3), заголовок любого окна подделать можно, а процесс — нет (TV-123, CWE-451).
+    /// </summary>
+    internal static bool TitleMatches(string windowTitle, string? titleHint, bool ownerIsBrowser)
+    {
+        if (!ownerIsBrowser || string.IsNullOrWhiteSpace(titleHint)) return false;
+        var hint = Shorten(titleHint);
+        return hint.Length >= MinHintLength && windowTitle.Contains(hint, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Запасной вариант: видимое окно БРАУЗЕРА, в заголовке которого есть это название (вкладка YouTube и т.п.).</summary>
     public static IntPtr FindByTitle(string? titleHint)
     {
-        if (string.IsNullOrWhiteSpace(titleHint)) return IntPtr.Zero;
-        var hint = Shorten(titleHint);
+        if (string.IsNullOrWhiteSpace(titleHint) || Shorten(titleHint).Length < MinHintLength) return IntPtr.Zero;
         IntPtr found = IntPtr.Zero;
         EnumWindows((hwnd, _) =>
         {
-            if (IsWindowVisible(hwnd) && GetTitle(hwnd).Contains(hint, StringComparison.OrdinalIgnoreCase))
+            if (IsWindowVisible(hwnd) && GetTitle(hwnd).Contains(Shorten(titleHint), StringComparison.OrdinalIgnoreCase)
+                && TitleMatches(GetTitle(hwnd), titleHint, FullscreenState.IsBrowserPid((int)GetProcessId(hwnd))))
             {
                 found = hwnd;
                 return false;
