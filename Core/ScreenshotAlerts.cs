@@ -46,6 +46,6 @@ public sealed class ShotAlertGate
     public static (string Title, string Body, string Glyph) Text(ShotAlert a, string? fileName = null) => a switch
     {
         ShotAlert.Copied => ("Скриншот скопирован", "Изображение в буфере обмена", ""),
-        _ => ("Скриншот сохранён", string.IsNullOrEmpty(fileName) ? "Папка «Снимки экрана»" : Path.GetFileName(fileName), ""),
+        _ => ("Скриншот сохранён", string.IsNullOrEmpty(fileName) ? "Папка «Снимки экрана»" : SafeText.Clean(Path.GetFileName(fileName), 260), ""),
     };
 }

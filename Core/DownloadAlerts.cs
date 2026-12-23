@@ -59,5 +59,5 @@ public sealed class DownloadGate
     }
 
     public static (string Title, string Body, string Glyph) Text(string fileName) =>
-        ("Загрузка завершена", Path.GetFileName(fileName), "");
+        ("Загрузка завершена", SafeText.Clean(Path.GetFileName(fileName), 260), "");
 }
