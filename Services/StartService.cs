@@ -31,6 +31,8 @@ public sealed class StartService : IDisposable
     private HashSet<string> _lastFiles = new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
 
+    private static readonly string Explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+
     public sealed record Result(IReadOnlyList<StartApp> Apps, IReadOnlyList<StartFile> Files);
 
     /// <summary>Приложения и файлы по запросу. Пустой запрос — пустой результат. Файлы — до <paramref name="maxFiles"/>, отдельный поиск, ошибки индекса дают пустой список.</summary>
@@ -124,7 +126,7 @@ public sealed class StartService : IDisposable
         try
         {
             Log.Write("start: launch app"); // имя и id не пишем
-            Process.Start(new ProcessStartInfo("explorer.exe", arg) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(Explorer, arg) { UseShellExecute = true });
             return true;
         }
         catch (Exception ex) { Log.Write("start: launch failed: " + ex.GetType().Name); return false; }
@@ -138,10 +140,10 @@ public sealed class StartService : IDisposable
         if (!known || !StartSearch.IsUsefulFile(file.Path)) return false;
         try
         {
-            if (StartSearch.IsRunnable(file.Path) && !file.IsFolder)
+            if (!file.IsFolder && !StartSearch.IsSafeToOpen(file.Path))
             {
-                // выполняемое не запускаем из поиска: показываем в проводнике
-                Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = false, ArgumentList = { "/select," + file.Path } });
+                // не из списка безопасных типов: не выполняем, показываем в проводнике
+                Process.Start(new ProcessStartInfo(Explorer) { UseShellExecute = false, ArgumentList = { "/select," + file.Path } });
                 return true;
             }
             Process.Start(new ProcessStartInfo(file.Path) { UseShellExecute = true });
