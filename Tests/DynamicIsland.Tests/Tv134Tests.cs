@@ -253,3 +253,20 @@ public class Tv133FirstLayoutTests
         Assert.Contains("_tilesApplied = true;\n        _tileLayout = layout;", s);
     }
 }
+
+public class Tv134aSeekTipContrastTests
+{
+    private static string Here([CallerFilePath] string p = "") => p;
+    [Fact]
+    public void SeekTip_IsOpaqueAndContrasting()
+    {
+        var x = File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "UI", "IslandWindow.xaml")));
+        int i = x.IndexOf("x:Name=\"HubSeekTip\"", System.StringComparison.Ordinal);
+        Assert.True(i > 0);
+        var tip = x.Substring(i, x.IndexOf("</Border>", i, System.StringComparison.Ordinal) - i);
+        Assert.Contains("Background=\"#FF1E1E1E\"", tip);          // непрозрачный фон (альфа FF): строка исполнителя под ним не просвечивает
+        Assert.Contains("BorderBrush=\"{DynamicResource IslandAccent}\"", tip);
+        Assert.Contains("Foreground=\"White\"", tip);
+        Assert.DoesNotContain("Opacity=", tip);
+    }
+}
