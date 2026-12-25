@@ -91,10 +91,10 @@ public class Tv90Tests
         Assert.Equal(5, Attr(toolsTag, "Columns"));
         Assert.Contains("Visibility=\"Collapsed\"", toolsTag);
 
-        // вертикальный хаб (TV-132): шапка, плеер/уведомления, Pomodoro, буфер, плитки + 32 (листание) = 456; подэкраны (PanelSize) не ниже
+        // вертикальный хаб (TV-132): шапка, плеер/уведомления, Pomodoro, буфер, плитки + 32 (листание) = 492; подэкраны (PanelSize) не ниже
         Assert.Equal(200, Attr(toolsTag, "Height"));
         Assert.Contains("<RowDefinition Height=\"*\" /><RowDefinition Height=\"32\" />", x);
-        Assert.Contains("new(548, 456)", Src("UI", "IslandWindow.xaml.cs"));
+        Assert.Contains("new(548, 492)", Src("UI", "IslandWindow.xaml.cs"));
     }
 
     [Fact]

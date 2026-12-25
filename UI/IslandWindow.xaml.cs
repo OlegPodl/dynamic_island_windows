@@ -25,7 +25,7 @@ public partial class IslandWindow : Window
 
     private static readonly Size CompactSize = new(330, 34);
     private static readonly Size CompactMediaSize = new(300, 34);
-    private static readonly Size HubBaseSize = new(548, 456);   // хаб: шапка, плеер/уведомления, Pomodoro, буфер, плитки + полоса листания
+    private static readonly Size HubBaseSize = new(548, 492);   // хаб: шапка, плеер/уведомления, Pomodoro, буфер, плитки + полоса листания
     private const double HubWideRowHeight = 72;                 // широкая плитка плеера под рядами, когда слот A занят PiP
     private const int MediaListMaxRows = 3;
     private const double MediaListRowHeight = 60;
