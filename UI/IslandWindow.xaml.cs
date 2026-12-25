@@ -50,6 +50,9 @@ public partial class IslandWindow : Window
     private readonly SystemLoad _systemLoad = new();
 
     private IslandState _state = IslandState.Compact;
+
+    /// <summary>Пилюля развёрнута (наведение или уведомление) — сбрасывать память сейчас нельзя: всё нужное подкачивалось бы заново.</summary>
+    public bool IsExpanded => _state != IslandState.Compact;
     private IslandItem? _current;
     private bool _hovered;
     private bool _pendingFinish;
