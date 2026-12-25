@@ -30,7 +30,7 @@ public static class OtpCode
 
     // 123456 | 123-456 | 123 456 | G-123456 (префикс Google отбрасывается)
     private static readonly Regex Candidate = new(@"(?<![\w+])(?:[A-Za-z]-)?(?<d>\d{3}[ -]\d{3}|\d{4,8})(?![\w])",
-        RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromMilliseconds(50));
+        RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50));
 
     /// <summary>Код из заголовка и текста уведомления или null, если там нет кода подтверждения.</summary>
     public static string? Find(string? title, string? body)
