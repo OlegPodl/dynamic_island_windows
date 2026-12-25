@@ -83,9 +83,15 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="#26FFFFFF" CornerRadius="12" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                        <Grid>
+                            <Border x:Name="Bd" Background="#26FFFFFF" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <!-- заполнение при удержании (только у «Стоп»); масштаб 0 — не видно, анимируется лишь пока кнопка зажата -->
+                            <Border x:Name="HoldFill" IsHitTestVisible="False" CornerRadius="12" Opacity="0.55" Background="{DynamicResource IslandAccent}" RenderTransformOrigin="0,0">
+                                <Border.RenderTransform><ScaleTransform ScaleX="0" /></Border.RenderTransform>
+                            </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#40FFFFFF" /></Trigger>
                             <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#59FFFFFF" /></Trigger>
@@ -379,12 +385,12 @@
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock x:Name="HubPomoRowText" Text="Pomodoro" FontSize="13" Opacity="0.85" VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel x:Name="HubPomoChips" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button x:Name="HubPomoChip1" AutomationProperties.AutomationId="HubPomoChip1" AutomationProperties.Name="Pomodoro 5 минут" Style="{StaticResource Chip}" Click="HubPomoChip_Click" Tag="5" Content="5 мин" />
                             <Button x:Name="HubPomoChip2" AutomationProperties.AutomationId="HubPomoChip2" AutomationProperties.Name="Pomodoro 15 минут" Style="{StaticResource Chip}" Click="HubPomoChip_Click" Tag="15" Content="15 мин" />
                             <Button x:Name="HubPomoChip3" AutomationProperties.AutomationId="HubPomoChip3" AutomationProperties.Name="Pomodoro фокус" Style="{StaticResource Chip}" Click="HubPomoChip_Click" Tag="focus" Content="Фокус" />
                             <Button x:Name="HubPomoChipPause" AutomationProperties.AutomationId="HubPomoChipPause" AutomationProperties.Name="Pomodoro пауза" Style="{StaticResource Chip}" Click="HubPomoChip_Click" Tag="pause" Content="Пауза" Visibility="Collapsed" />
-                            <Button x:Name="HubPomoChipStop" AutomationProperties.AutomationId="HubPomoChipStop" AutomationProperties.Name="Pomodoro стоп" Style="{StaticResource Chip}" Click="HubPomoChip_Click" Tag="stop" Content="Стоп" Visibility="Collapsed" />
+                            <Button x:Name="HubPomoChipStop" AutomationProperties.AutomationId="HubPomoChipStop" AutomationProperties.Name="Pomodoro стоп" Style="{StaticResource Chip}" Click="HubPomoChip_Click" PreviewMouseLeftButtonDown="HubStop_Down" PreviewMouseLeftButtonUp="HubStop_Up" MouseLeave="HubStop_Up" ToolTip="Удерживайте, чтобы остановить" Tag="stop" Content="Стоп" Visibility="Collapsed" />
                         </StackPanel>
                     </Grid>
                 </Border>

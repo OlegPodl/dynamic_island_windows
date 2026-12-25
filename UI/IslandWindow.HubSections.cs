@@ -50,13 +50,14 @@ public partial class IslandWindow
         var now = DateTime.UtcNow;
         foreach (var r in items.Take(HubListRows))
         {
-            var row = new Grid { Margin = new Thickness(0, 2, 0, 2), Height = 30 };
+            var row = new Grid { Margin = new Thickness(0, 2, 0, 2), Height = NotifRowHeight, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(HubLine(HubSections.NotifTitle(r.AppName, r.Title), 12, 1, FontWeights.SemiBold));
             if (r.Body.Length > 0) text.Children.Add(HubLine(r.Body, 11, 0.7));
             row.Children.Add(text);
+            row.MouseLeftButtonUp += (_, e) => { e.Handled = true; ToggleNotifRow(row, text); };
             var age = HubLine(NotificationHistory.Age(r.AtUtc, now), 11, 0.5);
             age.Margin = new Thickness(8, 0, 0, 0);
             age.VerticalAlignment = VerticalAlignment.Center;
@@ -101,7 +102,10 @@ public partial class IslandWindow
             switch (tag)
             {
                 case "pause": if (p.State == PomodoroState.Running) p.Pause(); else p.Resume(); break;
-                case "stop": p.Cancel(); break;
+                case "stop":
+                    if (!_stopHold.ClickShouldCommit()) return; // клик мышью без удержания не останавливает
+                    p.Cancel();
+                    break;
                 default:
                     int work = tag == "focus" ? _settings?.PomodoroWorkMinutes ?? PomodoroLimits.DefaultWorkMinutes : int.Parse(tag);
                     p.Configure(PomodoroLimits.ToSpan(work), PomodoroLimits.ToSpan(_settings?.PomodoroBreakMinutes ?? PomodoroLimits.DefaultBreakMinutes));
@@ -121,6 +125,7 @@ public partial class IslandWindow
         var v = HubSections.PomodoroRow(p.State, p.Phase, p.Remaining);
         HubPomoRowText.Text = v.Text;
         var idle = p.State == PomodoroState.Idle;
+        if (_pomoRowIdle != idle) { _pomoRowIdle = idle; AnimatePomoRowSwap(idle); } // анимация только при смене состояния, не на тике
         foreach (var b in new[] { HubPomoChip1, HubPomoChip2, HubPomoChip3 }) b.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
         HubPomoChipPause.Visibility = HubPomoChipStop.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
         HubPomoChipPause.Content = v.PauseLabel;
