@@ -17,6 +17,7 @@ public partial class App : Application
     private NotificationService? _notifications;
     /// <summary>Коды 2FA из уведомлений; экран берёт Current/Offered и зовёт Copy(hwnd).</summary>
     public OtpService? Otp { get; private set; }
+    public NotificationHistory? NotificationLog { get; private set; }
     private LocalApiServer? _api;
     private ClaudeStatusService? _claude;
     private AudioOutputService? _audio;
@@ -120,6 +121,8 @@ public partial class App : Application
         _notifications = new NotificationService(Queue, () => Settings.ShowSystemNotifications);
         Otp = new OtpService(Dispatcher, () => Settings.OfferOtpCodes);
         _notifications.Otp = Otp;
+        NotificationLog = new NotificationHistory();
+        _notifications.History = NotificationLog;
         _notifications.IsAppMuted = id => NotificationPolicy.IsMuted(id, Settings.MutedNotificationApps);
         _notifications.AppSeen = (id, name) => Dispatcher.BeginInvoke(new Action(() =>
         {

@@ -1,0 +1,86 @@
+using System;
+using System.Linq;
+using DynamicIsland.Core;
+using Xunit;
+
+namespace DynamicIsland.Tests;
+
+public class NotificationHistoryTests
+{
+    [Fact]
+    public void NewestFirst_AndCapped()
+    {
+        var h = new NotificationHistory();
+        for (int i = 0; i < NotificationHistory.Capacity + 5; i++) h.Add("App", "t" + i, "b");
+        var s = h.Snapshot();
+        Assert.Equal(NotificationHistory.Capacity, s.Count);
+        Assert.Equal("t" + (NotificationHistory.Capacity + 4), s[0].Title);
+        Assert.Equal("t5", s[^1].Title);
+    }
+
+    [Fact]
+    public void OtpCodeIsMasked_InTitleAndBody_NoDigitsLeft()
+    {
+        var h = new NotificationHistory();
+        h.Add("Банк", "Код 123456", "Ваш код подтверждения: 482 913. Никому не сообщайте.");
+        var r = h.Snapshot().Single();
+        Assert.DoesNotContain(r.Title, char.IsDigit);
+        Assert.DoesNotContain(r.Body, char.IsDigit);
+        Assert.Contains("\u2022\u2022\u2022", r.Body);
+        Assert.Contains("Никому не сообщайте", r.Body);
+    }
+
+    [Fact]
+    public void OrdinaryNotification_KeepsDigits()
+    {
+        var h = new NotificationHistory();
+        h.Add("Почта", "Счёт 2024", "Заказ 15 отправлен в 12:30");
+        var r = h.Snapshot().Single();
+        Assert.Equal("Счёт 2024", r.Title);
+        Assert.Contains("15", r.Body);
+    }
+
+    [Fact]
+    public void LongTexts_AreTrimmed_AndControlsRemoved()
+    {
+        var h = new NotificationHistory();
+        h.Add("A\u0007pp", new string('x', 500), new string('y', 900) + "\u202e");
+        var r = h.Snapshot().Single();
+        Assert.True(r.Title.Length <= NotificationHistory.MaxTitle);
+        Assert.True(r.Body.Length <= NotificationHistory.MaxBody);
+        Assert.DoesNotContain(r.AppName, c => char.IsControl(c));
+        Assert.DoesNotContain(r.Body, c => c == '\u202e');
+    }
+
+    [Fact]
+    public void Empty_NotStored()
+    {
+        var h = new NotificationHistory();
+        h.Add("App", "  ", null);
+        Assert.Equal(0, h.Count);
+    }
+
+    [Fact]
+    public void Changed_FiresOnAddAndClear()
+    {
+        var h = new NotificationHistory(); int n = 0;
+        h.Changed += () => n++;
+        h.Add("A", "t", "b"); h.Clear();
+        Assert.Equal(2, n);
+        Assert.Equal(0, h.Count);
+    }
+
+    [Theory]
+    [InlineData(0, "сейчас")]
+    [InlineData(59, "сейчас")]
+    [InlineData(60, "1 мин")]
+    [InlineData(3599, "59 мин")]
+    [InlineData(3600, "1 ч")]
+    [InlineData(86399, "23 ч")]
+    [InlineData(86400, "вчера")]
+    public void Age_Boundaries(int seconds, string expected)
+    {
+        var now = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(expected, NotificationHistory.Age(now.AddSeconds(-seconds), now));
+    }
+}
