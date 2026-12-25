@@ -176,6 +176,7 @@ public partial class App : Application
         _island.AttachClip(_clipboard);
         _island.AttachHud(_hud);
         _island.AttachOtp(Otp!);
+        StartRequested += () => _island.OpenStart(Start);
         _island.AttachHistory(NotificationLog!);
         _lockKeys = new LockKeysService(Dispatcher);
         _lockKeys.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.LockKeysHudEnabled);
