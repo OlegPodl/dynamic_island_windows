@@ -74,9 +74,13 @@ public partial class IslandWindow
 
     // ---------- буфер обмена ----------
 
+    private bool ShowHubClipText => _settings?.ShowHubClipText != false;
+
     private void RenderHubClip()
     {
         HubClipList.Children.Clear();
+        HubClipList.Visibility = ShowHubClipText ? Visibility.Visible : Visibility.Collapsed;
+        if (!ShowHubClipText) return; // выключено — в хабе только счётчик, текст не читается ни в одной строке
         var items = _clip?.Items ?? Array.Empty<ClipEntry>();
         foreach (var it in items.Take(HubListRows))
             HubClipList.Children.Add(HubLine(it.Preview, 12, 0.85));

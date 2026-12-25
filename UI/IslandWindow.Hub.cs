@@ -43,7 +43,8 @@ public partial class IslandWindow
     /// <summary>Размер хаба: с широкой плиткой плеера, когда слот A занят PiP, а музыка играет (она на главной странице).</summary>
     private Size HubSize() =>
         new(HubBaseSize.Width, HubBaseSize.Height
-            + (_hubPager.Page == 0 && HubWideTile.Visibility == Visibility.Visible ? HubWideRowHeight : 0));
+            + (_hubPager.Page == 0 && HubWideTile.Visibility == Visibility.Visible ? HubWideRowHeight : 0)
+            - (_hubPager.Page == 0 ? HubSections.ClipTextShrink(ShowHubClipText) : 0));
 
     // ---------- страницы хаба ----------
 

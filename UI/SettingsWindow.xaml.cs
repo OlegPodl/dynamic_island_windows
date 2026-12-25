@@ -73,6 +73,7 @@ public partial class SettingsWindow : Window
         LayoutHudBox.IsChecked = settings.KeyboardLayoutHudEnabled;
         NetworkBox.IsChecked = settings.ShowNetworkAlerts;
         ClipboardBox.IsChecked = settings.ClipboardHistoryEnabled;
+        HubClipTextBox.IsChecked = settings.ShowHubClipText;
         ClipSizeSlider.Value = Math.Clamp(settings.ClipboardHistorySize, 5, 50);
         ClipSizeValue.Text = ((int)ClipSizeSlider.Value).ToString();
         HoverDelaySlider.Value = HoverDelay.Clamp(settings.HoverDelayMs);
@@ -304,6 +305,13 @@ public partial class SettingsWindow : Window
         _settings.ClipboardHistoryEnabled = ClipboardBox.IsChecked == true;
         try { ((App)Application.Current).ClipHistory?.SetEnabled(_settings.ClipboardHistoryEnabled); }
         catch (Exception ex) { Log.Write($"clipboard toggle failed: {ex.GetType().Name}"); }
+    }
+
+    private void HubClipText_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.ShowHubClipText = HubClipTextBox.IsChecked == true;
+        _apply();
     }
 
     private void HoverDelay_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)

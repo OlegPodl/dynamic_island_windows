@@ -46,6 +46,9 @@ public sealed class AppSettings
     /// <summary>История буфера обмена в пилюле: только текст, только в памяти. Выключено — буфер не читается вообще.</summary>
     public bool ClipboardHistoryEnabled { get; set; } = true;
 
+    /// <summary>Показывать в хабе последние записи буфера текстом. Выкл — только счётчик (текст не виден «через плечо» и в демонстрации экрана).</summary>
+    public bool ShowHubClipText { get; set; } = true;
+
     /// <summary>Сколько последних копий помнить (1..50).</summary>
     public int ClipboardHistorySize { get; set; } = 10;
 
