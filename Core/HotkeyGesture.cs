@@ -40,6 +40,11 @@ public sealed record HotkeyGesture(HotkeyModifiers Modifiers, int VirtualKey)
 
     public const string StartDefaultText = "Win+Alt+S";
 
+    /// <summary>Переключатель окон: Win+Alt+A (замер RegisterHotKey: свободно; Win+Alt+W/F/Tab заняты).</summary>
+    public static readonly HotkeyGesture SwitcherDefault = new(HotkeyModifiers.Win | HotkeyModifiers.Alt, 'A');
+
+    public const string SwitcherDefaultText = "Win+Alt+A";
+
     /// <summary>Плеер без хаба: предлагаемые сочетания. По умолчанию выключены (стрелки на Win11 заняты Windows, пробел — PowerToys) — пользователь назначает сам.</summary>
     public static readonly HotkeyGesture PlayPauseDefault = new(HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x20);
     public static readonly HotkeyGesture NextTrackDefault = new(HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x27);

@@ -67,7 +67,7 @@ public class Tv85uiTests
         Assert.Contains("_textHotkey.Pressed += () => _island?.StartScreenText();", a);
         Assert.Contains("_textHotkey.Set(HotkeyGesture.Parse(Settings.ScreenTextHotkey));", a);
         Assert.Contains("_textHotkey?.Dispose();", a);
-        Assert.Contains("public void SuspendHotkey() { _hotkey?.Suspend(); _textHotkey?.Suspend(); _micHotkey?.Suspend(); _playHotkey?.Suspend(); _nextHotkey?.Suspend(); _prevHotkey?.Suspend(); _startHotkey?.Suspend(); }", a);
+        Assert.Contains("public void SuspendHotkey() { _hotkey?.Suspend(); _textHotkey?.Suspend(); _micHotkey?.Suspend(); _playHotkey?.Suspend(); _nextHotkey?.Suspend(); _prevHotkey?.Suspend(); _startHotkey?.Suspend(); _switcherHotkey?.Suspend(); }", a);
         var g = Src("Services", "GlobalHotkey.cs");
         Assert.Contains("wParam.ToInt32() == _id", g);
         Assert.Contains("RegisterHotKey(_hwnd, _id,", g);
