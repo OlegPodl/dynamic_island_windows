@@ -160,6 +160,7 @@ public partial class App : Application
         _clipboard.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.ClipboardHistoryEnabled);
         _island.AttachClip(_clipboard);
         _island.AttachHud(_hud);
+        _island.AttachOtp(Otp!);
         _lockKeys = new LockKeysService(Dispatcher);
         _lockKeys.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.LockKeysHudEnabled);
         _island.AttachLockKeys(_lockKeys);

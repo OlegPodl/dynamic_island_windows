@@ -53,6 +53,7 @@ public partial class SettingsWindow : Window
         CalmMotionBox.IsChecked = settings.CalmMotion;
         AutoStartBox.IsChecked = settings.AutoStart;
         SystemNotifBox.IsChecked = settings.ShowSystemNotifications;
+        OfferOtpBox.IsChecked = settings.OfferOtpCodes;
         QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
         OverBrowserBox.IsChecked = settings.ShowOverBrowserFullscreen;
         OverBrowserBox.IsEnabled = settings.QuietDuringFullscreen;
@@ -194,6 +195,12 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.ShowSystemNotifications = SystemNotifBox.IsChecked == true;
+    }
+
+    private void OfferOtp_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.OfferOtpCodes = OfferOtpBox.IsChecked == true;
     }
 
     private void PowerAlerts_Changed(object sender, RoutedEventArgs e)

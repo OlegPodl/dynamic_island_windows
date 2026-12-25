@@ -65,12 +65,18 @@ public partial class IslandWindow
 
     internal const string LayoutGlyph = ""; // Keyboard (Segoe Fluent Icons)
 
-    private void ShowHudCore(HudKind? kind, string title, string body, string glyph, double fill, bool bar)
+    private void ShowHudCore(HudKind? kind, string title, string body, string glyph, double fill, bool bar, TimeSpan? duration = null, bool takeOver = false)
     {
         if (Dormant) return;
         bool update = _hudActive && _state == IslandState.Notification;
         // Не перебиваем уведомление и раскрытую пилюлю (наведение, плеер): HUD — только поверх свёрнутой
-        if (!update && (_state != IslandState.Compact || _hovered)) return;
+        if (takeOver)
+        {
+            // кнопка кода 2FA: поверх свёрнутой пилюли и поверх уже показанного уведомления, но не поверх раскрытой
+            if (_state is not (IslandState.Compact or IslandState.Notification) || (_state == IslandState.Compact && _hovered)) return;
+            if (!update && _state == IslandState.Notification) _notifTimer.Stop();
+        }
+        else if (!update && (_state != IslandState.Compact || _hovered)) return;
 
         _hudKind = kind;
         NotifApp.Visibility = Visibility.Collapsed;
@@ -94,12 +100,13 @@ public partial class IslandWindow
             AnimateTo(NotifSize);
         }
         _notifTimer.Stop();
-        _notifTimer.Interval = HudView.Duration;
+        _notifTimer.Interval = duration ?? HudView.Duration;
         _notifTimer.Start();
     }
 
     private void ResetHud()
     {
+        ResetOtp();
         if (!_hudActive) return;
         _hudActive = false;
         HudBar.Visibility = Visibility.Collapsed;

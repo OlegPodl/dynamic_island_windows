@@ -1001,7 +1001,7 @@ public partial class IslandWindow : Window
 
     private void Pill_Click(object sender, MouseButtonEventArgs e)
     {
-        if (TryHudClick()) return;
+        if (TryOtpClick() || TryHudClick()) return;
         if (_state == IslandState.Notification && _current != null)
         {
             var item = _current;
@@ -1196,6 +1196,8 @@ public partial class IslandWindow : Window
 
         if (ShowNext())
             return;
+
+        if (ShowPendingOtp()) return; // после самого уведомления — кнопка «Копировать код»
 
         if (AutoActive && !_userHidden)
         {
