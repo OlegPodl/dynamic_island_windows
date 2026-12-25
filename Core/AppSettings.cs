@@ -119,6 +119,12 @@ public sealed class AppSettings
     /// <summary>Расстановка плиток хаба по местам (HubTileLayout); null — как по умолчанию.</summary>
     public string[]? HubTileOrder { get; set; }
 
+    /// <summary>
+    /// Расстановка плиток по ячейкам: 4 главной + 15 страницы инструментов (5×3), пустая ячейка — "" или null.
+    /// Новый формат; null — читается старый HubTileOrder (миграция без потерь) или раскладка по умолчанию.
+    /// </summary>
+    public string?[]? HubTileCells { get; set; }
+
     private static readonly string FilePath = PathFor(BenchMode.IsOn);
 
     /// <summary>

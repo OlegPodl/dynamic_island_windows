@@ -27,7 +27,7 @@ public class Tv63Tests
     {
         var x = Src("UI", "IslandWindow.xaml");
         int row = x.IndexOf("<!-- Ряд инструментов -->", StringComparison.Ordinal);
-        int end = x.IndexOf("</UniformGrid>", row, StringComparison.Ordinal);
+        int end = x.IndexOf("<!-- Конец страницы инструментов -->", row, StringComparison.Ordinal);
         int tile = x.IndexOf("MouseLeftButtonUp=\"HubScreenshot_Click\"", row, StringComparison.Ordinal);
         Assert.True(tile > row && tile < end, "плитка в ряду инструментов хаба");
         Assert.Contains("AutomationProperties.AutomationId=\"HubScreenshotButton\"", x);

@@ -5,58 +5,96 @@ using System.Linq;
 namespace DynamicIsland.Core;
 
 /// <summary>
-/// Раскладка плиток хаба по страницам: 4 места на главной (справа от плеера) и 10 на странице инструментов.
-/// Раскладка — перестановка 14 плиток по местам; перестановка двух плиток меняет их местами. Плеер/PiP сюда не входят.
+/// Раскладка плиток хаба по ячейкам: 4 места на главной и 15 ячеек (5×3) на странице инструментов; плиток 14,
+/// остальные ячейки инструментов пустые — плитку можно ставить с пропусками. Плеер/PiP сюда не входят.
+/// Старый формат (список из 14 id по порядку) читается без потерь: первые 4 — главная, следующие 10 — первые ячейки инструментов.
 /// </summary>
 public sealed class HubTileLayout
 {
     public const int MainSlots = 4;
     public const int ToolSlots = 10;
     public const int Total = MainSlots + ToolSlots;
+    public const int ToolCells = 15, ToolColumns = 5;
+    public const int CellCount = MainSlots + ToolCells;
 
     /// <summary>Порядок по умолчанию: главная — часы, буфер, монитор, Claude; инструменты как раньше.</summary>
     public static readonly string[] DefaultOrder =
     {
         "clock", "clip", "load", "claude",
-        "pomo", "commands", "bell", "audio", "bt", "screenshot", "shelf", "picker", "screentext", "settings",
+        "pomo", "commands", "bell", "audio", "screenshot", "shelf", "picker", "screentext", "settings", "bt", // «bt» (нет устройства — скрыта) последней: пропуск не оставляет дыры посреди страницы
     };
 
-    private readonly string[] _order;
+    private readonly string?[] _cells;
 
-    public HubTileLayout() => _order = (string[])DefaultOrder.Clone();
+    public HubTileLayout() => _cells = FromOrder(DefaultOrder);
 
-    private HubTileLayout(string[] order) => _order = order;
+    private HubTileLayout(string?[] cells) => _cells = cells;
 
-    /// <summary>Из сохранённого списка. null, неполный, с дублями или неизвестными id — раскладка по умолчанию.</summary>
+    private static string?[] FromOrder(IReadOnlyList<string> order)
+    {
+        var cells = new string?[CellCount];
+        for (int i = 0; i < order.Count; i++) cells[i] = order[i]; // 14 id подряд: 4 главной + 10 первых ячеек инструментов
+        return cells;
+    }
+
+    /// <summary>Из старого сохранённого списка. null, неполный, с дублями или неизвестными id — раскладка по умолчанию.</summary>
     public static HubTileLayout From(IEnumerable<string>? saved)
     {
         var list = saved?.ToArray();
         if (list == null || list.Length != Total) return new HubTileLayout();
         if (list.Any(id => id == null) || list.Distinct().Count() != Total) return new HubTileLayout();
         if (!list.All(id => DefaultOrder.Contains(id))) return new HubTileLayout();
+        return new HubTileLayout(FromOrder(list));
+    }
+
+    /// <summary>Из сохранённых ячеек (пустая — null или ""). Неверная длина, дубли, неизвестные id, потерянная плитка — по умолчанию.</summary>
+    public static HubTileLayout FromCells(IEnumerable<string?>? saved)
+    {
+        var list = saved?.Select(c => string.IsNullOrEmpty(c) ? null : c).ToArray();
+        if (list == null || list.Length != CellCount) return new HubTileLayout();
+        var ids = list.Where(c => c != null).Select(c => c!).ToList();
+        if (ids.Count != Total || ids.Distinct().Count() != Total || !ids.All(id => DefaultOrder.Contains(id))) return new HubTileLayout();
         return new HubTileLayout(list);
     }
 
-    public IReadOnlyList<string> Order => _order;
+    /// <summary>Все ячейки: 0..3 главная, дальше инструменты по строкам; null — пусто.</summary>
+    public IReadOnlyList<string?> Cells => _cells;
 
-    /// <summary>Плитки страницы по местам: 0 — главная, 1 — инструменты.</summary>
+    /// <summary>Плитки по порядку ячеек, без пустых (14 штук).</summary>
+    public IReadOnlyList<string> Order => _cells.Where(c => c != null).Select(c => c!).ToArray();
+
+    /// <summary>Плитки страницы по ячейкам: 0 — главная, 1 — инструменты (пустые пропущены).</summary>
     public IEnumerable<string> Page(int page) =>
-        page == 0 ? _order.Take(MainSlots) : _order.Skip(MainSlots);
+        (page == 0 ? _cells.Take(MainSlots) : _cells.Skip(MainSlots)).Where(c => c != null).Select(c => c!);
 
-    public int SlotOf(string id) => Array.IndexOf(_order, id);
+    /// <summary>Ячейки страницы инструментов с пустыми (15).</summary>
+    public IReadOnlyList<string?> ToolPage => _cells.Skip(MainSlots).ToArray();
+
+    public int CellOf(string id) => Array.IndexOf(_cells, id);
 
     public int PageOf(string id)
     {
-        int s = SlotOf(id);
+        int s = CellOf(id);
         return s < 0 ? -1 : s < MainSlots ? 0 : 1;
     }
 
     /// <summary>Поменять две плитки местами; false — одна из них неизвестна или это одна и та же плитка.</summary>
     public bool Swap(string a, string b)
     {
-        int i = SlotOf(a), j = SlotOf(b);
+        int i = CellOf(a), j = CellOf(b);
         if (i < 0 || j < 0 || i == j) return false;
-        (_order[i], _order[j]) = (_order[j], _order[i]);
+        (_cells[i], _cells[j]) = (_cells[j], _cells[i]);
+        return true;
+    }
+
+    /// <summary>Поставить плитку в пустую ячейку страницы инструментов (индекс 0..14); false — плитка неизвестна, ячейка занята или не пуста.</summary>
+    public bool MoveToTool(string id, int toolCell)
+    {
+        if (toolCell < 0 || toolCell >= ToolCells) return false;
+        int from = CellOf(id), to = MainSlots + toolCell;
+        if (from < 0 || from == to || _cells[to] != null) return false;
+        _cells[to] = id;
+        _cells[from] = null;
         return true;
     }
 
@@ -75,5 +113,5 @@ public sealed class HubTileLayout
         return cells;
     }
 
-    public bool IsDefault => _order.SequenceEqual(DefaultOrder);
+    public bool IsDefault => _cells.SequenceEqual(new HubTileLayout()._cells);
 }

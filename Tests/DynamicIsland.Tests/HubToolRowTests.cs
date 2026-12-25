@@ -17,7 +17,7 @@ public class HubToolRowTests
     {
         var x = File.ReadAllText(Path.Combine(Root(), "UI", "IslandWindow.xaml"));
         int s = x.IndexOf("<!-- Ряд инструментов -->", StringComparison.Ordinal);
-        int e = x.IndexOf("</UniformGrid>", s, StringComparison.Ordinal);
+        int e = x.IndexOf("<!-- Конец страницы инструментов -->", s, StringComparison.Ordinal);
         return x[s..e];
     }
 

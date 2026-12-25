@@ -46,8 +46,8 @@ public partial class IslandWindow
     private void LoadTileLayout(AppSettings s)
     {
         _settings = s;
-        var layout = HubTileLayout.From(s.HubTileOrder);
-        if (layout.Order.SequenceEqual(_tileLayout.Order)) return;
+        var layout = s.HubTileCells != null ? HubTileLayout.FromCells(s.HubTileCells) : HubTileLayout.From(s.HubTileOrder);
+        if (layout.Cells.SequenceEqual(_tileLayout.Cells)) return;
         _tileLayout = layout;
         ApplyTileLayout();
     }
@@ -60,8 +60,17 @@ public partial class IslandWindow
 
         foreach (var id in _tileLayout.Page(0).Where(i => !IsFixedSection(i)))
             HubMainPage.Children.Add(TileById[id]);
-        foreach (var id in _tileLayout.Page(1).Where(i => !IsFixedSection(i)))
-            HubToolsPage.Children.Add(TileById[id]);
+        // страница инструментов — сетка 5×3: плитка в своей ячейке, пустые и скрытые (нет устройства) ячейки остаются на месте
+        var tools = _tileLayout.ToolPage;
+        for (int i = 0; i < tools.Count; i++)
+        {
+            var id = tools[i];
+            if (id == null || IsFixedSection(id)) continue;
+            var el = TileById[id];
+            Grid.SetRow(el, i / HubTileLayout.ToolColumns);
+            Grid.SetColumn(el, i % HubTileLayout.ToolColumns);
+            HubToolsPage.Children.Add(el);
+        }
         ReflowMainTiles();
     }
 
@@ -113,7 +122,8 @@ public partial class IslandWindow
         HubEditOverlay.Visibility = Visibility.Collapsed;
         if (_layoutDirty && _settings != null)
         {
-            _settings.HubTileOrder = _tileLayout.IsDefault ? null : _tileLayout.Order.ToArray();
+            _settings.HubTileCells = _tileLayout.IsDefault ? null : _tileLayout.Cells.Select(c => c ?? "").ToArray();
+            _settings.HubTileOrder = null; // старый формат заменён ячейками
             _settings.Save();
         }
         _layoutDirty = false;
@@ -129,7 +139,18 @@ public partial class IslandWindow
         if (!_hubEdit) return;
         e.Handled = true;
         var id = TileIdOf(e.OriginalSource as DependencyObject);
-        if (id == null) return; // плеер, PiP, пустое место — не двигаются
+        if (id == null)
+        {
+            // плеер, PiP, пустое место — не двигаются; но пустая ячейка страницы инструментов принимает удержанную плитку
+            if (_heldTile != null && _hubPager.Page == 1 && sender == HubToolsPage && _tileLayout.MoveToTool(_heldTile, ToolCellAt(e.GetPosition(HubToolsPage))))
+            {
+                _layoutDirty = true;
+                _heldTile = null;
+                ApplyTileLayout();
+                RefreshHubEdit();
+            }
+            return;
+        }
         if (_heldTile == null) _heldTile = id;
         else if (_heldTile == id) _heldTile = null;
         else
@@ -142,6 +163,14 @@ public partial class IslandWindow
             _heldTile = null;
         }
         RefreshHubEdit();
+    }
+
+    /// <summary>Индекс ячейки страницы инструментов под точкой (5×3); -1 — вне сетки.</summary>
+    private int ToolCellAt(Point p)
+    {
+        double w = HubToolsPage.ActualWidth, h = HubToolsPage.ActualHeight;
+        if (w <= 0 || h <= 0 || p.X < 0 || p.Y < 0 || p.X >= w || p.Y >= h) return -1;
+        return (int)(p.Y / (h / 3)) * HubTileLayout.ToolColumns + (int)(p.X / (w / HubTileLayout.ToolColumns));
     }
 
     private string? TileIdOf(DependencyObject? d)
@@ -161,8 +190,8 @@ public partial class IslandWindow
     {
         if (!_hubEdit) return;
         HubEditHint.Text = _heldTile == null
-            ? "Тапните плитку, затем другую"
-            : "Теперь тапните другую плитку";
+            ? "Тапните плитку, затем другую или пустое место"
+            : "Теперь тапните другую плитку или пустую ячейку";
         HubEditOverlay.Children.Clear();
         HubLayer.UpdateLayout();
         var c = (Resources["IslandText"] as SolidColorBrush)?.Color ?? Colors.White;
@@ -186,6 +215,27 @@ public partial class IslandWindow
             Canvas.SetLeft(r, pt.X);
             Canvas.SetTop(r, pt.Y);
             HubEditOverlay.Children.Add(r);
+        }
+
+        // удержана плитка — пустые ячейки инструментов показываем как места, куда её можно поставить
+        if (_hubPager.Page == 1 && _heldTile != null && HubToolsPage.ActualWidth > 0)
+        {
+            double cw = HubToolsPage.ActualWidth / HubTileLayout.ToolColumns, ch = HubToolsPage.ActualHeight / 3;
+            var origin = HubToolsPage.TranslatePoint(new Point(0, 0), HubEditOverlay);
+            var cells = _tileLayout.ToolPage;
+            for (int i = 0; i < cells.Count; i++)
+            {
+                if (cells[i] != null) continue;
+                var slot = new Rectangle
+                {
+                    Width = cw - 8, Height = ch - 8, RadiusX = 14, RadiusY = 14, StrokeThickness = 1.5,
+                    Stroke = new SolidColorBrush(Color.FromArgb(120, c.R, c.G, c.B)),
+                    StrokeDashArray = new DoubleCollection { 2, 4 },
+                };
+                Canvas.SetLeft(slot, origin.X + (i % HubTileLayout.ToolColumns) * cw + 4);
+                Canvas.SetTop(slot, origin.Y + (i / HubTileLayout.ToolColumns) * ch + 4);
+                HubEditOverlay.Children.Add(slot);
+            }
         }
     }
 }

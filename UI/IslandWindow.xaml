@@ -448,7 +448,11 @@
 
                 <!-- Страница 2: инструменты, 5 в ряд -->
                 <!-- Ряд инструментов -->
-                <UniformGrid x:Name="HubToolsPage" Rows="2" Columns="5" Height="200" VerticalAlignment="Top" Visibility="Collapsed">
+                <Grid x:Name="HubToolsPage" Height="300" VerticalAlignment="Top" Visibility="Collapsed" Background="Transparent">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="*" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <Border x:Name="HubPomoTile" Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubPomo_Click"
                             AutomationProperties.AutomationId="HubPomodoroButton" AutomationProperties.Name="Pomodoro">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -526,7 +530,8 @@
                             <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock Text="Настройки" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
                         </StackPanel>
                     </Border>
-                </UniformGrid>
+                <!-- Конец страницы инструментов -->
+                </Grid>
 
                 <!-- Режим правки: пунктир поверх плиток (создаётся в коде, только пока режим включён) -->
                 <Canvas x:Name="HubEditOverlay" IsHitTestVisible="False" Visibility="Collapsed" />

@@ -20,7 +20,7 @@ public class Tv94Tests
         Assert.Equal(new[] { "clock", "clip", "load", "claude" }, l.Page(0));
         Assert.Equal(10, l.Page(1).Count());
         Assert.Equal("pomo", l.Page(1).First());
-        Assert.Equal("settings", l.Page(1).Last());
+        Assert.Equal("bt", l.Page(1).Last());
         Assert.True(l.IsDefault);
         Assert.Equal(HubTileLayout.Total, l.Order.Distinct().Count());
     }

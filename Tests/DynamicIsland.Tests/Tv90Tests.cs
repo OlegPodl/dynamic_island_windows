@@ -78,21 +78,21 @@ public class Tv90Tests
     }
 
     [Fact]
-    public void ToolsLiveOnSecondPage_TwoRowsOfFive_SameHubHeight()
+    public void ToolsLiveOnSecondPage_ThreeRowsOfFive_SameHubHeight()
     {
         var x = Xaml();
-        var main = Between(x, "<Grid x:Name=\"HubMainPage\"", "<UniformGrid x:Name=\"HubToolsPage\"");
+        var main = Between(x, "<Grid x:Name=\"HubMainPage\"", "<Grid x:Name=\"HubToolsPage\"");
         Assert.DoesNotContain("ToolTile", main);
         Assert.Contains("x:Name=\"HubSlotA\"", main);
         Assert.Contains("x:Name=\"HubWideTile\"", main);
 
-        var toolsTag = Between(x, "<UniformGrid x:Name=\"HubToolsPage\"", ">");
-        Assert.Equal(2, Attr(toolsTag, "Rows"));
-        Assert.Equal(5, Attr(toolsTag, "Columns"));
+        var toolsTag = Between(x, "<Grid x:Name=\"HubToolsPage\"", ">");
+        Assert.Equal(3, Regex.Matches(Between(x, "<Grid x:Name=\"HubToolsPage\"", "</Grid.RowDefinitions>"), "<RowDefinition Height=\"\\*\" />").Count);
+        Assert.Equal(5, Regex.Matches(Between(x, "<Grid x:Name=\"HubToolsPage\"", "</Grid.ColumnDefinitions>"), "<ColumnDefinition Width=\"\\*\" />").Count);
         Assert.Contains("Visibility=\"Collapsed\"", toolsTag);
 
         // вертикальный хаб (TV-132): шапка, плеер/уведомления, Pomodoro, буфер, плитки + 32 (листание) = 492; подэкраны (PanelSize) не ниже
-        Assert.Equal(200, Attr(toolsTag, "Height"));
+        Assert.Equal(300, Attr(toolsTag, "Height"));
         Assert.Contains("<RowDefinition Height=\"*\" /><RowDefinition Height=\"32\" />", x);
         Assert.Contains("new(548, 492)", Src("UI", "IslandWindow.xaml.cs"));
     }
