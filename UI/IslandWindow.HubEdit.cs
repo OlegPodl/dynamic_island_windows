@@ -20,6 +20,7 @@ public partial class IslandWindow
     private static bool IsFixedSection(string id) => id is "clock" or "clip";
 
     private HubTileLayout _tileLayout = new();
+    private bool _tilesApplied;
     private AppSettings? _settings;
     private bool _hubEdit;
     private bool _layoutDirty;
@@ -47,7 +48,8 @@ public partial class IslandWindow
     {
         _settings = s;
         var layout = s.HubTileCells != null ? HubTileLayout.FromCells(s.HubTileCells) : HubTileLayout.From(s.HubTileOrder);
-        if (layout.Cells.SequenceEqual(_tileLayout.Cells)) return;
+        if (_tilesApplied && layout.Cells.SequenceEqual(_tileLayout.Cells)) return; // первый раз раскладываем всегда: в XAML плитки без строки/столбца
+        _tilesApplied = true;
         _tileLayout = layout;
         ApplyTileLayout();
     }

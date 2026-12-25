@@ -240,3 +240,16 @@ public class Tv134DepthTests
         Assert.Contains("DepthTransition(_currentLayer, target);\n        _currentLayer = target;", Src("UI", "IslandWindow.xaml.cs"));
     }
 }
+
+public class Tv133FirstLayoutTests
+{
+    private static string Here([System.Runtime.CompilerServices.CallerFilePath] string p = "") => p;
+
+    [Fact]
+    public void FirstLoad_AlwaysAppliesLayout_EvenForDefault()
+    {
+        var s = System.IO.File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Here())!, "..", "..", "UI", "IslandWindow.HubEdit.cs"))).Replace("\r\n", "\n");
+        Assert.Contains("if (_tilesApplied && layout.Cells.SequenceEqual(_tileLayout.Cells)) return;", s);
+        Assert.Contains("_tilesApplied = true;\n        _tileLayout = layout;", s);
+    }
+}
