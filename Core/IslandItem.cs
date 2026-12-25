@@ -28,6 +28,9 @@ public sealed class IslandItem
     /// <summary>Символ из Segoe Fluent Icons, если картинки нет.</summary>
     public string? Glyph { get; init; }
 
+    /// <summary>Завершение чего-либо (конец фазы Pomodoro): значок разово «выпрыгивает» и вспыхивает подсветкой.</summary>
+    public bool Celebrate { get; init; }
+
     /// <summary>Путь, URI или команда, которая откроется по клику.</summary>
     public string? LaunchTarget { get; init; }
 

@@ -199,7 +199,7 @@ public partial class App : Application
             try
             {
                 var (title, body) = PomodoroView.CompletedText(phase);
-                Queue.Enqueue(new IslandItem { AppName = "Pomodoro", Title = title, Body = body, Glyph = "" });
+                Queue.Enqueue(new IslandItem { AppName = "Pomodoro", Title = title, Body = body, Glyph = "\uE73E", Celebrate = true });
             }
             catch (Exception ex) { Log.Write($"pomodoro completed failed: {ex.Message}"); }
         }));

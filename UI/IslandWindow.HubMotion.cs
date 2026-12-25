@@ -85,6 +85,34 @@ public partial class IslandWindow
         scale.ScaleX = 0;
     }
 
+    // ---------- 7. завершение: галочка «выпрыгивает» и вспыхивает подсветкой (один раз) ----------
+
+    private static readonly Color BoxRest = Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF);
+
+    /// <summary>Любой показ уведомления сбрасывает следы прошлой вспышки; для завершения запускает её заново.</summary>
+    private void PlayDoneMark(bool celebrate)
+    {
+        NotifGlyphScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        NotifGlyphScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        NotifGlyphScale.ScaleX = NotifGlyphScale.ScaleY = 1;
+        NotifBoxBrush.BeginAnimation(SolidColorBrush.ColorProperty, null);
+        NotifBoxBrush.Color = BoxRest;
+        if (!celebrate) return;
+        int ms = MotionPolicy.QuickMs(MotionPolicy.For(_calmMotion, SystemParameters.ClientAreaAnimation));
+        if (ms == 0) return; // без анимаций — просто галочка
+        var pop = new DoubleAnimation(0.4, 1, TimeSpan.FromMilliseconds(ms * 2))
+        {
+            EasingFunction = new BackEase { Amplitude = 0.6, EasingMode = EasingMode.EaseOut },
+        };
+        NotifGlyphScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+        NotifGlyphScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+        var accent = (TryFindResource("IslandAccent") as SolidColorBrush)?.Color ?? Colors.White;
+        NotifBoxBrush.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0xB0, accent.R, accent.G, accent.B), BoxRest, TimeSpan.FromMilliseconds(ms * 5))
+        {
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut },
+        });
+    }
+
     // ---------- 3. чипы 5/15/Фокус ↔ Пауза/Стоп: плавная подмена ----------
 
     private void AnimatePomoRowSwap(bool toIdle)

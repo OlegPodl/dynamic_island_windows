@@ -1176,6 +1176,7 @@ public partial class IslandWindow : Window
         NotifBody.Visibility = string.IsNullOrEmpty(item.Body) ? Visibility.Collapsed : Visibility.Visible;
         NotifIconBrush.ImageSource = item.Icon;
         NotifGlyph.Text = item.Icon == null ? item.Glyph ?? "" : "";
+        PlayDoneMark(item.Celebrate);
 
         if (wasShowingNotification)
             FadeIn(NotifLayer); // следующее уведомление подряд: просто перелистываем контент

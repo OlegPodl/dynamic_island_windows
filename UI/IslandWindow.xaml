@@ -792,11 +792,14 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <Border Width="46" Height="46" CornerRadius="12" Background="#26FFFFFF" VerticalAlignment="Center">
+                <Border Width="46" Height="46" CornerRadius="12" VerticalAlignment="Center">
+                    <Border.Background><SolidColorBrush x:Name="NotifBoxBrush" Color="#26FFFFFF" /></Border.Background>
                     <Grid>
                         <TextBlock x:Name="NotifGlyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                   FontSize="20"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                   FontSize="20" RenderTransformOrigin="0.5,0.5"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock.RenderTransform><ScaleTransform x:Name="NotifGlyphScale" /></TextBlock.RenderTransform>
+                        </TextBlock>
                         <Border CornerRadius="12">
                             <Border.Background>
                                 <ImageBrush x:Name="NotifIconBrush" Stretch="UniformToFill" />

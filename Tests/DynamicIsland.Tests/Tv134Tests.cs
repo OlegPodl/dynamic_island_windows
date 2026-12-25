@@ -1,6 +1,7 @@
 using System.IO;
 using System.Runtime.CompilerServices;
 using DynamicIsland.Core;
+using DynamicIsland.Services;
 using Xunit;
 
 namespace DynamicIsland.Tests;
@@ -92,5 +93,33 @@ public class Tv134Tests
         var s = Src("UI", "IslandWindow.HubSections.cs");
         Assert.Contains("if (_pomoRowIdle != idle) { _pomoRowIdle = idle; AnimatePomoRowSwap(idle); }", s);
         Assert.Contains("x:Name=\"HubPomoChips\"", Src("UI", "IslandWindow.xaml"));
+    }
+}
+
+public class Tv134DoneMarkTests
+{
+    private static string Here([CallerFilePath] string p = "") => p;
+    private static string Src(string dir, string file) =>
+        File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", dir, file)));
+
+    [Fact]
+    public void Pomodoro_Completion_IsCelebrated_WithCheckGlyph()
+    {
+        var a = Src(".", "App.xaml.cs");
+        Assert.Contains("Glyph = \"\\uE73E\", Celebrate = true", a);
+        Assert.False(new IslandItem().Celebrate);
+    }
+
+    [Fact]
+    public void DoneMark_RunsOnceAndResetsForEveryNotification()
+    {
+        var w = Src("UI", "IslandWindow.xaml.cs");
+        Assert.Contains("PlayDoneMark(item.Celebrate);", w);
+        var m = Src("UI", "IslandWindow.HubMotion.cs");
+        Assert.Contains("if (!celebrate) return;", m);
+        Assert.Contains("if (ms == 0) return;", m);
+        Assert.Contains("NotifBoxBrush.Color = BoxRest;", m);
+        Assert.DoesNotContain("RepeatBehavior", m); // одноразово, не по кругу
+        Assert.DoesNotContain("Forever", m);
     }
 }
