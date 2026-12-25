@@ -15,6 +15,8 @@ public partial class App : Application
     private TrayService? _tray;
     private MediaService? _media;
     private NotificationService? _notifications;
+    /// <summary>Коды 2FA из уведомлений; экран берёт Current/Offered и зовёт Copy(hwnd).</summary>
+    public OtpService? Otp { get; private set; }
     private LocalApiServer? _api;
     private ClaudeStatusService? _claude;
     private AudioOutputService? _audio;
@@ -115,6 +117,8 @@ public partial class App : Application
         _ = _media.StartAsync();
 
         _notifications = new NotificationService(Queue, () => Settings.ShowSystemNotifications);
+        Otp = new OtpService(Dispatcher, () => Settings.OfferOtpCodes);
+        _notifications.Otp = Otp;
         _notifications.IsAppMuted = id => NotificationPolicy.IsMuted(id, Settings.MutedNotificationApps);
         _notifications.AppSeen = (id, name) => Dispatcher.BeginInvoke(new Action(() =>
         {
@@ -413,6 +417,7 @@ public partial class App : Application
         _media?.Dispose();
         _audio?.Dispose();
         _notifications?.Dispose();
+        Otp?.Dispose();
         _api?.Dispose();
         if (_ownsMutex)
             _mutex?.ReleaseMutex();
