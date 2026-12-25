@@ -160,3 +160,16 @@ public class Tv134CoverMorphTests
         Assert.Contains("x:Name=\"CoverGhost\"", Src("UI", "IslandWindow.xaml"));
     }
 }
+
+public class Tv134HoldFillTests
+{
+    private static string Here([CallerFilePath] string p = "") => p;
+    [Fact]
+    public void HoldFill_ReplacesFrozenTemplateTransformBeforeAnimating()
+    {
+        // живая проверка поймала: ScaleTransform из шаблона заморожен, BeginAnimation по нему бросает InvalidOperationException
+        var m = File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "UI", "IslandWindow.HubMotion.cs")));
+        Assert.Contains("ScaleTransform { IsFrozen: false }", m);
+        Assert.Contains("fill.RenderTransform = t = new ScaleTransform(0, 1);", m);
+    }
+}

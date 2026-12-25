@@ -53,8 +53,14 @@ public partial class IslandWindow
 
     // ---------- 2. «Стоп» Pomodoro — удержание ----------
 
-    private ScaleTransform? HoldScale(Button b) =>
-        (b.Template.FindName("HoldFill", b) as FrameworkElement)?.RenderTransform as ScaleTransform;
+    /// <summary>Масштаб заполнения. Преобразование из шаблона заморожено (анимировать нельзя), поэтому подменяем своим.</summary>
+    private static ScaleTransform? HoldScale(Button b)
+    {
+        if (b.Template.FindName("HoldFill", b) is not FrameworkElement fill) return null;
+        if (fill.RenderTransform is not ScaleTransform { IsFrozen: false } t)
+            fill.RenderTransform = t = new ScaleTransform(0, 1);
+        return t;
+    }
 
     private void HubStop_Down(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
