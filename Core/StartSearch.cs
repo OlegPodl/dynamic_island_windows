@@ -78,17 +78,22 @@ public static class StartSearch
         return true;
     }
 
-    private static readonly string[] RunnableExt =
+    /// <summary>Только эти типы открываются из поиска напрямую: документы, картинки, звук, видео, текст. Всё остальное (программы, сценарии,
+    /// оснастки, справка, ClickOnce, образы дисков, документы с макросами…) показывается в проводнике: список «опасных» расширений
+    /// всегда неполон, поэтому разрешён короткий явный список, а не запрещён длинный.</summary>
+    private static readonly string[] SafeExt =
     {
-        ".exe", ".com", ".bat", ".cmd", ".scr", ".msi", ".msp", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".hta",
-        ".lnk", ".url", ".reg", ".jar", ".cpl", ".dll", ".appx", ".msix", ".appinstaller", ".application", ".gadget", ".pif", ".sct", ".inf",
+        ".txt", ".md", ".log", ".csv", ".json", ".xml", ".rtf", ".pdf", ".epub",
+        ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp",
+        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg", ".ico", ".heic", ".tif", ".tiff",
+        ".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".wma", ".mp4", ".mkv", ".avi", ".mov", ".webm", ".wmv", ".m4v",
     };
 
-    /// <summary>Файл, который при открытии выполнит код: такой не запускаем из поиска, а показываем в папке (запуск — осознанным действием).</summary>
-    public static bool IsRunnable(string? path)
+    /// <summary>Можно ли открыть файл двойным щелчком из поиска (ShellExecute). Нет — только «показать в папке».</summary>
+    public static bool IsSafeToOpen(string? path)
     {
         var ext = System.IO.Path.GetExtension(path ?? "");
-        return RunnableExt.Contains(ext, StringComparer.OrdinalIgnoreCase);
+        return ext.Length > 0 && SafeExt.Contains(ext, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
