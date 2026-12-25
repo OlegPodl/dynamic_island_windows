@@ -1443,6 +1443,8 @@ public partial class IslandWindow : Window
     {
         bool show = p is { HasDuration: true } && HubPlayerTile.Visibility == Visibility.Visible;
         HubProgress.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        HubProgress.IsHitTestVisible = show && p!.CanSeek; // перематывать можно только там, где источник это разрешил
+        HubProgress.Cursor = HubProgress.IsHitTestVisible ? Cursors.Hand : Cursors.Arrow;
         if (!show) return;
         double w = HubProgressTrack.ActualWidth;
         HubProgressFill.Width = Math.Max(0, f * w);
@@ -1454,7 +1456,7 @@ public partial class IslandWindow : Window
     private void RenderProgress()
     {
         var p = _media?.Progress;
-        RenderHubProgress(p, p is { HasDuration: true } ? SeekAwareFraction(p) : 0);
+        RenderHubProgress(p, p is { HasDuration: true } ? (_progressDragging ? _progressFraction : SeekAwareFraction(p)) : 0);
         if (p is not { HasDuration: true } || MediaProgress.Visibility != Visibility.Visible) return;
         double f = _progressDragging ? _progressFraction : SeekAwareFraction(p);
         MediaProgressFill.Width = Math.Max(0, f * MediaProgressTrack.ActualWidth);
@@ -1479,16 +1481,13 @@ public partial class IslandWindow : Window
         return w <= 0 ? 0 : Math.Clamp(e.GetPosition(MediaProgressTrack).X / w, 0, 1);
     }
 
-    private void Progress_Down(object sender, MouseButtonEventArgs e)
+    private double FractionAtMouse(MouseEventArgs e, FrameworkElement track)
     {
-        if (_media?.Progress is not { HasDuration: true, CanSeek: true }) return;
-        _progressDragging = true;
-        _progressFraction = FractionAtMouse(e);
-        MediaProgress.CaptureMouse();
-        _progressTimer?.Stop();
-        RenderProgress();
-        e.Handled = true;
+        double w = track.ActualWidth;
+        return w <= 0 ? 0 : Math.Clamp(e.GetPosition(track).X / w, 0, 1);
     }
+
+    private void Progress_Down(object sender, MouseButtonEventArgs e) => BeginSeek(MediaProgress, FractionAtMouse(e), e);
 
     private void Progress_Move(object sender, MouseEventArgs e)
     {
@@ -1497,12 +1496,25 @@ public partial class IslandWindow : Window
         RenderProgress();
     }
 
-    private async void Progress_Up(object sender, MouseButtonEventArgs e)
+    private void Progress_Up(object sender, MouseButtonEventArgs e) => EndSeek(MediaProgress, FractionAtMouse(e), e);
+
+    private void BeginSeek(UIElement host, double fraction, MouseButtonEventArgs e)
+    {
+        if (_media?.Progress is not { HasDuration: true, CanSeek: true }) return;
+        _progressDragging = true;
+        _progressFraction = fraction;
+        host.CaptureMouse();
+        _progressTimer?.Stop();
+        RenderProgress();
+        e.Handled = true;
+    }
+
+    private async void EndSeek(UIElement host, double fraction, MouseButtonEventArgs e)
     {
         if (!_progressDragging) return;
-        _progressFraction = FractionAtMouse(e);
+        _progressFraction = fraction;
         _progressDragging = false;
-        MediaProgress.ReleaseMouseCapture();
+        host.ReleaseMouseCapture();
         e.Handled = true;
         var p = _media?.Progress;
         if (p == null || _mediaService == null) { UpdateProgress(); return; }

@@ -91,6 +91,58 @@ public partial class IslandWindow
         scale.ScaleX = 0;
     }
 
+    // ---------- 5. перемотка в плитке плеера хаба: отметка времени над ползунком (только пока зажат) ----------
+
+    private void HubProgress_Down(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        BeginSeek(HubProgress, FractionAtMouse(e, HubProgressTrack), e);
+        if (_progressDragging) ShowSeekTip(true);
+    }
+
+    private void HubProgress_Move(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_progressDragging) return;
+        _progressFraction = FractionAtMouse(e, HubProgressTrack);
+        RenderProgress();
+        ShowSeekTip(false);
+    }
+
+    private void HubProgress_Up(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        HideSeekTip();
+        EndSeek(HubProgress, FractionAtMouse(e, HubProgressTrack), e);
+    }
+
+    private void HubProgress_Lost(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        HideSeekTip();
+        Progress_Lost(sender, e);
+    }
+
+    private void ShowSeekTip(bool animate)
+    {
+        var p = _media?.Progress;
+        if (p == null) return;
+        HubSeekTipText.Text = TrackProgress.Format(TimeSpan.FromSeconds(p.Duration.TotalSeconds * _progressFraction));
+        HubSeekTip.Visibility = Visibility.Visible;
+        HubSeekTip.UpdateLayout();
+        double w = HubProgressTrack.ActualWidth;
+        double x = Math.Clamp(_progressFraction * w - HubSeekTip.ActualWidth / 2, 0, Math.Max(0, w - HubSeekTip.ActualWidth));
+        HubSeekTip.Margin = new Thickness(x, -22, 0, 0);
+        var d = QuickDuration();
+        if (!animate || d.TimeSpan == TimeSpan.Zero) return;
+        var grow = new DoubleAnimation(0.6, 1, d) { EasingFunction = new BackEase { Amplitude = 0.4, EasingMode = EasingMode.EaseOut } };
+        HubSeekTipScale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+        HubSeekTipScale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+        HubSeekTip.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, d));
+    }
+
+    private void HideSeekTip()
+    {
+        HubSeekTip.BeginAnimation(OpacityProperty, null);
+        HubSeekTip.Visibility = Visibility.Collapsed;
+    }
+
     // ---------- 7. завершение: галочка «выпрыгивает» и вспыхивает подсветкой (один раз) ----------
 
     private static readonly Color BoxRest = Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF);

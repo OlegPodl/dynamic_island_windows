@@ -173,3 +173,41 @@ public class Tv134HoldFillTests
         Assert.Contains("fill.RenderTransform = t = new ScaleTransform(0, 1);", m);
     }
 }
+
+public class Tv134SeekTipTests
+{
+    private static string Here([CallerFilePath] string p = "") => p;
+    private static string Src(string dir, string file) =>
+        File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", dir, file))).Replace("\r\n", "\n");
+
+    [Fact]
+    public void HubProgress_IsSeekable_OnlyWhenSourceAllows()
+    {
+        var w = Src("UI", "IslandWindow.xaml.cs");
+        Assert.Contains("HubProgress.IsHitTestVisible = show && p!.CanSeek;", w);
+        Assert.Contains("BeginSeek(MediaProgress, FractionAtMouse(e), e);", w);
+        Assert.Contains("if (_media?.Progress is not { HasDuration: true, CanSeek: true }) return;", w);
+        var x = Src("UI", "IslandWindow.xaml");
+        Assert.Contains("MouseLeftButtonDown=\"HubProgress_Down\"", x);
+        Assert.Contains("LostMouseCapture=\"HubProgress_Lost\"", x);
+        Assert.Contains("x:Name=\"HubSeekTip\" Visibility=\"Collapsed\"", x);
+    }
+
+    [Fact]
+    public void SeekTip_ShownOnlyWhileHeld_NoTimers()
+    {
+        var m = Src("UI", "IslandWindow.HubMotion.cs");
+        Assert.Contains("if (_progressDragging) ShowSeekTip(true);", m);
+        Assert.Contains("HideSeekTip();\n        EndSeek(HubProgress", m);
+        Assert.Contains("HideSeekTip();\n        Progress_Lost(sender, e);", m);
+        Assert.DoesNotContain("DispatcherTimer", m);
+        Assert.Contains("TrackProgress.Format(TimeSpan.FromSeconds(p.Duration.TotalSeconds * _progressFraction))", m);
+    }
+
+    [Fact]
+    public void BothBarsFollowTheDrag()
+    {
+        var w = Src("UI", "IslandWindow.xaml.cs");
+        Assert.Contains("RenderHubProgress(p, p is { HasDuration: true } ? (_progressDragging ? _progressFraction : SeekAwareFraction(p)) : 0);", w);
+    }
+}
