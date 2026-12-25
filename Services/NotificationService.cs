@@ -33,6 +33,9 @@ public sealed class NotificationEntry
 public sealed class NotificationService : IDisposable
 {
     private volatile bool _eventWorks;
+
+    /// <summary>Коды подтверждения из показанных уведомлений (null — выключено).</summary>
+    public OtpService? Otp { get; set; }
     /// <summary>Environment.TickCount64 последнего события NotificationChanged (монотонные мс).</summary>
     private long _lastEventMs;
 
@@ -321,6 +324,7 @@ public sealed class NotificationService : IDisposable
 
         var entry = await ToEntryAsync(n);
         Log.Write(NotificationPolicy.SeenLine(n.Id, entry.AppName, entry.AppId));
+        try { Otp?.Consider(entry.AppName, entry.Title, entry.Body); } catch (Exception ex) { Log.Write("otp failed: " + ex.GetType().Name); }
 
         _queue.Enqueue(new IslandItem
         {

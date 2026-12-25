@@ -72,6 +72,68 @@ internal static class ClipboardNative
         finally { CloseClipboard(); }
     }
 
+    /// <summary>Как <see cref="WriteText"/>, но с метками «не запоминать»: ни история пилюли, ни Win+V код не сохранят.</summary>
+    public static bool WriteSecretText(IntPtr hwnd, string text)
+    {
+        var bytes = (text.Length + 1) * 2;
+        var h = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)bytes);
+        if (h == IntPtr.Zero) return false;
+        var p = GlobalLock(h);
+        if (p == IntPtr.Zero) { GlobalFree(h); return false; }
+        Marshal.Copy((text + "\0").ToCharArray(), 0, p, text.Length + 1);
+        GlobalUnlock(h);
+        if (!OpenWithRetry(hwnd)) { GlobalFree(h); return false; }
+        try
+        {
+            EmptyClipboard();
+            if (SetClipboardData(CF_UNICODETEXT, h) == IntPtr.Zero) { GlobalFree(h); return false; }
+            SetMarker(RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing"), 1);
+            SetMarker(RegisterClipboardFormat("CanIncludeInClipboardHistory"), 0);
+            SetMarker(RegisterClipboardFormat("CanUploadToCloudClipboard"), 0);
+            return true;
+        }
+        finally { CloseClipboard(); }
+    }
+
+    private static void SetMarker(uint format, int value)
+    {
+        if (format == 0) return;
+        var h = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)sizeof(int));
+        if (h == IntPtr.Zero) return;
+        var p = GlobalLock(h);
+        if (p == IntPtr.Zero) { GlobalFree(h); return; }
+        Marshal.WriteInt32(p, value);
+        GlobalUnlock(h);
+        if (SetClipboardData(format, h) == IntPtr.Zero) GlobalFree(h);
+    }
+
+    /// <summary>Очищает буфер, только если в нём до сих пор ровно этот текст: чужую копию не стираем.</summary>
+    public static bool ClearIfText(IntPtr hwnd, string text)
+    {
+        if (!OpenWithRetry(hwnd)) return false;
+        try
+        {
+            if (!IsClipboardFormatAvailable(CF_UNICODETEXT)) return false;
+            var h = GetClipboardData(CF_UNICODETEXT);
+            if (h == IntPtr.Zero) return false;
+            long size = (long)GlobalSize(h);
+            var p = GlobalLock(h);
+            if (p == IntPtr.Zero) return false;
+            string current;
+            try
+            {
+                int chars = (int)Math.Min(size / 2, text.Length + 2); // длиннее кода — это уже чужой текст
+                var buf = new char[chars];
+                Marshal.Copy(p, buf, 0, chars);
+                current = ClipboardHistory.TextFromBlock(buf);
+            }
+            finally { GlobalUnlock(h); }
+            if (!string.Equals(current, text, StringComparison.Ordinal)) return false;
+            return EmptyClipboard();
+        }
+        finally { CloseClipboard(); }
+    }
+
     private static int? ReadDword(uint format)
     {
         if (format == 0 || !IsClipboardFormatAvailable(format)) return null;
