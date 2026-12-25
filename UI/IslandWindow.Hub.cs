@@ -41,10 +41,23 @@ public partial class IslandWindow
     private bool HubPipActive => _pipHost is { IsClosing: false };
 
     /// <summary>Размер хаба: с широкой плиткой плеера, когда слот A занят PiP, а музыка играет (она на главной странице).</summary>
-    private Size HubSize() =>
-        new(HubBaseSize.Width, HubBaseSize.Height
-            + (_hubPager.Page == 0 && HubWideTile.Visibility == Visibility.Visible ? HubWideRowHeight : 0)
-            - (_hubPager.Page == 0 ? HubSections.ClipTextShrink(ShowHubClipText) : 0));
+    private Size HubSize()
+    {
+        bool main = _hubPager.Page == 0;
+        double avail = HubAvailableHeight();
+        if (!main) return new(HubBaseSize.Width, Math.Min(HubBaseSize.Height, Math.Max(HubSections.ToolsPageMin, avail)));
+        var fit = HubFit();
+        return new(HubBaseSize.Width, HubBaseSize.Height
+            + (HubWideTile.Visibility == Visibility.Visible ? HubWideRowHeight : 0)
+            - HubSections.ClipTextShrink(fit.ClipText)
+            - (fit.Pomodoro ? 0 : HubSections.PomodoroRowHeight));
+    }
+
+    private double HubAvailableHeight() => HubSections.Available(SystemParameters.WorkArea.Height, _topOffset);
+
+    /// <summary>Что из главной страницы хаба влезает в экран (автосжатие по высоте рабочей области).</summary>
+    private HubSections.HubFit HubFit() => HubSections.Fit(HubAvailableHeight(),
+        HubBaseSize.Height + (HubWideTile.Visibility == Visibility.Visible ? HubWideRowHeight : 0), ShowHubClipText);
 
     // ---------- страницы хаба ----------
 

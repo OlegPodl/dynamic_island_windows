@@ -118,7 +118,8 @@ public class Tv90Tests
     {
         var hub = Src("UI", "IslandWindow.Hub.cs");
         Assert.Contains("if (_currentLayer != HubLayer || _hubPager.Page != 0 ||", hub);
-        Assert.Contains("_hubPager.Page == 0 && HubWideTile.Visibility == Visibility.Visible", hub);
+        Assert.Contains("bool main = _hubPager.Page == 0;", hub);
+        Assert.Contains("(HubWideTile.Visibility == Visibility.Visible ? HubWideRowHeight : 0)", hub);
 
         var win = Src("UI", "IslandWindow.xaml.cs");
         var compact = Between(win, "private void GoCompact()", "private void GoHover()");

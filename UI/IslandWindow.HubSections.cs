@@ -79,8 +79,9 @@ public partial class IslandWindow
     private void RenderHubClip()
     {
         HubClipList.Children.Clear();
-        HubClipList.Visibility = ShowHubClipText ? Visibility.Visible : Visibility.Collapsed;
-        if (!ShowHubClipText) return; // выключено — в хабе только счётчик, текст не читается ни в одной строке
+        bool text = ShowHubClipText && HubFit().ClipText;
+        HubClipList.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
+        if (!text) return; // выключено — в хабе только счётчик, текст не читается ни в одной строке
         var items = _clip?.Items ?? Array.Empty<ClipEntry>();
         foreach (var it in items.Take(HubListRows))
             HubClipList.Children.Add(HubLine(it.Preview, 12, 0.85));
@@ -115,7 +116,8 @@ public partial class IslandWindow
     private void UpdateHubPomodoroRow()
     {
         var p = _pomodoro;
-        if (p == null) { HubPomoRow.Visibility = Visibility.Collapsed; return; }
+        if (p == null || !HubFit().Pomodoro) { HubPomoRow.Visibility = Visibility.Collapsed; return; }
+        HubPomoRow.Visibility = Visibility.Visible;
         var v = HubSections.PomodoroRow(p.State, p.Phase, p.Remaining);
         HubPomoRowText.Text = v.Text;
         var idle = p.State == PomodoroState.Idle;
