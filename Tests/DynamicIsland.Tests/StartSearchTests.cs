@@ -89,12 +89,42 @@ public class StartSearchTests
     [Fact] public void LaunchArgument_BadId_Null() => Assert.Null(StartSearch.LaunchArgument("a\" b"));
 
     [Theory]
-    [InlineData(@"C:\x\setup.exe", true)]
-    [InlineData(@"C:\x\run.PS1", true)]
-    [InlineData(@"C:\x\a.lnk", true)]
-    [InlineData(@"C:\x\a.docx", false)]
+    [InlineData(@"C:\x\a.docx", true)]
+    [InlineData(@"C:\x\a.PDF", true)]
+    [InlineData(@"C:\x\a.png", true)]
+    [InlineData(@"C:\x\a.mp3", true)]
+    [InlineData(@"C:\x\setup.exe", false)]
+    [InlineData(@"C:\x\run.ps1", false)]
+    [InlineData(@"C:\x\a.lnk", false)]
+    [InlineData(@"C:\x\a.msc", false)]
+    [InlineData(@"C:\x\a.appref-ms", false)]
+    [InlineData(@"C:\x\a.chm", false)]
+    [InlineData(@"C:\x\a.settingcontent-ms", false)]
+    [InlineData(@"C:\x\a.diagcab", false)]
+    [InlineData(@"C:\x\a.iso", false)]
+    [InlineData(@"C:\x\a.vhdx", false)]
+    [InlineData(@"C:\x\a.docm", false)]
+    [InlineData(@"C:\x\a.xlsm", false)]
+    [InlineData(@"C:\x\a.py", false)]
     [InlineData(@"C:\x\noext", false)]
-    public void IsRunnable(string path, bool expected) => Assert.Equal(expected, StartSearch.IsRunnable(path));
+    [InlineData(@"C:\x\a.docx.exe", false)]
+    [InlineData("", false)]
+    public void IsSafeToOpen(string path, bool expected) => Assert.Equal(expected, StartSearch.IsSafeToOpen(path));
+
+    [Fact]
+    public void OpenFile_GatesUnsafeTypes_ThroughIsSafeToOpen()
+    {
+        var src = File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "Services", "StartService.cs")));
+        Assert.Contains("if (!file.IsFolder && !StartSearch.IsSafeToOpen(file.Path))", src);
+    }
+
+    [Fact]
+    public void Service_UsesFullExplorerPath_NotBareName()
+    {
+        var src = File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "Services", "StartService.cs")));
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(src, "explorer\\.exe").Count); // только в Path.Combine(Windows, ...)
+        Assert.Contains("SpecialFolder.Windows", src);
+    }
 
     [Fact]
     public void Service_Launch_RejectsAppNotInList()
