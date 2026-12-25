@@ -56,6 +56,9 @@ internal sealed class VolumeBar : Grid
         Children.Add(_track);
     }
 
+    /// <summary>Цвет заполненной части: акцент пилюли (от обложки или цвет темы).</summary>
+    public void SetAccent(Brush accent) => _fill.Background = accent;
+
     /// <summary>Показать значение из системы. Пока пользователь тянет ползунок, внешние обновления не двигают его.</summary>
     public void SetState(double volume, bool muted)
     {

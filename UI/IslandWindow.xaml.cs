@@ -36,7 +36,7 @@ public partial class IslandWindow : Window
     private const int AudioListMaxRows = 6;
     private static readonly Size NotifSize = new(400, 76);
 
-    private static readonly TimeSpan ResizeDuration = TimeSpan.FromMilliseconds(450);
+    private bool _calmMotion; // настройка «спокойно» (ApplySettings)
     private static readonly TimeSpan TrackNotificationDuration = TimeSpan.FromSeconds(3);
 
     private readonly IslandQueue _queue;
@@ -300,6 +300,9 @@ public partial class IslandWindow : Window
         Pill.Background = _coverBackground ?? _pillDefaultBackground; // цвет от обложки главнее темы, пока она есть
 
         Resources["IslandText"] = text;
+        _calmMotion = s.CalmMotion;
+        _themeAccent = text;
+        SetAccent(_coverAccentBrush ?? _themeAccent);
         LoadTileLayout(s);
 
         _hoverDelayMs = HoverDelay.Clamp(s.HoverDelayMs);
@@ -1253,8 +1256,12 @@ public partial class IslandWindow : Window
         if (w > _windowSize.Width || h > _windowSize.Height)
             SetWindowSize(Math.Max(w, _windowSize.Width), Math.Max(h, _windowSize.Height));
 
-        var ease = new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut };
-        var widthAnim = new DoubleAnimation(size.Width, ResizeDuration) { EasingFunction = ease };
+        var motion = MotionPolicy.For(_calmMotion, SystemParameters.ClientAreaAnimation);
+        var duration = TimeSpan.FromMilliseconds(motion.DurationMs);
+        IEasingFunction ease = motion.Bounces
+            ? new BackEase { Amplitude = motion.BounceAmplitude, EasingMode = EasingMode.EaseOut }
+            : new SineEase { EasingMode = EasingMode.EaseOut };
+        var widthAnim = new DoubleAnimation(size.Width, duration) { EasingFunction = ease };
         widthAnim.Completed += (_, _) =>
         {
             // После анимации ужимаем окно под пилюлю (если за это время не начали новую анимацию)
@@ -1265,7 +1272,7 @@ public partial class IslandWindow : Window
             after?.Invoke();
         };
         Pill.BeginAnimation(WidthProperty, widthAnim);
-        Pill.BeginAnimation(HeightProperty, new DoubleAnimation(size.Height, ResizeDuration) { EasingFunction = ease });
+        Pill.BeginAnimation(HeightProperty, new DoubleAnimation(size.Height, duration) { EasingFunction = ease });
     }
 
     private Size _windowSize = new(360, 46); // как в XAML
@@ -1489,6 +1496,17 @@ public partial class IslandWindow : Window
     // Считается один раз на смену обложки (уменьшенная копия 16×16), кисти заморожены, анимации нет.
 
     private ImageSource? _accentFor;
+    private SolidColorBrush _themeAccent = Frozen(Colors.White); // цвет текста темы (ApplySettings)
+    private SolidColorBrush? _coverAccentBrush;                  // светлый цвет обложки, пока она играет
+
+    /// <summary>Единый акцент активных элементов: ползунки громкости и перемотки, точки страниц хаба.</summary>
+    private void SetAccent(Brush accent)
+    {
+        Resources["IslandAccent"] = accent;
+        MediaProgressFill.Background = accent;
+        _hubVolume?.SetAccent(accent);
+        _playerVolume?.SetAccent(accent);
+    }
     private Brush? _pillDefaultBackground; // фон темы (ApplySettings)
     private Brush? _coverBackground;       // фон от обложки, пока она красит пилюлю
 
@@ -1506,14 +1524,16 @@ public partial class IslandWindow : Window
             var hi = Frozen(Color.FromRgb(a.HiR, a.HiG, a.HiB));
             Pill.Background = _coverBackground = Frozen(Color.FromArgb(0xEB, a.BgR, a.BgG, a.BgB));
             foreach (var bar in new[] { Eq1, Eq2, Eq3, Eq4 }) bar.Fill = hi;
-            MediaProgressFill.Background = hi;
+            _coverAccentBrush = hi;
+            SetAccent(hi);
         }
         else
         {
             _coverBackground = null;
             Pill.Background = _pillDefaultBackground;
             foreach (var bar in new[] { Eq1, Eq2, Eq3, Eq4 }) bar.ClearValue(System.Windows.Shapes.Shape.FillProperty);
-            MediaProgressFill.Background = Brushes.White;
+            _coverAccentBrush = null;
+            SetAccent(_themeAccent);
         }
         if (_pipHost != null) RelayoutPip(); // рамка миниатюры в цвет пилюли
     }

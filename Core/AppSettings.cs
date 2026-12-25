@@ -86,6 +86,9 @@ public sealed class AppSettings
     /// <summary>Задержка перед разворачиванием пилюли по наведению, мс, 0..3000; 0 — сразу.</summary>
     public int HoverDelayMs { get; set; } = HoverDelay.DefaultMs;
 
+    /// <summary>Спокойный режим: пилюля меняет размер без «пружины», короче. Системное «без анимаций» главнее.</summary>
+    public bool CalmMotion { get; set; }
+
     /// <summary>Цвет текста пилюли, например "#FFFFFF"; он же выбирает тему — фон подбирается к нему (PillThemes).</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 

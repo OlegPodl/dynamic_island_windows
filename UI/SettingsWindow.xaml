@@ -402,6 +402,19 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                <CheckBox x:Name="CalmMotionBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                          Checked="CalmMotion_Changed" Unchecked="CalmMotion_Changed"
+                          AutomationProperties.Name="Спокойная анимация пилюли" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Спокойная анимация" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="Пилюля меняет размер без «пружины». Если в Windows выключены анимации — размер меняется сразу" Style="{StaticResource Caption}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE740;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="QuietFullscreenBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                           Checked="QuietFullscreen_Changed" Unchecked="QuietFullscreen_Changed"

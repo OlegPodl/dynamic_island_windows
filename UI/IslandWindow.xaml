@@ -12,6 +12,8 @@
     <Window.Resources>
         <!-- Цвет текста пилюли; меняется из настроек -->
         <SolidColorBrush x:Key="IslandText" Color="White" />
+        <!-- Акцент активных элементов: от обложки, пока она играет, иначе цвет темы -->
+        <SolidColorBrush x:Key="IslandAccent" Color="White" />
 
         <!-- Круглая кнопка-иконка для мини-плеера -->
         <Style x:Key="IslandButton" TargetType="Button">
@@ -465,8 +467,8 @@
                 <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Button x:Name="HubPagePrev" Style="{StaticResource IslandButton}" Width="28" Height="28" FontSize="12" Content="&#xE76B;" Click="HubPagePrev_Click"
                             AutomationProperties.AutomationId="HubPagePrev" AutomationProperties.Name="Предыдущая страница" />
-                    <Ellipse x:Name="HubPageDot1" Width="6" Height="6" Margin="8,0,4,0" Fill="{DynamicResource IslandText}" VerticalAlignment="Center" />
-                    <Ellipse x:Name="HubPageDot2" Width="6" Height="6" Margin="4,0,8,0" Fill="{DynamicResource IslandText}" Opacity="0.35" VerticalAlignment="Center" />
+                    <Ellipse x:Name="HubPageDot1" Width="6" Height="6" Margin="8,0,4,0" Fill="{DynamicResource IslandAccent}" VerticalAlignment="Center" />
+                    <Ellipse x:Name="HubPageDot2" Width="6" Height="6" Margin="4,0,8,0" Fill="{DynamicResource IslandAccent}" Opacity="0.35" VerticalAlignment="Center" />
                     <Button x:Name="HubPageNext" Style="{StaticResource IslandButton}" Width="28" Height="28" FontSize="12" Content="&#xE76C;" Click="HubPageNext_Click"
                             AutomationProperties.AutomationId="HubPageNext" AutomationProperties.Name="Следующая страница" />
                 </StackPanel>
