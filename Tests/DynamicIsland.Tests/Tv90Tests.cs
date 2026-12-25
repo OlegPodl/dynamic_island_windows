@@ -65,32 +65,16 @@ public class Tv90Tests
     /// Было: ряд 88 → внутри 68 при нужных 77, нижняя строка уходила за край плитки.
     /// </summary>
     [Fact]
-    public void ClockTile_FitsClockDateAndBothCaptureLines()
+    public void Header_HoldsGreetingDateClockAndBothCaptureLines_NotATile()
     {
         var x = Xaml();
+        var header = Between(x, "<Border x:Name=\"HubClockTile\"", "</Border>");
+        Assert.DoesNotContain("StaticResource Tile", header.Split('\n')[0]); // шапка — не плитка: не двигается в правке
+        foreach (var name in new[] { "HubGreeting", "DateText", "HubWeather", "HubCaptureCam", "HubCaptureMic", "ClockText" })
+            Assert.Contains($"x:Name=\"{name}\"", header);
+        // первая строка страницы — Auto: шапка по высоте содержимого, строки камеры/микрофона её растягивают, а не обрезаются
         var page = Between(x, "<Grid x:Name=\"HubMainPage\"", "</Grid.RowDefinitions>");
-        var firstRow = Regex.Match(page, "<RowDefinition Height=\"([0-9]+)\" />");
-        Assert.True(firstRow.Success);
-        double row = double.Parse(firstRow.Groups[1].Value);
-
-        // плитка: Margin 4 и Padding 6 по вертикали (стиль Tile)
-        var tile = Between(x, "<Style x:Key=\"Tile\"", "</Style>");
-        Assert.Contains("<Setter Property=\"Margin\" Value=\"4\" />", tile);
-        Assert.Contains("<Setter Property=\"Padding\" Value=\"10,6\" />", tile);
-        double inside = row - 4 * 2 - 6 * 2;
-
-        var stack = Between(x, "<TextBlock x:Name=\"ClockText\"", "</StackPanel>");
-        var sizes = Regex.Matches(stack, "<TextBlock [^>]*FontSize=\"([0-9.]+)\"").Select(m => double.Parse(m.Groups[1].Value)).ToList();
-        Assert.Equal(4, sizes.Count); // часы, дата, камера, микрофон
-        double need = sizes.Sum(s => Math.Ceiling(s * 1.33));
-        Assert.True(need <= inside, $"нужно {need}, в плитке {inside}");
-    }
-
-    [Fact]
-    public void ClockTile_ClipsInsteadOfDrawingOverNeighbours()
-    {
-        var clock = Between(Xaml(), "<Border x:Name=\"HubClockTile\" Style=\"{StaticResource Tile}\" Grid.Column=\"2\" Cursor=\"Arrow\">", "x:Name=\"HubWeather\"");
-        Assert.Contains("<Grid ClipToBounds=\"True\">", clock);
+        Assert.Contains("<RowDefinition Height=\"Auto\" />", page);
     }
 
     [Fact]
@@ -107,10 +91,10 @@ public class Tv90Tests
         Assert.Equal(5, Attr(toolsTag, "Columns"));
         Assert.Contains("Visibility=\"Collapsed\"", toolsTag);
 
-        // 8 (поля) + 100 + 100 + 32 (листание) + 8 = 248 — высота хаба та же, подэкраны (PanelSize) не меняются
+        // вертикальный хаб (TV-132): шапка, плеер/уведомления, Pomodoro, буфер, плитки + 32 (листание) = 456; подэкраны (PanelSize) не ниже
         Assert.Equal(200, Attr(toolsTag, "Height"));
         Assert.Contains("<RowDefinition Height=\"*\" /><RowDefinition Height=\"32\" />", x);
-        Assert.Contains("new(548, 248)", Src("UI", "IslandWindow.xaml.cs"));
+        Assert.Contains("new(548, 456)", Src("UI", "IslandWindow.xaml.cs"));
     }
 
     [Fact]

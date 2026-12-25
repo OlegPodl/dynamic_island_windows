@@ -91,8 +91,10 @@ public partial class IslandWindow
     {
         bool wasWide = HubWideTile.Visibility == Visibility.Visible;
         bool pip = HubPipActive, media = _media != null;
-        HubPlayerTile.Visibility = media && !pip ? Visibility.Visible : Visibility.Collapsed;
-        HubEmptyTile.Visibility = !media && !pip ? Visibility.Visible : Visibility.Collapsed;
+        bool notifs = !pip && (!media || _hubNotifPage); // уведомления — вторая страница слота; без музыки — на месте плеера
+        HubPlayerTile.Visibility = media && !pip && !notifs ? Visibility.Visible : Visibility.Collapsed;
+        HubNotifTile.Visibility = notifs ? Visibility.Visible : Visibility.Collapsed;
+        HubEmptyTile.Visibility = Visibility.Collapsed;
         HubWideTile.Visibility = media && pip ? Visibility.Visible : Visibility.Collapsed;
         return wasWide != (HubWideTile.Visibility == Visibility.Visible);
     }
@@ -169,6 +171,7 @@ public partial class IslandWindow
         var p = _pomodoro;
         if (p == null) return;
         HubPomoText.Text = p.State == PomodoroState.Idle ? "Pomodoro" : PomodoroView.FormatRemaining(p.Remaining);
+        UpdateHubPomodoroRow();
     }
 
     private void HubPomo_Click(object sender, RoutedEventArgs e)
@@ -179,7 +182,11 @@ public partial class IslandWindow
             if (p == null) return;
             switch (p.State)
             {
-                case PomodoroState.Idle: p.Start(); break;
+                case PomodoroState.Idle:
+                    // длина фазы могла быть сменена быстрыми кнопками (5/15 мин) — возвращаем настроенную
+                    p.Configure(PomodoroLimits.ToSpan(_settings?.PomodoroWorkMinutes ?? PomodoroLimits.DefaultWorkMinutes), PomodoroLimits.ToSpan(_settings?.PomodoroBreakMinutes ?? PomodoroLimits.DefaultBreakMinutes));
+                    p.Start();
+                    break;
                 case PomodoroState.Running: p.Pause(); break;
                 default: p.Resume(); break;
             }

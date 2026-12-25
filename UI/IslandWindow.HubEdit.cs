@@ -15,7 +15,9 @@ namespace DynamicIsland.UI;
 // Вне режима правки здесь нет ни таймеров, ни анимаций, ни подписок на события; пунктир рисуется один раз на открытие/действие.
 public partial class IslandWindow
 {
-    private static readonly (int Row, int Col)[] MainCells = { (0, 2), (0, 3), (1, 2), (1, 3) };
+    // Шапка и буфер — постоянные секции хаба, не плитки: не двигаются и не участвуют в правке. Плитки главной — нижний ряд.
+    private static readonly (int Row, int Col)[] MainCells = { (4, 0), (4, 2), (4, 0), (4, 2) }; // на главной не больше двух плиток (шапка и буфер — секции), каждая в две колонки
+    private static bool IsFixedSection(string id) => id is "clock" or "clip";
 
     private HubTileLayout _tileLayout = new();
     private AppSettings? _settings;
@@ -53,12 +55,12 @@ public partial class IslandWindow
     /// <summary>Разложить плитки по местам: главная — ячейки справа от плеера, инструменты — по порядку в сетке 5×2.</summary>
     private void ApplyTileLayout()
     {
-        foreach (var el in TileById.Values)
-            (VisualTreeHelper.GetParent(el) as Panel)?.Children.Remove(el);
+        foreach (var kv in TileById)
+            if (!IsFixedSection(kv.Key)) (VisualTreeHelper.GetParent(kv.Value) as Panel)?.Children.Remove(kv.Value);
 
-        foreach (var id in _tileLayout.Page(0))
+        foreach (var id in _tileLayout.Page(0).Where(i => !IsFixedSection(i)))
             HubMainPage.Children.Add(TileById[id]);
-        foreach (var id in _tileLayout.Page(1))
+        foreach (var id in _tileLayout.Page(1).Where(i => !IsFixedSection(i)))
             HubToolsPage.Children.Add(TileById[id]);
         ReflowMainTiles();
     }
@@ -66,12 +68,13 @@ public partial class IslandWindow
     /// <summary>Расставить плитки главной по ячейкам: скрытые не занимают места, видимые смыкаются.</summary>
     private void ReflowMainTiles()
     {
-        var els = _tileLayout.Page(0).Select(id => TileById[id]).ToList();
+        var els = _tileLayout.Page(0).Where(id => !IsFixedSection(id)).Select(id => TileById[id]).ToList();
         var cells = HubTileLayout.MainCellsFor(els.Select(el => el.Visibility == Visibility.Visible).ToList());
         for (int i = 0; i < els.Count; i++)
         {
             Grid.SetRow(els[i], MainCells[cells[i]].Row);
             Grid.SetColumn(els[i], MainCells[cells[i]].Col);
+            Grid.SetColumnSpan(els[i], 2);
         }
         RefreshHubEdit();
     }
@@ -147,7 +150,7 @@ public partial class IslandWindow
         {
             if (d is FrameworkElement fe)
                 foreach (var kv in TileById)
-                    if (ReferenceEquals(kv.Value, fe)) return kv.Key;
+                    if (ReferenceEquals(kv.Value, fe)) return IsFixedSection(kv.Key) ? null : kv.Key;
             d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
         }
         return null;
@@ -163,7 +166,7 @@ public partial class IslandWindow
         HubEditOverlay.Children.Clear();
         HubLayer.UpdateLayout();
         var c = (Resources["IslandText"] as SolidColorBrush)?.Color ?? Colors.White;
-        foreach (var id in _tileLayout.Page(_hubPager.Page))
+        foreach (var id in _tileLayout.Page(_hubPager.Page).Where(i => !IsFixedSection(i)))
         {
             var el = TileById[id];
             if (el.Visibility != Visibility.Visible || el.ActualWidth <= 0) continue;

@@ -32,6 +32,7 @@ public partial class IslandWindow
         HubClipTile.Visibility = ClipAvailable ? Visibility.Visible : Visibility.Hidden;
         int n = _clip?.Items.Count ?? 0;
         HubClipCount.Text = HubView.RecordsText(n);
+        RenderHubClip();
     }
 
     private void OnClipChanged()

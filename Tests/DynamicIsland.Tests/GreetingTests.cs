@@ -16,11 +16,4 @@ public class GreetingTests
     [InlineData(22, "Добрый вечер")]
     [InlineData(23, "Доброй ночи")]
     public void For_HourBoundaries(int h, string expected) => Assert.Equal(expected, Greeting.For(h));
-
-    [Theory]
-    [InlineData(false, false, true)]
-    [InlineData(true, false, false)]
-    [InlineData(false, true, false)]
-    [InlineData(true, true, false)]
-    public void Visible_OnlyWithoutCaptureLines(bool cam, bool mic, bool expected) => Assert.Equal(expected, Greeting.Visible(cam, mic));
 }
