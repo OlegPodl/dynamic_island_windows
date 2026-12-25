@@ -1327,6 +1327,7 @@ public partial class IslandWindow : Window
     private void ShowLayer(UIElement target)
     {
         CancelCoverGhost();
+        DepthTransition(_currentLayer, target);
         _currentLayer = target;
         foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HubLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, ClipListLayer, ShelfListLayer, CommandsListLayer, MonitorLayer, NotifLayer })
         {

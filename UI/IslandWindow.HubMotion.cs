@@ -143,6 +143,35 @@ public partial class IslandWindow
         HubSeekTip.Visibility = Visibility.Collapsed;
     }
 
+    // ---------- 6. хаб «уходит вглубь» под подэкран и возвращается (масштаб + прозрачность, без размытия) ----------
+
+    private bool IsSubscreenLayer(UIElement? l) => l != null && l != HubLayer && l != CompactLayer && l != CompactMediaLayer && l != NotifLayer;
+
+    /// <summary>Вызывается из ShowLayer до смены слоя: prev — слой, который сейчас виден.</summary>
+    private void DepthTransition(UIElement? prev, UIElement target)
+    {
+        if (prev == null || prev == target) return;
+        var move = LayerDepth.For(prev == HubLayer, IsSubscreenLayer(prev), target == HubLayer, IsSubscreenLayer(target));
+        if (move == DepthMove.None) return;
+        int ms = MotionPolicy.QuickMs(MotionPolicy.For(_calmMotion, SystemParameters.ClientAreaAnimation)) + 60;
+        if (ms <= 60) return; // без анимаций — как раньше
+        if (move == DepthMove.Dive) { Scale(prev, 1, 0.96, ms); Scale(target, 1.04, 1, ms); }
+        else Scale(target, 0.96, 1, ms);
+    }
+
+    private static void Scale(UIElement el, double from, double to, int ms)
+    {
+        el.RenderTransformOrigin = new Point(0.5, 0.5);
+        if (el.RenderTransform is not ScaleTransform { IsFrozen: false } t) el.RenderTransform = t = new ScaleTransform(1, 1);
+        var a = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms))
+        {
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop, // после перехода слой снова обычного размера
+        };
+        t.BeginAnimation(ScaleTransform.ScaleXProperty, a);
+        t.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+    }
+
     // ---------- 7. завершение: галочка «выпрыгивает» и вспыхивает подсветкой (один раз) ----------
 
     private static readonly Color BoxRest = Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF);

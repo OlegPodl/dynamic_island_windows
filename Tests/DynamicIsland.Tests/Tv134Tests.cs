@@ -154,7 +154,7 @@ public class Tv134CoverMorphTests
         Assert.Contains("CoverGhost.Visibility = Visibility.Collapsed;", m);
         Assert.Contains("compact.Y = (CompactMediaSize.Height - compact.Height) / 2;", m);
         var w = Src("UI", "IslandWindow.xaml.cs");
-        Assert.Contains("CancelCoverGhost();\n        _currentLayer = target;", w.Replace("\r\n", "\n"));
+        Assert.Contains("CancelCoverGhost();\n        DepthTransition(_currentLayer, target);", w.Replace("\r\n", "\n"));
         Assert.Contains("if (fromCompact) MorphCover(true);", w);
         Assert.Contains("if (fromHub) MorphCover(false);", w);
         Assert.Contains("x:Name=\"CoverGhost\"", Src("UI", "IslandWindow.xaml"));
@@ -209,5 +209,34 @@ public class Tv134SeekTipTests
     {
         var w = Src("UI", "IslandWindow.xaml.cs");
         Assert.Contains("RenderHubProgress(p, p is { HasDuration: true } ? (_progressDragging ? _progressFraction : SeekAwareFraction(p)) : 0);", w);
+    }
+}
+
+public class Tv134DepthTests
+{
+    private static string Here([CallerFilePath] string p = "") => p;
+    private static string Src(string dir, string file) =>
+        File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", dir, file))).Replace("\r\n", "\n");
+
+    [Fact]
+    public void Moves()
+    {
+        Assert.Equal(DepthMove.Dive, LayerDepth.For(true, false, false, true));
+        Assert.Equal(DepthMove.Return, LayerDepth.For(false, true, true, false));
+        Assert.Equal(DepthMove.None, LayerDepth.For(false, false, true, false)); // из свёрнутой пилюли в хаб — без эффекта (там перелёт обложки)
+        Assert.Equal(DepthMove.None, LayerDepth.For(true, false, false, false)); // хаб → свёрнутая
+        Assert.Equal(DepthMove.None, LayerDepth.For(true, false, true, false));  // хаб → хаб
+        Assert.Equal(DepthMove.None, LayerDepth.For(false, true, false, true));  // подэкран → подэкран
+    }
+
+    [Fact]
+    public void Ui_UsesDepth_NoBlurNoTimers_ResetsAfterwards()
+    {
+        var m = Src("UI", "IslandWindow.HubMotion.cs");
+        Assert.Contains("FillBehavior = FillBehavior.Stop", m);
+        Assert.Contains("if (ms <= 60) return;", m);
+        Assert.DoesNotContain("BlurEffect", m);
+        Assert.DoesNotContain("DispatcherTimer", m);
+        Assert.Contains("DepthTransition(_currentLayer, target);\n        _currentLayer = target;", Src("UI", "IslandWindow.xaml.cs"));
     }
 }
