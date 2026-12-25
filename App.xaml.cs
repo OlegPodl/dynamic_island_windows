@@ -98,6 +98,7 @@ public partial class App : Application
             AutoStartService.Sync(true); // обновит путь, если exe переместили
 
 
+        StartMemoryTrim();
         _island = new IslandWindow(Queue);
         _island.ApplySettings(Settings);
 
@@ -201,6 +202,25 @@ public partial class App : Application
     {
         if (_island?.ManualShowInFullscreen() == true) return; // в полноэкранном Alt+I сперва показывает пилюлю
         Pill.Toggle();
+    }
+
+    private System.Windows.Threading.DispatcherTimer? _trimTimer;
+    private DateTime? _lastTrim;
+
+    /// <summary>Через 30 с после старта и потом раз в 15 мин, пока пилюля свёрнута, сбрасываем рабочий набор (см. MemoryTrim).</summary>
+    private void StartMemoryTrim()
+    {
+        _trimTimer = new System.Windows.Threading.DispatcherTimer { Interval = MemoryTrim.AfterStart };
+        _trimTimer.Tick += (_, _) =>
+        {
+            var now = DateTime.UtcNow;
+            var due = MemoryTrim.Due(_lastTrim, now, _island?.IsExpanded == true);
+            _trimTimer.Interval = MemoryTrim.NextCheck(due);
+            if (!due) return;
+            _lastTrim = now;
+            Interop.WorkingSet.Trim();
+        };
+        _trimTimer.Start();
     }
 
     private System.Windows.Threading.DispatcherTimer? _fsTimer;
