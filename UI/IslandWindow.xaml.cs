@@ -301,6 +301,7 @@ public partial class IslandWindow : Window
 
         Resources["IslandText"] = text;
         _calmMotion = s.CalmMotion;
+        Resources["IslandPlayGlyph"] = Frozen(PlayGlyph.For(text.Color.R, text.Color.G, text.Color.B));
         _themeAccent = text;
         SetAccent(_coverAccentBrush ?? _themeAccent);
         LoadTileLayout(s);
@@ -1113,6 +1114,7 @@ public partial class IslandWindow : Window
         UpdateBt(); // заряд: при показе хаба и по событию сервиса, не на каждом тике часов
         ApplyHubSlots();
         ApplyHubPage();
+        UpdateProgress(); // ход трека в плитке плеера хаба: таймер идёт, пока хаб на экране
         _clockTimer.Start();
         ShowLayer(HubLayer);
         AnimateTo(HubSize());
@@ -1403,7 +1405,7 @@ public partial class IslandWindow : Window
         bool show = p is { HasDuration: true };
         MediaProgress.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         MediaProgress.Cursor = p is { CanSeek: true } ? Cursors.Hand : Cursors.Arrow;
-        bool tick = show && TrackProgress.ShouldTick(p!.IsPlaying, _currentLayer == MediaLayer, Dormant) && !_progressDragging;
+        bool tick = show && TrackProgress.ShouldTick(p!.IsPlaying, _currentLayer == MediaLayer || HubPlayerVisible, Dormant) && !_progressDragging;
         if (tick)
         {
             _progressTimer ??= MakeProgressTimer();
@@ -1416,13 +1418,29 @@ public partial class IslandWindow : Window
     private DispatcherTimer MakeProgressTimer()
     {
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        t.Tick += (_, _) => RenderProgress();
+        t.Tick += (_, _) => UpdateProgress(); // заодно сам гасится, когда хаб/плеер ушли
         return t;
     }
+
+    /// <summary>Раскрытый хаб, главная страница: ход трека в плитке плеера тикает только тогда.</summary>
+    private bool HubPlayerVisible => _state == IslandState.Hover && _screens.Current == IslandScreen.Main && HubPlayerTile.Visibility == Visibility.Visible;
+
+    private void RenderHubProgress(TrackProgress? p, double f)
+    {
+        bool show = p is { HasDuration: true } && HubPlayerTile.Visibility == Visibility.Visible;
+        HubProgress.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) return;
+        double w = HubProgressTrack.ActualWidth;
+        HubProgressFill.Width = Math.Max(0, f * w);
+        HubProgressDot.Margin = new Thickness(Math.Max(0, f * (w - HubProgressDot.Width)), 0, 0, 0);
+    }
+
+    private void HubProgressTrack_SizeChanged(object sender, SizeChangedEventArgs e) => RenderProgress();
 
     private void RenderProgress()
     {
         var p = _media?.Progress;
+        RenderHubProgress(p, p is { HasDuration: true } ? SeekAwareFraction(p) : 0);
         if (p is not { HasDuration: true } || MediaProgress.Visibility != Visibility.Visible) return;
         double f = _progressDragging ? _progressFraction : SeekAwareFraction(p);
         MediaProgressFill.Width = Math.Max(0, f * MediaProgressTrack.ActualWidth);
