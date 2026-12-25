@@ -84,7 +84,7 @@ public static class StartSearch
     private static readonly string[] SafeExt =
     {
         ".txt", ".md", ".log", ".csv", ".json", ".xml", ".rtf", ".pdf", ".epub",
-        ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp",
+        ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp",
         ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg", ".ico", ".heic", ".tif", ".tiff",
         ".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".wma", ".mp4", ".mkv", ".avi", ".mov", ".webm", ".wmv", ".m4v",
     };
