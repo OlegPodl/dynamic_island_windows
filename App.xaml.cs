@@ -35,7 +35,13 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private GlobalHotkey? _hotkey;
     private GlobalHotkey? _textHotkey;
-    private GlobalHotkey? _micHotkey, _playHotkey, _nextHotkey, _prevHotkey;
+    private GlobalHotkey? _micHotkey, _playHotkey, _nextHotkey, _prevHotkey, _switcherHotkey;
+
+    /// <summary>Переключатель окон: Snapshot / Activate / Close (см. SwitcherService).</summary>
+    public SwitcherService Switcher { get; } = new();
+
+    /// <summary>Нажато сочетание переключателя — экрану показать список окон (UI-поток).</summary>
+    public event Action? SwitcherRequested;
 
     /// <summary>Таймер Pomodoro: пока не запущен, ни потоков, ни таймеров не держит.</summary>
     public PomodoroTimer Pomodoro { get; } = new();
@@ -184,6 +190,9 @@ public partial class App : Application
         _micHotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle, GlobalHotkey.MicMuteId);
         _micHotkey.Pressed += () => { try { _hud?.ToggleMicMute(); } catch (Exception ex) { Log.Write($"mic mute failed: {ex.GetType().Name}"); } };
         _micHotkey.Set(HotkeyGesture.Parse(Settings.MicMuteHotkey));
+        _switcherHotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle, GlobalHotkey.SwitcherId);
+        _switcherHotkey.Pressed += () => SwitcherRequested?.Invoke();
+        _switcherHotkey.Set(HotkeyGesture.Parse(Settings.SwitcherHotkey));
         _playHotkey = MediaHotkey(GlobalHotkey.PlayPauseId, Settings.PlayPauseHotkey, m => m.TogglePlayPauseAsync());
         _nextHotkey = MediaHotkey(GlobalHotkey.NextTrackId, Settings.NextTrackHotkey, m => m.NextAsync());
         _prevHotkey = MediaHotkey(GlobalHotkey.PrevTrackId, Settings.PrevTrackHotkey, m => m.PreviousAsync());
@@ -326,6 +335,15 @@ public partial class App : Application
     public bool SetPrevHotkey(HotkeyGesture? gesture) { Settings.PrevTrackHotkey = gesture?.ToString() ?? ""; return _prevHotkey?.Set(gesture) ?? false; }
 
     /// <summary>То же для «микрофон вкл/выкл».</summary>
+    public HotkeyGesture? CurrentSwitcherHotkey => _switcherHotkey?.Current;
+    public string? SwitcherHotkeyError => _switcherHotkey?.Error;
+
+    public bool SetSwitcherHotkey(HotkeyGesture? gesture)
+    {
+        Settings.SwitcherHotkey = gesture?.ToString() ?? "";
+        return _switcherHotkey?.Set(gesture) ?? false;
+    }
+
     public HotkeyGesture? CurrentMicHotkey => _micHotkey?.Current;
     public string? MicHotkeyError => _micHotkey?.Error;
 
@@ -336,8 +354,8 @@ public partial class App : Application
     }
 
     /// <summary>Пока окно настроек ловит новое сочетание, старые снимаем, иначе Windows не отдаст их окну.</summary>
-    public void SuspendHotkey() { _hotkey?.Suspend(); _textHotkey?.Suspend(); _micHotkey?.Suspend(); _playHotkey?.Suspend(); _nextHotkey?.Suspend(); _prevHotkey?.Suspend(); }
-    public void ResumeHotkey() { _hotkey?.Resume(); _textHotkey?.Resume(); _micHotkey?.Resume(); _playHotkey?.Resume(); _nextHotkey?.Resume(); _prevHotkey?.Resume(); }
+    public void SuspendHotkey() { _hotkey?.Suspend(); _textHotkey?.Suspend(); _micHotkey?.Suspend(); _playHotkey?.Suspend(); _nextHotkey?.Suspend(); _prevHotkey?.Suspend(); _switcherHotkey?.Suspend(); }
+    public void ResumeHotkey() { _hotkey?.Resume(); _textHotkey?.Resume(); _micHotkey?.Resume(); _playHotkey?.Resume(); _nextHotkey?.Resume(); _prevHotkey?.Resume(); _switcherHotkey?.Resume(); }
 
     public void OpenSettings()
     {
@@ -420,6 +438,7 @@ public partial class App : Application
         _hotkey?.Dispose();
         _textHotkey?.Dispose();
         _micHotkey?.Dispose();
+        _switcherHotkey?.Dispose();
         _playHotkey?.Dispose();
         _nextHotkey?.Dispose();
         _prevHotkey?.Dispose();

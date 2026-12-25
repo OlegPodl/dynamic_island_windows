@@ -16,6 +16,7 @@ internal sealed class GlobalHotkey : IDisposable
     public const int ToggleId = 0x4449;       // «DI»; своё окно — свои id
     public const int ScreenTextId = 0x444A;
     public const int MicMuteId = 0x444B;
+    public const int SwitcherId = 0x4450;
     public const int PlayPauseId = 0x444C;
     public const int NextTrackId = 0x444D;
     public const int PrevTrackId = 0x444E;
