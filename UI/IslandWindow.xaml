@@ -234,7 +234,7 @@
 
             <!-- Свёрнуто, играет музыка: мини-обложка слева, эквалайзер справа -->
             <Grid x:Name="CompactMediaLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="6,0,14,0">
-                <Border Width="24" Height="24" CornerRadius="7" Background="#33FFFFFF"
+                <Border x:Name="CompactCoverBox" Width="24" Height="24" CornerRadius="7" Background="#33FFFFFF"
                         HorizontalAlignment="Left" VerticalAlignment="Center">
                     <Border CornerRadius="7">
                         <Border.Background>
@@ -317,7 +317,7 @@
                         AutomationProperties.AutomationId="HubPlayerTile" AutomationProperties.Name="Плеер" MouseLeftButtonUp="HubPlayer_Click">
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <Border Width="84" Height="84" CornerRadius="12" Background="#26FFFFFF" VerticalAlignment="Top" Margin="0,2,12,0">
+                        <Border x:Name="HubCoverBox" Width="84" Height="84" CornerRadius="12" Background="#26FFFFFF" VerticalAlignment="Top" Margin="0,2,12,0">
                             <Grid>
                                 <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8D6;" FontSize="24" Opacity="0.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 <Border CornerRadius="12"><Border.Background><ImageBrush x:Name="HubCoverBrush" Stretch="UniformToFill" /></Border.Background></Border>
@@ -831,6 +831,13 @@
                     </Grid>
                 </StackPanel>
             </Grid>
+
+            <!-- Обложка «переезжает» между свёрнутой пилюлей и плеером хаба (TV-134): призрак живёт только во время перехода -->
+            <Canvas x:Name="CoverGhostHost" IsHitTestVisible="False">
+                <Border x:Name="CoverGhost" Visibility="Collapsed" CornerRadius="9" Width="24" Height="24">
+                    <Border.Background><ImageBrush x:Name="CoverGhostBrush" Stretch="UniformToFill" /></Border.Background>
+                </Border>
+            </Canvas>
         </Grid>
     </Border>
     </Grid>

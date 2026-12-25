@@ -1045,8 +1045,10 @@ public partial class IslandWindow : Window
         _clockTimer.Stop();
         if (IsMusicPlaying)
         {
+            bool fromHub = _currentLayer == HubLayer; // с главной страницы хаба обложка уезжает обратно в мини-значок
             ShowLayer(CompactMediaLayer);
             AnimateTo(CompactMediaSize);
+            if (fromHub) MorphCover(false);
         }
         else
         {
@@ -1122,8 +1124,10 @@ public partial class IslandWindow : Window
         ApplyHubPage();
         UpdateProgress(); // ход трека в плитке плеера хаба: таймер идёт, пока хаб на экране
         _clockTimer.Start();
+        bool fromCompact = _currentLayer == CompactMediaLayer; // обложка едет только из свёрнутой пилюли с музыкой
         ShowLayer(HubLayer);
         AnimateTo(HubSize());
+        if (fromCompact) MorphCover(true);
     }
 
     /// <summary>«Назад» на вложенном экране: на предыдущий экран, в конце — в хаб.</summary>
@@ -1322,6 +1326,7 @@ public partial class IslandWindow : Window
 
     private void ShowLayer(UIElement target)
     {
+        CancelCoverGhost();
         _currentLayer = target;
         foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HubLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, ClipListLayer, ShelfListLayer, CommandsListLayer, MonitorLayer, NotifLayer })
         {

@@ -123,3 +123,40 @@ public class Tv134DoneMarkTests
         Assert.DoesNotContain("Forever", m);
     }
 }
+
+public class Tv134CoverMorphTests
+{
+    private static string Here([CallerFilePath] string p = "") => p;
+    private static string Src(string dir, string file) =>
+        File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", dir, file)));
+
+    private static readonly Motion Normal = MotionPolicy.For(false, true);
+    private static readonly Motion Off = MotionPolicy.For(false, false);
+
+    [Fact]
+    public void Runs_OnlyWithMusicCoverAndVisiblePlayer()
+    {
+        Assert.True(CoverMorph.ShouldRun(true, true, true, Normal));
+        Assert.False(CoverMorph.ShouldRun(false, true, true, Normal));  // музыки нет
+        Assert.False(CoverMorph.ShouldRun(true, false, true, Normal));  // нет обложки
+        Assert.False(CoverMorph.ShouldRun(true, true, false, Normal));  // PiP или страница уведомлений — плеера нет
+    }
+
+    [Fact]
+    public void NoAnimations_NoMorph() => Assert.False(CoverMorph.ShouldRun(true, true, true, Off));
+
+    [Fact]
+    public void Ui_GhostIsEventOnly_AndAlwaysCleanedUp()
+    {
+        var m = Src("UI", "IslandWindow.CoverMorph.cs");
+        Assert.DoesNotContain("DispatcherTimer", m);
+        Assert.DoesNotContain("RepeatBehavior", m);
+        Assert.Contains("CoverGhost.Visibility = Visibility.Collapsed;", m);
+        Assert.Contains("compact.Y = (CompactMediaSize.Height - compact.Height) / 2;", m);
+        var w = Src("UI", "IslandWindow.xaml.cs");
+        Assert.Contains("CancelCoverGhost();\n        _currentLayer = target;", w.Replace("\r\n", "\n"));
+        Assert.Contains("if (fromCompact) MorphCover(true);", w);
+        Assert.Contains("if (fromHub) MorphCover(false);", w);
+        Assert.Contains("x:Name=\"CoverGhost\"", Src("UI", "IslandWindow.xaml"));
+    }
+}
