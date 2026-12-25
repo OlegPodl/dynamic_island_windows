@@ -110,7 +110,8 @@ internal static class ClipboardNative
     /// <summary>Очищает буфер, только если в нём до сих пор ровно этот текст: чужую копию не стираем.</summary>
     public static bool ClearIfText(IntPtr hwnd, string text)
     {
-        if (!OpenWithRetry(hwnd)) return false;
+        // При выходе окно пилюли уже уничтожено (OpenClipboard даёт 1400) — тогда открываем буфер без владельца: стереть так можно
+        if (!OpenWithRetry(hwnd) && !OpenWithRetry(IntPtr.Zero)) return false;
         try
         {
             if (!IsClipboardFormatAvailable(CF_UNICODETEXT)) return false;

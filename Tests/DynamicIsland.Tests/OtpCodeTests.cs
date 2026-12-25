@@ -79,4 +79,14 @@ public class OtpCodeTests
         Assert.Contains("ClearIfText", svc);
         Assert.Contains("if (_copied != null) ClearClipboard()", svc);
     }
+
+    [Fact] public void ClearIfText_FallsBackToOwnerlessOpen_WhenWindowIsGone()
+    {
+        var native = Src("Interop/ClipboardNative.cs");
+        var clear = native[native.IndexOf("public static bool ClearIfText", StringComparison.Ordinal)..];
+        clear = clear[..clear.IndexOf("private static int? ReadDword", StringComparison.Ordinal)];
+        Assert.Contains("OpenWithRetry(hwnd) && !OpenWithRetry(IntPtr.Zero)", clear);
+    }
+
+    [Fact] public void Regex_IsNotCompiled_ForMinimalStartupFootprint() => Assert.DoesNotContain("RegexOptions.Compiled", Src("Core/OtpCode.cs"));
 }
