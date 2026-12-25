@@ -1204,6 +1204,7 @@ public partial class IslandWindow : Window
         var now = DateTime.Now;
         ClockText.Text = now.ToString("HH:mm", CultureInfo.CurrentCulture);
         DateText.Text = now.ToString("ddd, d MMMM", CultureInfo.CurrentCulture);
+        HubGreeting.Text = Greeting.For(now.Hour);
         UpdateUsage();
         UpdateHubPomodoro();
     }

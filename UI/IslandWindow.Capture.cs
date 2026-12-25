@@ -47,6 +47,8 @@ public partial class IslandWindow
 
         SetCaptureLine(HubCaptureCam, cam && c != null ? CaptureView.Line(CaptureDevice.Camera, c.Apps(CaptureDevice.Camera)) : null);
         SetCaptureLine(HubCaptureMic, mic && c != null ? CaptureView.Line(CaptureDevice.Microphone, c.Apps(CaptureDevice.Microphone)) : null);
+        HubGreeting.Visibility = Greeting.Visible(HubCaptureCam.Visibility == Visibility.Visible, HubCaptureMic.Visibility == Visibility.Visible)
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static void SetCaptureLine(TextBlock line, string? text)
