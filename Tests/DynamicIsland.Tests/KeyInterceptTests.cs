@@ -225,7 +225,7 @@ public class KeyInterceptTests
 
 public class KeyInterceptWiringTests
 {
-    private static string Src(string rel, [CallerFilePath] string here = "") => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", rel)));
+    private static string Src(string rel, [CallerFilePath] string here = "") => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", rel))).Replace("\r\n", "\n");
 
     [Fact]
     public void Key_Codes_Are_Never_Logged_Or_Stored()

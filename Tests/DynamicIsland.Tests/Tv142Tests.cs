@@ -48,7 +48,7 @@ public class Tv142Tests
         Assert.Equal(8, PageCards(x, "Events").Length);
         Assert.Contains("Считать экранное время", PageCards(x, "Hub"));
         Assert.Contains("Таймер Pomodoro", PageCards(x, "Tools"));
-        Assert.Equal(8, PageCards(x, "Keys").Length);
+        Assert.Equal(9, PageCards(x, "Keys").Length);
         Assert.Contains("Переключатель окон", PageCards(x, "Keys"));
         Assert.Contains("Журнал", PageCards(x, "System"));
         Assert.Equal(Regex.Matches(x, "Text=\"[^\"]+\"[^>]*Style=\"\\{StaticResource RowTitle\\}\"").Count, all.Length); // ни одной карточки вне страниц

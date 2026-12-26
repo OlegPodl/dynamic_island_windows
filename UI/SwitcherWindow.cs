@@ -36,6 +36,7 @@ internal sealed class SwitcherWindow : Window
     private readonly List<ImageSource?> _icons = new(); // значки программ: копии картинок, живут только пока открыто окно
     private readonly List<(int Index, Border Slot, double W, double H)> _slots = new();
     private IntPtr _hwnd;
+    private App? _app;
     private bool _syncQueued;
     private int _selected;
     private bool _closing;
@@ -104,11 +105,15 @@ internal sealed class SwitcherWindow : Window
         Paint();
 
         PreviewKeyDown += OnKey;
+        // Открыто по Alt+Tab (TV-144): клавиши и отпускание Alt приходят от перехватчика, а не окну — Tab съеден, Alt отпущен вне окна
+        _app = Application.Current as App;
+        if (_app != null) _app.SwitcherKey += OnInterceptKey;
         Deactivated += (_, _) => CloseNow();
         Closed += (_, _) =>
         {
             ReleaseThumbs();
             _icons.Clear();
+            if (_app != null) _app.SwitcherKey -= OnInterceptKey;
             if (_current == this) _current = null;
             // Окно и его дерево — мусор: один раз собираем сразу после закрытия, а не ждём сброс раз в 15 минут (без таймера: после очереди ввода)
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => GC.Collect(2, GCCollectionMode.Forced, true, true)));
@@ -229,6 +234,19 @@ internal sealed class SwitcherWindow : Window
             _meta.Text = cur.Sub.Length > 0 ? cur.Sub + " · " + SwitcherStrip.Counter(_selected, _rows.Count) : SwitcherStrip.Counter(_selected, _rows.Count);
         }
         QueueSync();
+    }
+
+    /// <summary>Alt+Tab через перехватчик: Next/Prev двигают выбор, Commit (Alt отпущен) активирует выбранное, Cancel (Esc) закрывает. Окно при этом не теряет смысла от потери Alt.</summary>
+    private void OnInterceptKey(InterceptAction a)
+    {
+        if (_closing) return;
+        switch (a)
+        {
+            case InterceptAction.SwitcherNext: Step(false); break;
+            case InterceptAction.SwitcherPrev: Step(true); break;
+            case InterceptAction.SwitcherCommit: Go(); break;
+            case InterceptAction.SwitcherCancel: CloseNow(); break;
+        }
     }
 
     private void OnKey(object sender, KeyEventArgs e)

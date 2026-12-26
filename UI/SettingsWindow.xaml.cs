@@ -76,6 +76,9 @@ public partial class SettingsWindow : Window
         ClipboardBox.IsChecked = settings.ClipboardHistoryEnabled;
         HubClipTextBox.IsChecked = settings.ShowHubClipText;
         ScreenTimeBox.IsChecked = settings.ScreenTimeEnabled;
+        InterceptBox.IsChecked = settings.InterceptWinTabEnabled;
+        InterceptUipiNote.Text = KeyInterceptService.UipiNote;
+        InterceptPrivacyNote.Text = KeyInterceptService.PrivacyNote;
         ClipSizeSlider.Value = Math.Clamp(settings.ClipboardHistorySize, 5, 50);
         ClipSizeValue.Text = ((int)ClipSizeSlider.Value).ToString();
         HoverDelaySlider.Value = HoverDelay.Clamp(settings.HoverDelayMs);
@@ -427,6 +430,15 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.ShowHubClipText = HubClipTextBox.IsChecked == true;
+        _apply();
+    }
+
+    /// <summary>Перехват Win и Alt+Tab (TV-144): выключатель ставит или снимает хук сразу.</summary>
+    private void Intercept_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.InterceptWinTabEnabled = InterceptBox.IsChecked == true;
+        ((App)Application.Current).SetInterceptEnabled(_settings.InterceptWinTabEnabled);
         _apply();
     }
 

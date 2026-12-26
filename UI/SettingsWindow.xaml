@@ -974,6 +974,20 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE765;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="InterceptBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="Intercept_Changed" Unchecked="Intercept_Changed"
+                                  AutomationProperties.Name="Перехватывать Win и Alt+Tab" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Перехватывать Win и Alt+Tab" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Одиночная клавиша Win открывает наш поиск, Alt+Tab — наш переключатель окон (вместо системных)" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="InterceptUipiNote" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            <TextBlock x:Name="InterceptPrivacyNote" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
                 </StackPanel>
                 <StackPanel x:Name="PageSystem" Tag="Система">
                     <TextBlock x:Name="HeadingSystem" Text="Система" Style="{StaticResource PageTitle}" />
