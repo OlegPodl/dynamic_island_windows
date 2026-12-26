@@ -49,7 +49,9 @@ public class Tv137Tests
         Assert.DoesNotContain("AllowsTransparency = true", s);
         Assert.Contains("foreach (var r in _rows) _thumbs.Add(Register(r.Window));", s);
         Assert.Contains("SwitcherThumbs.WantsThumb(w.Minimized)", s);
-        Assert.Contains("Closed += (_, _) => { ReleaseThumbs();", s);
+        Assert.Contains("Closed += (_, _) =>\n        {\n            ReleaseThumbs();", s);
+        Assert.Contains("GC.Collect(2, GCCollectionMode.Forced, true, true)", s);   // один сбор после закрытия, без таймера
+        Assert.Contains("if (w._closing || !w.IsVisible) return;", s);              // закрылись при показе — Activate не зовём
         Assert.Contains("_thumbs[removed]?.Dispose(); _thumbs.RemoveAt(removed);", s);
         Assert.Contains("foreach (var t in _thumbs) t?.Dispose();", s);
         Assert.Contains("t.Dispose();\n        return null;", s);                  // не вышло — освободить и вернуть иконку

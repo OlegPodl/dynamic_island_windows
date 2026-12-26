@@ -44,9 +44,11 @@ internal sealed class SwitcherWindow : Window
         var rows = SwitcherList.Rows(service.Snapshot()).ToList();
         if (rows.Count == 0) return;
         _current = new SwitcherWindow(service, rows, topOffset, text);
-        _current.Show();
-        _current.Activate();
-        _current.Focus();
+        var w = _current;
+        w.Show();
+        if (w._closing || !w.IsVisible) return; // потеряли фокус прямо при показе и закрылись — Activate на закрытом окне бросает
+        w.Activate();
+        w.Focus();
     }
 
     private SwitcherWindow(SwitcherService service, List<SwitcherRow> rows, double topOffset, Brush text)
@@ -92,7 +94,13 @@ internal sealed class SwitcherWindow : Window
 
         PreviewKeyDown += OnKey;
         Deactivated += (_, _) => CloseNow();
-        Closed += (_, _) => { ReleaseThumbs(); if (_current == this) _current = null; };
+        Closed += (_, _) =>
+        {
+            ReleaseThumbs();
+            if (_current == this) _current = null;
+            // Окно и его дерево — мусор: один раз собираем сразу после закрытия, а не ждём сброс раз в 15 минут (без таймера: после очереди ввода)
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => GC.Collect(2, GCCollectionMode.Forced, true, true)));
+        };
     }
 
     private PipThumbnail? Register(SwitchWindow w)
