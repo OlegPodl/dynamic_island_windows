@@ -55,8 +55,7 @@ public class Tv137Tests
         Assert.Contains("_thumbs[removed]?.Dispose(); _thumbs.RemoveAt(removed);", s);
         Assert.Contains("foreach (var t in _thumbs) t?.Dispose();", s);
         Assert.Contains("t.Dispose();\n        return null;", s);                  // не вышло — освободить и вернуть иконку
-        Assert.Contains("_scroll.ScrollChanged += (_, _) => QueueSync();", s);
-        Assert.Contains("SwitcherThumbs.FullyVisible(", s);
+        Assert.Contains("t.Update(0, 0, 1, 1, false, false); continue; }", s);   // окна вне ленты — миниатюра скрыта (TV-143)
         Assert.Contains("t.Update(", s);
         Assert.Contains("(IntPtr)w.Handle", s);
     }
