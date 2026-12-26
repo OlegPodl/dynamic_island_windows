@@ -42,7 +42,6 @@ public class Tv142Tests
         var x = Src("UI", "SettingsWindow.xaml");
         var all = new[] { "Appearance", "Pill", "Notif", "Events", "Hub", "Tools", "Keys", "System" }.SelectMany(p => PageCards(x, p)).ToArray();
         Assert.Equal(all.Length, all.Distinct().Count());                                   // нет дублей
-        Assert.Equal(40 - 1 /* «Не беспокоить» живёт внутри Pomodoro */ + 0, all.Length - 0 - 0 + 0 - (all.Length - 39) ); // см. ниже точный состав
         Assert.Equal(3, PageCards(x, "Appearance").Length);
         Assert.Equal(new[] { "Задержка перед разворачиванием", "Спокойная анимация", "Прятать пилюлю в полноэкранном", "Не прятать над браузером" }, PageCards(x, "Pill"));
         Assert.Equal(6, PageCards(x, "Notif").Length);
@@ -52,8 +51,7 @@ public class Tv142Tests
         Assert.Equal(8, PageCards(x, "Keys").Length);
         Assert.Contains("Переключатель окон", PageCards(x, "Keys"));
         Assert.Contains("Журнал", PageCards(x, "System"));
-        // ни одной карточки вне страниц: сколько всего RowTitle-карточек в файле, столько и на страницах
-        Assert.Equal(Regex.Matches(x, "Style=\"\\{StaticResource RowTitle\\}\"").Count, all.Length + Regex.Matches(x, "Style=\"\\{StaticResource RowTitle\\}\"").Count - all.Length);
+        Assert.Equal(Regex.Matches(x, "Text=\"[^\"]+\"[^>]*Style=\"\\{StaticResource RowTitle\\}\"").Count, all.Length); // ни одной карточки вне страниц
     }
 
     [Fact]
@@ -79,6 +77,7 @@ public class Tv142Tests
         Assert.DoesNotContain("Task.Run", part);
         Assert.Contains("SettingsSearch.Matches(q, t)", part);
         Assert.Contains("e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control", c);
+        Assert.Contains("SearchBox.Clear(); ShowSection(i);", c); // клик по разделу очищает поиск
         Assert.Contains("SearchBox.Clear()", c);
         Assert.Contains("PagesScroll.ScrollToTop();", part);
     }
