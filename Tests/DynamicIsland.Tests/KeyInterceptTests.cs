@@ -287,7 +287,8 @@ public class KeyInterceptWiringTests
         Assert.Contains("KeyInterceptPolicy.AllowAction(r.Action, IsFullscreenSafe())", svc); // в игре — обычные Win/Alt+Tab
         Assert.Contains("if (fs && _kb != IntPtr.Zero)", svc); // в игре клавиатурный хук снимается совсем
         Assert.Contains("else if (!fs && _kb == IntPtr.Zero)", svc); // и возвращается, когда игра ушла
-        Assert.Contains("private void Reevaluate()", svc); // на смене переднего окна хук снимается/ставится
+        Assert.Contains("private bool Reevaluate()", svc);
+        Assert.Contains("if (_startFailed) { _thread = null; _threadId = 0; }", svc); // не встал хук — Active не врёт // на смене переднего окна хук снимается/ставится
         // в колбэке нет блокирующих вызовов в UI-поток
         Assert.DoesNotContain("Dispatcher.Invoke(", svc);
         Assert.DoesNotContain(".Wait(", svc.Replace("ready.Wait(2000)", ""));

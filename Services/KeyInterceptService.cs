@@ -65,6 +65,7 @@ public sealed class KeyInterceptService : IDisposable
     private bool _disposed;
     private HookProc? _proc;
     private WinEventProc? _fgProc;
+    private volatile bool _startFailed;
     private IntPtr _kb; // хук клавиатуры: ставится и снимается только на потоке хука
 
     /// <summary>Запрос действия (приходит через post, то есть на UI-потоке).</summary>
@@ -85,11 +86,13 @@ public sealed class KeyInterceptService : IDisposable
             if (active)
             {
                 _auto = new KeyIntercept();
+                _startFailed = false;
                 var ready = new ManualResetEventSlim(false);
                 _thread = new Thread(() => Run(ready)) { IsBackground = true, Name = "key-intercept", Priority = ThreadPriority.AboveNormal };
                 _thread.SetApartmentState(ApartmentState.STA);
                 _thread.Start();
                 ready.Wait(2000);
+                if (_startFailed) { _thread = null; _threadId = 0; } // хук не встал: честно «не активен»
             }
             else
             {
@@ -111,9 +114,10 @@ public sealed class KeyInterceptService : IDisposable
             _proc = Callback;
             _fgProc = (h, ev, hwnd, obj, child, thread, time) => Reevaluate();
             fg = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, _fgProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-            Reevaluate();
-            if (_kb == IntPtr.Zero && fg == IntPtr.Zero) Log.Write("key intercept: hook failed");
+            bool ok = Reevaluate();
+            if (!ok || fg == IntPtr.Zero) { _startFailed = true; Log.Write("key intercept: hook failed"); }
             ready.Set();
+            if (_startFailed) return;
             while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
         }
         catch (Exception ex) { Log.Write($"key intercept thread failed: {ex.GetType().Name}"); ready.Set(); }
@@ -126,7 +130,7 @@ public sealed class KeyInterceptService : IDisposable
     }
 
     /// <summary>Полноэкранное окно (игра) спереди — клавиатурный хук снимаем совсем, иначе (снова) ставим. Только на потоке хука, на смене переднего окна.</summary>
-    private void Reevaluate()
+    private bool Reevaluate()
     {
         try
         {
@@ -140,10 +144,11 @@ public sealed class KeyInterceptService : IDisposable
             else if (!fs && _kb == IntPtr.Zero)
             {
                 _kb = SetWindowsHookEx(WH_KEYBOARD_LL, _proc!, GetModuleHandle(null), 0);
-                if (_kb == IntPtr.Zero) Log.Write("key intercept: keyboard hook failed");
+                if (_kb == IntPtr.Zero) { Log.Write("key intercept: keyboard hook failed"); return false; }
             }
+            return true;
         }
-        catch (Exception ex) { Log.Write($"key intercept reevaluate failed: {ex.GetType().Name}"); }
+        catch (Exception ex) { Log.Write($"key intercept reevaluate failed: {ex.GetType().Name}"); return false; }
     }
 
     private bool IsFullscreenSafe()
