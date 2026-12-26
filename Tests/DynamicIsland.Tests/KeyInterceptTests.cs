@@ -223,6 +223,121 @@ public class KeyInterceptTests
     }
 }
 
+public class KeyInterceptDefectsTests
+{
+    private const int Win = KeyIntercept.VkLWin, Alt = KeyIntercept.VkLMenu, Tab = KeyIntercept.VkTab, Shift = KeyIntercept.VkLShift;
+    private long _t;
+    private InterceptResult K(KeyIntercept k, int vk, bool down, bool? alt = null, int dt = 10) { _t += dt; return k.OnKey(vk, down, false, _t, alt); }
+
+    [Fact]
+    public void Double_Win_Second_Tap_Is_Also_Intercepted_With_Mask()
+    {
+        var k = new KeyIntercept();
+        K(k, Win, true); Assert.Equal(InterceptAction.OpenStart, K(k, Win, false).Action);
+        K(k, Win, true, null, 300);
+        var u = K(k, Win, false);
+        Assert.Equal(InterceptAction.OpenStart, u.Action); // второй Win закрывает наш Start (App переключает окно)
+        Assert.True(u.InjectMask);                        // и Windows не открывает свой «Пуск»
+        Assert.False(u.Swallow);
+    }
+
+    [Fact]
+    public void Tab_Many_Times_With_Own_Window_In_Front_Keeps_Stepping_And_Commit_Arrives()
+    {
+        var k = new KeyIntercept();
+        K(k, Alt, true);
+        Assert.Equal(InterceptAction.OpenSwitcher, K(k, Tab, true, true).Action);
+        K(k, Tab, false, true);
+        for (int i = 0; i < 6; i++)
+        {
+            var r = K(k, Tab, true, true);
+            Assert.True(r.Swallow); Assert.Equal(InterceptAction.SwitcherNext, r.Action);
+            Assert.True(K(k, Tab, false, true).Swallow);
+        }
+        K(k, Shift, true, true);
+        Assert.Equal(InterceptAction.SwitcherPrev, K(k, Tab, true, true).Action);
+        K(k, Tab, false, true); K(k, Shift, false, true);
+        Assert.Equal(InterceptAction.SwitcherCommit, K(k, Alt, false, false).Action);
+    }
+
+    [Fact]
+    public void Lost_Alt_Up_Is_Detected_By_Event_Flag_And_Switcher_Cancelled()
+    {
+        var k = new KeyIntercept();
+        K(k, Alt, true); K(k, Tab, true, true); K(k, Tab, false, true);
+        // Alt-up потерян: следующая клавиша приходит уже без флага Alt
+        var r = K(k, 0x41, true, false);
+        Assert.Equal(InterceptAction.SwitcherCancel, r.Action);
+        Assert.False(r.Swallow);
+        Assert.False(k.SwitcherOpen);
+        Assert.False(k.ModifierHeld);
+    }
+
+    [Fact]
+    public void Alt_Flag_Without_Our_State_Starts_Alt_Tab_When_Hook_Installed_Late()
+    {
+        var k = new KeyIntercept();
+        Assert.Equal(InterceptAction.OpenSwitcher, K(k, Tab, true, true).Action);
+    }
+
+    [Fact]
+    public void Plain_Tab_Without_Flag_Is_Not_Intercepted()
+    {
+        var k = new KeyIntercept();
+        Assert.Equal(InterceptResult.Pass, K(k, Tab, true, false));
+    }
+
+    [Fact]
+    public void Stuck_Win_Is_Forgotten_After_Silence()
+    {
+        var k = new KeyIntercept();
+        K(k, Win, true);                 // Win-up потерян
+        K(k, Win, true, null, KeyIntercept.StuckMs + 10); // новое нажатие через время — свежее
+        Assert.Equal(InterceptAction.OpenStart, K(k, Win, false).Action);
+    }
+
+    [Fact]
+    public void Win_Auto_Repeat_Within_Silence_Limit_Stays_A_Hold()
+    {
+        var k = new KeyIntercept();
+        K(k, Win, true);
+        for (int i = 0; i < 5; i++) K(k, Win, true, null, 30);
+        Assert.Equal(InterceptResult.Pass, K(k, Win, false));
+    }
+
+    [Fact]
+    public void ModifierHeld_Tracks_Win_And_Alt()
+    {
+        var k = new KeyIntercept();
+        Assert.False(k.ModifierHeld);
+        K(k, Win, true); Assert.True(k.ModifierHeld);
+        K(k, Win, false); Assert.False(k.ModifierHeld);
+        K(k, Alt, true); Assert.True(k.ModifierHeld);
+        K(k, Alt, false); Assert.False(k.ModifierHeld);
+    }
+
+    [Fact]
+    public void Hook_Installs_Immediately_On_Enable_And_Is_Removed_On_Disable()
+    {
+        using var svc = new DynamicIsland.Services.KeyInterceptService(a => a(), () => false);
+        svc.SetActive(true);
+        Assert.True(svc.Active);
+        Assert.True(svc.HookInstalled); // хук стоит уже к моменту возврата из SetActive — «включение сразу»
+        svc.SetActive(false);
+        Assert.False(svc.Active);
+    }
+
+    [Fact]
+    public void Hook_Is_Not_Installed_While_Fullscreen_And_Appears_When_It_Ends()
+    {
+        bool fs = true;
+        using var svc = new DynamicIsland.Services.KeyInterceptService(a => a(), () => fs);
+        svc.SetActive(true);
+        Assert.True(svc.Active);
+        Assert.False(svc.HookInstalled); // игра спереди — хука нет
+    }
+}
+
 public class KeyInterceptPolicyTests
 {
     [Theory]
@@ -284,9 +399,13 @@ public class KeyInterceptWiringTests
         Assert.DoesNotContain("DispatcherTimer", svc);
         Assert.Contains("new Thread(", svc);
         Assert.Contains("UnhookWindowsHookEx(_kb)", svc);
-        Assert.Contains("if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, IsFullscreenSafe()))", svc); // в игре — обычные Win/Alt+Tab, проба только на Open*
+        Assert.Contains("if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, _fsAtDown))", svc); // в игре — обычные Win/Alt+Tab; решение — по состоянию на нажатии Win/Alt
+        Assert.Contains("if (first) _fsAtDown = IsFullscreenSafe();", svc); // проба только на первом Win/Alt
+        Assert.DoesNotContain("GetAsyncKeyState", svc);       // внутри LL-хука его состояние ещё не обновлено — берём флаг из события
+        Assert.Contains("LLKHF_ALTDOWN", svc);
+        Assert.Contains("bool fs = ForegroundPid.Get() != Environment.ProcessId && IsFullscreenSafe();", svc); // свои окна не меняют состояние хука
         // IsFullscreenSafe() (Probe) зовётся лишь из Reevaluate и на Open*, не на каждой клавише
-        Assert.Equal(3, svc.Split("IsFullscreenSafe()").Length - 1); // объявление, Reevaluate и одно условие на Open*
+        Assert.Equal(3, svc.Split("IsFullscreenSafe()").Length - 1); // объявление, Reevaluate и первый Win/Alt
         Assert.Contains("if (fs && _kb != IntPtr.Zero)", svc); // в игре клавиатурный хук снимается совсем
         Assert.Contains("else if (!fs && _kb == IntPtr.Zero)", svc); // и возвращается, когда игра ушла
         Assert.Contains("private bool Reevaluate()", svc);

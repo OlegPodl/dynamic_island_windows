@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Threading;
 using DynamicIsland.Core;
+using DynamicIsland.Interop;
 
 namespace DynamicIsland.Services;
 
@@ -19,7 +20,7 @@ public sealed class KeyInterceptService : IDisposable
 
     private const int WH_KEYBOARD_LL = 13;
     private const int WM_KEYDOWN = 0x0100, WM_SYSKEYDOWN = 0x0104;
-    private const uint LLKHF_INJECTED = 0x10;
+    private const uint LLKHF_INJECTED = 0x10, LLKHF_ALTDOWN = 0x20;
     private const uint WM_QUIT = 0x0012;
     private const uint EVENT_SYSTEM_FOREGROUND = 0x0003, WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
 
@@ -52,7 +53,6 @@ public sealed class KeyInterceptService : IDisposable
     [DllImport("user32.dll")] private static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
     [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint thread, uint msg, UIntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
-    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vk);
     [DllImport("kernel32.dll")] private static extern IntPtr GetModuleHandle(string? name);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
 
@@ -66,6 +66,7 @@ public sealed class KeyInterceptService : IDisposable
     private HookProc? _proc;
     private WinEventProc? _fgProc;
     private volatile bool _startFailed;
+    private volatile bool _fsAtDown; // полноэкранное было на первом нажатии Win/Alt: решение держим до отпускания (F11 в браузере)
     private IntPtr _kb; // хук клавиатуры: ставится и снимается только на потоке хука
 
     /// <summary>Запрос действия (приходит через post, то есть на UI-потоке).</summary>
@@ -75,6 +76,9 @@ public sealed class KeyInterceptService : IDisposable
     public KeyInterceptService(Action<Action> post, Func<bool> isFullscreen) { _post = post; _isFullscreen = isFullscreen; }
 
     public bool Active { get { lock (_gate) return _thread != null; } }
+
+    /// <summary>Клавиатурный хук сейчас стоит (в полноэкранном его нет, это норма).</summary>
+    internal bool HookInstalled => _kb != IntPtr.Zero;
 
     /// <summary>Поставить/снять хук (идемпотентно). Снятие закрывает открытый переключатель без выбора.</summary>
     public void SetActive(bool active)
@@ -134,7 +138,8 @@ public sealed class KeyInterceptService : IDisposable
     {
         try
         {
-            bool fs = IsFullscreenSafe();
+            // свои окна (Start, переключатель, настройки) — не игра: хук не снимаем, а если его ещё нет (включили из настроек) — ставим сразу
+            bool fs = ForegroundPid.Get() != Environment.ProcessId && IsFullscreenSafe();
             if (fs && _kb != IntPtr.Zero)
             {
                 UnhookWindowsHookEx(_kb); _kb = IntPtr.Zero;
@@ -167,15 +172,17 @@ public sealed class KeyInterceptService : IDisposable
                 bool down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
                 bool injected = (k.flags & LLKHF_INJECTED) != 0;
                 InterceptResult r;
-                InterceptAction stale = InterceptAction.None;
+                bool altCtx = (k.flags & LLKHF_ALTDOWN) != 0;
+                bool modKey = !injected && down && (k.vkCode is 0x5B or 0x5C or 0xA4 or 0xA5 or 0x12);
+                bool first;
+                lock (_gate) { if (_thread == null) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam); first = modKey && !_auto.ModifierHeld; }
+                if (first) _fsAtDown = IsFullscreenSafe(); // Probe только на первом Win/Alt, не на каждой клавише
                 lock (_gate)
                 {
                     if (_thread == null) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
-                    if (_auto.Busy && !injected) stale = _auto.Resync(vk => (GetAsyncKeyState(vk) & 0x8000) != 0);
-                    r = _auto.OnKey((int)k.vkCode, down, injected, k.time);
+                    r = _auto.OnKey((int)k.vkCode, down, injected, k.time, altCtx);
                 }
-                if (stale != InterceptAction.None) Raise(stale);
-                if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, IsFullscreenSafe())) // Probe только на самом перехвате, не на каждой клавише
+                if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, _fsAtDown)) // решение — по состоянию на нажатии Win/Alt
                 {
                     // полноэкранное окно (игра) спереди: пусть работают обычные Win и Alt+Tab
                     lock (_gate) _auto.Reset();

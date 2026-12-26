@@ -29,12 +29,16 @@ public sealed class KeyIntercept
     public const int VkMask = 0xE8; // не назначенная клавиша
     /// <summary>Дольше этого Win не считается «одиночным нажатием» (человек передумал).</summary>
     public const int WinHoldMs = 800;
+    /// <summary>Win «зажат» без новых событий дольше этого — считаем, что отпускание потеряно.</summary>
+    public const int StuckMs = 2000;
 
     private bool _winDown, _winTainted, _altDown, _ctrlDown, _shiftDown, _switcherOpen, _altMask, _tabSwallowed, _escSwallowed;
-    private long _winAt;
+    private long _winAt, _winLast;
 
     /// <summary>Что-то зажато или открыт переключатель — пора сверять состояние с реальной клавиатурой.</summary>
     public bool Busy => _winDown || _altDown || _switcherOpen;
+    /// <summary>Win или Alt сейчас зажаты: следующее нажатие Win/Alt — первое («свежее»), по нему решаем, перехватывать ли.</summary>
+    public bool ModifierHeld => _winDown || _altDown;
     public bool SwitcherOpen => _switcherOpen;
 
     private static bool IsWin(int vk) => vk is VkLWin or VkRWin;
@@ -42,16 +46,30 @@ public sealed class KeyIntercept
     private static bool IsCtrl(int vk) => vk is VkControl or VkLControl or VkRControl;
     private static bool IsShift(int vk) => vk is VkShift or VkLShift or VkRShift;
 
-    public InterceptResult OnKey(int vk, bool down, bool injected, long tickMs)
+    /// <param name="altContext">Флаг LLKHF_ALTDOWN из события хука (Alt зажат в момент этой клавиши) — надёжнее GetAsyncKeyState внутри хука;
+    /// null — не знаем (тесты, старое поведение). Расхождение с нашим состоянием лечит залипание: потерянное отпускание Alt закрывает переключатель.</param>
+    public InterceptResult OnKey(int vk, bool down, bool injected, long tickMs, bool? altContext = null)
     {
         if (injected) return InterceptResult.Pass; // свои 0xE8 и чужие программы не трогаем
+
+        if (altContext is { } alt && !IsWin(vk) && !IsAlt(vk) && !IsCtrl(vk) && !IsShift(vk))
+        {
+            if (_altDown && !alt)
+            {
+                // Alt-up мы не увидели (смена окна/сессии): забываем Alt и закрываем переключатель без выбора
+                _altDown = false; _altMask = false;
+                if (_switcherOpen) { _switcherOpen = false; return new InterceptResult(false, false, InterceptAction.SwitcherCancel); }
+            }
+            else if (!_altDown && alt) _altDown = true; // хук встал при уже зажатом Alt
+        }
 
         if (IsWin(vk))
         {
             if (down)
             {
-                if (_winDown) { _winTainted = true; return InterceptResult.Pass; } // повтор автоповтором или вторая Win-клавиша
-                _winDown = true; _winAt = tickMs;
+                if (_winDown && tickMs - _winLast <= StuckMs) { _winLast = tickMs; _winTainted = true; return InterceptResult.Pass; } // автоповтор или вторая Win-клавиша
+                // _winDown залип (Win-up потерян) — начинаем заново
+                _winDown = true; _winAt = tickMs; _winLast = tickMs;
                 _winTainted = _altDown || _ctrlDown || _shiftDown;
                 return InterceptResult.Pass;
             }
