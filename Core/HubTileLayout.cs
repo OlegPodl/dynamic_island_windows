@@ -61,7 +61,26 @@ public sealed class HubTileLayout
         PlaceAddedLater(list);
         var ids = list.Where(c => c != null).Select(c => c!).ToList();
         if (ids.Count != Total || ids.Distinct().Count() != Total || !ids.All(id => DefaultOrder.Contains(id))) return new HubTileLayout();
+        KeepSectionsOnMain(list);
         return new HubTileLayout(list);
+    }
+
+    /// <summary>
+    /// Шапка и буфер (clock, clip) — секции главной, их нельзя унести на страницу инструментов. В сохранённых раскладках это бывало:
+    /// секция оставалась на странице инструментов, на главной освобождалось место, и там оказывалось больше двух плиток (они налезали друг на друга),
+    /// а «пустая» ячейка инструментов была занята секцией. Возвращаем секцию на главную: меняем её с плиткой/пустой ячейкой главной, остальное не трогаем.
+    /// </summary>
+    private static void KeepSectionsOnMain(string?[] cells)
+    {
+        foreach (var f in new[] { "clock", "clip" })
+        {
+            int at = Array.IndexOf(cells, f);
+            if (at < MainSlots) continue; // уже на главной (или такой плитки нет — сюда не попадём: валидация ниже сбросит)
+            int target = Array.FindIndex(cells, 0, MainSlots, c => c == null);
+            if (target < 0) target = Array.FindIndex(cells, 0, MainSlots, c => c != "clock" && c != "clip");
+            if (target < 0) continue;
+            (cells[target], cells[at]) = (cells[at], cells[target]);
+        }
     }
 
     /// <summary>Сохранение до TV-138 не знает про новые плитки: ставим их в первые пустые ячейки инструментов (если без них раскладка целая).</summary>

@@ -72,6 +72,7 @@ public partial class IslandWindow
             var el = TileById[id];
             Grid.SetRow(el, i / HubTileLayout.ToolColumns);
             Grid.SetColumn(el, i % HubTileLayout.ToolColumns);
+            Grid.SetColumnSpan(el, 1); // плитка с главной приходит с двумя колонками — на страницу инструментов только одна
             HubToolsPage.Children.Add(el);
         }
         ReflowMainTiles();
