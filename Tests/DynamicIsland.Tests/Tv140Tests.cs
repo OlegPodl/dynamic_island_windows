@@ -25,7 +25,7 @@ public class Tv140Tests
         Assert.Equal(0, l.PageOf("clock"));
         Assert.Equal(0, l.PageOf("clip"));
         Assert.True(l.Cells.Take(HubTileLayout.MainSlots).Count(c => c != null && !Fixed(c)) <= 2);
-        Assert.Equal(16, l.Order.Distinct().Count());                         // ничего не потеряно и не задвоено
+        Assert.Equal(HubTileLayout.Total, l.Order.Distinct().Count());                         // ничего не потеряно и не задвоено
         Assert.Equal("load", l.Cells[2]);                                     // плитка владельца осталась на месте
         Assert.Null(l.ToolPage[1]);                                           // «пустая» ячейка №2 теперь действительно пустая
         Assert.Equal("commands", l.ToolPage[0]);
@@ -44,7 +44,7 @@ public class Tv140Tests
         var l = HubTileLayout.FromCells(cells);
         Assert.Equal(0, l.PageOf("clip"));
         Assert.True(l.Cells.Take(4).Count(c => c != null && !Fixed(c)) <= 2);
-        Assert.Equal(16, l.Order.Distinct().Count());
+        Assert.Equal(HubTileLayout.Total, l.Order.Distinct().Count());
     }
 
     [Fact]
