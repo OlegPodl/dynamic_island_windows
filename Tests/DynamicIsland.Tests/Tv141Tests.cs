@@ -12,7 +12,7 @@ public class Tv141Tests
     public void Settings_HotkeySection_WarnsAboutInterceptingPrograms()
     {
         var x = File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "UI", "SettingsWindow.xaml"))).Replace("\r\n", "\n");
-        int title = x.IndexOf("Text=\"Управление\" Style=\"{StaticResource SectionTitle}\"", System.StringComparison.Ordinal);
+        int title = x.IndexOf("x:Name=\"PageKeys\"", System.StringComparison.Ordinal);
         int hint = x.IndexOf("x:Name=\"HotkeyInterceptHint\"", System.StringComparison.Ordinal);
         int firstHotkeyCard = x.IndexOf("AutomationProperties.Name=\"Сочетание клавиш", System.StringComparison.Ordinal);
         Assert.True(title > 0 && hint > title, "подсказка — сразу под заголовком раздела");
