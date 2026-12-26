@@ -108,11 +108,10 @@ public sealed class ScreenTimeLog
 
     internal static string CleanName(string? name)
     {
-        if (string.IsNullOrWhiteSpace(name)) return OtherName;
-        var chars = name.Where(c => !char.IsControl(c)).Take(MaxNameLength).ToArray();
-        var s = new string(chars).Trim();
+        var s = SafeText.Clean(name, MaxNameLength);
         return s.Length == 0 ? OtherName : s;
     }
+
 }
 
 /// <summary>

@@ -169,6 +169,22 @@ public class ScreenTimeTests
     }
 
     [Fact]
+    public void Name_Drops_Format_Chars_And_Keeps_Surrogate_Pairs()
+    {
+        var log = new ScreenTimeLog();
+        var d = ScreenTimeLog.DayKey(T0);
+        log.Add(d, "ev\u202Eil\u200B\u2066x", 5, false);
+        Assert.Equal("evilx", log.Top(T0, 1, false, 1).Single().Name);
+        var l2 = new ScreenTimeLog();
+        l2.Add(d, new string('a', 63) + "\U0001F600", 5, false); // пара не влезает — выбрасывается целиком, не рвётся
+        var n = l2.Top(T0, 1, false, 1).Single().Name;
+        Assert.Equal(new string('a', 63), n);
+        var l3 = new ScreenTimeLog();
+        l3.Add(d, "\u202E\u200B", 5, false);
+        Assert.Equal(ScreenTimeLog.OtherName, l3.Top(T0, 1, false, 1).Single().Name);
+    }
+
+    [Fact]
     public void Json_RoundTrip_And_Garbage_Is_Empty()
     {
         var log = new ScreenTimeLog();
