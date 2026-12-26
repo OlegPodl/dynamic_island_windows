@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using DynamicIsland.Core;
 using DynamicIsland.Interop;
 
@@ -70,7 +71,11 @@ public sealed class KeyInterceptService : IDisposable
     private volatile int _lastRealPid; // последний передний процесс, не являющийся меню «Пуск» Windows: под ним права и проверяем
     private volatile bool _higherAtDown; // спереди окно с правами выше наших на первом Win/Alt (UIPI): не перехватываем
     private volatile bool _fsAtDown; // полноэкранное было на первом нажатии Win/Alt: решение держим до отпускания (F11 в браузере)
-    private IntPtr _kb; // хук клавиатуры: ставится и снимается только на потоке хука
+    private IntPtr _kb;
+    private readonly Func<string?>? _helperPath; // где должен лежать exe помощника; null — помощника не бывает
+    private KeyHelperClient? _client;
+    private bool _wanted;
+    private CancellationTokenSource? _retry; // хук клавиатуры: ставится и снимается только на потоке хука
 
     /// <summary>Запрос действия (приходит через post, то есть на UI-потоке).</summary>
     public event Action<InterceptAction>? Requested;
@@ -82,40 +87,126 @@ public sealed class KeyInterceptService : IDisposable
     public event Action<int, bool>? LockKey;
 
     /// <param name="isFullscreen">Спереди полноэкранное окно (игра)? Зовётся на потоке хука на смене переднего окна и на самом перехвате — быстро, без UI.</param>
-    public KeyInterceptService(Action<Action> post, Func<bool> isFullscreen) { _post = post; _isFullscreen = isFullscreen; }
+    public KeyInterceptService(Action<Action> post, Func<bool> isFullscreen, Func<string?>? helperPath = null) { _post = post; _isFullscreen = isFullscreen; _helperPath = helperPath; }
 
-    public bool Active { get { lock (_gate) return _thread != null; } }
+    public bool Active { get { lock (_gate) return _thread != null || _client != null; } }
+
+    /// <summary>Перехват ведёт помощник с повышенными правами (TV-148): наш хук не стоит, события идут по каналу.</summary>
+    public bool ViaHelper { get { lock (_gate) return _client != null; } }
 
     /// <summary>Клавиатурный хук сейчас стоит (в полноэкранном его нет, это норма).</summary>
     internal bool HookInstalled => _kb != IntPtr.Zero;
 
-    /// <summary>Поставить/снять хук (идемпотентно). Снятие закрывает открытый переключатель без выбора.</summary>
+    /// <summary>
+    /// Включить/выключить перехват (идемпотентно). Сначала пробуем помощника с повышенными правами (он видит и админ-окна); нет его — ставим свой хук.
+    /// Выключение закрывает открытый переключатель без выбора.
+    /// </summary>
     public void SetActive(bool active)
     {
         Thread? toJoin = null;
         lock (_gate)
         {
-            if (_disposed || active == (_thread != null)) return;
+            if (_disposed) return;
+            if (active == Active) { if (!active) { _wanted = false; CancelRetryLocked(); } return; }
+            _wanted = active;
             if (active)
             {
-                _auto = new KeyIntercept();
-                _startFailed = false;
-                var ready = new ManualResetEventSlim(false);
-                _thread = new Thread(() => Run(ready)) { IsBackground = true, Name = "key-intercept", Priority = ThreadPriority.AboveNormal };
-                _thread.SetApartmentState(ApartmentState.STA);
-                _thread.Start();
-                ready.Wait(2000);
-                if (_startFailed) { _thread = null; _threadId = 0; } // хук не встал: честно «не активен»
+                if (TryAttachHelperLocked()) return;
+                StartOwnHookLocked();
+                ScheduleHelperRetryLocked();
             }
             else
             {
-                toJoin = _thread; _thread = null;
-                if (_threadId != 0) PostThreadMessage(_threadId, WM_QUIT, UIntPtr.Zero, IntPtr.Zero);
-                var a = _auto.Reset();
-                if (a != InterceptAction.None) Raise(a);
+                CancelRetryLocked();
+                if (_client != null)
+                {
+                    var c = _client; _client = null; c.Dispose();
+                    var a = _auto.Reset();
+                    if (a != InterceptAction.None) Raise(a);
+                    return;
+                }
+                toJoin = StopOwnHookLocked();
             }
         }
         toJoin?.Join(1000);
+    }
+
+    private bool TryAttachHelperLocked()
+    {
+        if (_client != null) return true;
+        var path = _helperPath?.Invoke();
+        if (string.IsNullOrEmpty(path)) return false;
+        KeyHelperClient? c = null;
+        c = KeyHelperClient.TryConnect(path, a => Raise(a), () => _post(() => OnHelperLost(c)));
+        if (c == null) return false;
+        _client = c;
+        _auto = new KeyIntercept();
+        return true;
+    }
+
+    /// <summary>Канал помощника оборвался (помощник закрыт/упал): возвращаемся к своему хуку, если перехват всё ещё нужен.</summary>
+    private void OnHelperLost(KeyHelperClient? c)
+    {
+        lock (_gate)
+        {
+            if (_disposed || c == null || !ReferenceEquals(_client, c)) return;
+            _client = null; c.Dispose();
+            var a = _auto.Reset();
+            if (a != InterceptAction.None) Raise(a);
+            if (!_wanted) return;
+            StartOwnHookLocked();
+            ScheduleHelperRetryLocked();
+        }
+    }
+
+    private void StartOwnHookLocked()
+    {
+        if (_thread != null) return;
+        _auto = new KeyIntercept();
+        _startFailed = false;
+        var ready = new ManualResetEventSlim(false);
+        _thread = new Thread(() => Run(ready)) { IsBackground = true, Name = "key-intercept", Priority = ThreadPriority.AboveNormal };
+        _thread.SetApartmentState(ApartmentState.STA);
+        _thread.Start();
+        ready.Wait(2000);
+        if (_startFailed) { _thread = null; _threadId = 0; } // хук не встал: честно «не активен»
+    }
+
+    private Thread? StopOwnHookLocked()
+    {
+        var toJoin = _thread; _thread = null;
+        if (_threadId != 0) PostThreadMessage(_threadId, WM_QUIT, UIntPtr.Zero, IntPtr.Zero);
+        var a = _auto.Reset();
+        if (a != InterceptAction.None) Raise(a);
+        return toJoin;
+    }
+
+    /// <summary>Помощник мог стартовать позже пилюли (вход в систему): три одноразовые попытки (10, 40, 130 с) — без опроса и постоянного таймера.</summary>
+    private void ScheduleHelperRetryLocked()
+    {
+        if (_helperPath == null) return;
+        CancelRetryLocked();
+        var cts = _retry = new CancellationTokenSource();
+        _ = RetryAsync(cts.Token);
+    }
+
+    private void CancelRetryLocked() { try { _retry?.Cancel(); } catch { } _retry?.Dispose(); _retry = null; }
+
+    private async Task RetryAsync(CancellationToken ct)
+    {
+        foreach (var delay in new[] { 10, 30, 90 })
+        {
+            try { await Task.Delay(TimeSpan.FromSeconds(delay), ct).ConfigureAwait(false); } catch { return; }
+            Thread? toJoin = null;
+            lock (_gate)
+            {
+                if (_disposed || !_wanted || _client != null || ct.IsCancellationRequested) return;
+                if (!TryAttachHelperLocked()) continue;
+                toJoin = StopOwnHookLocked(); // помощник взял перехват — свой хук снимаем, иначе будет два Start
+            }
+            toJoin?.Join(1000);
+            return;
+        }
     }
 
     private void Run(ManualResetEventSlim ready)
@@ -200,15 +291,15 @@ public sealed class KeyInterceptService : IDisposable
                     if (_thread == null) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
                     r = _auto.OnKey((int)k.vkCode, down, injected, k.time, altCtx, modKey ? IsPhysicallyDown : null);
                 }
-                if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, _fsAtDown, _higherAtDown)) // решение — по состоянию на нажатии Win/Alt
+                var d = InterceptDecision.Decide(r, _fsAtDown, _higherAtDown); // игра/окно с правами выше наших спереди — обычные Win и Alt+Tab
+                if (d.ResetAndPass)
                 {
-                    // полноэкранное окно (игра) спереди: пусть работают обычные Win и Alt+Tab
                     lock (_gate) _auto.Reset();
                     return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
                 }
-                if (r.InjectMask) InjectMask();
-                if (r.Action != InterceptAction.None) Raise(r.Action);
-                if (r.Swallow) return (IntPtr)1;
+                if (d.InjectMask) InjectMask();
+                if (d.Action != InterceptAction.None) Raise(d.Action);
+                if (d.Swallow) return (IntPtr)1;
             }
         }
         catch (Exception ex)

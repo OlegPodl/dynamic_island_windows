@@ -1,0 +1,170 @@
+using System;
+using System.IO;
+using System.IO.Pipes;
+using System.Runtime.CompilerServices;
+using System.Security.Principal;
+using System.Threading.Tasks;
+using DynamicIsland.Core;
+using DynamicIsland.Services;
+using Xunit;
+
+namespace DynamicIsland.Tests;
+
+public class KeyHelperProtocolTests
+{
+    [Theory]
+    [InlineData("S-1-5-21-1-2-3-1001", "DynamicIsland.KeyHelper.S-1-5-21-1-2-3-1001")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    [InlineData(@"S-1-5\..\x", "")]          // обход папки/пробелы/знаки в имени канала не пропускаем
+    [InlineData("S-1-5 21", "")]
+    public void PipeName_OnlyPlainSid(string? sid, string expected) => Assert.Equal(expected, KeyHelperProtocol.PipeName(sid));
+
+    [Fact]
+    public void PipeName_TooLong_Rejected() => Assert.Equal("", KeyHelperProtocol.PipeName("S-" + new string('1', 100)));
+
+    [Fact]
+    public void Sddl_GivesAccessOnlyToUserAndSystem()
+    {
+        var d = KeyHelperProtocol.PipeSddl("S-1-5-21-9");
+        Assert.Equal("D:(A;;GRGW;;;S-1-5-21-9)(A;;GA;;;SY)", d);
+        Assert.DoesNotContain("WD", d); // не Everyone
+        Assert.DoesNotContain(";;;AU", d); // и не «все вошедшие»
+    }
+
+    [Fact]
+    public void EveryAction_RoundTrips_AndGarbageIsRejected()
+    {
+        foreach (var a in Enum.GetValues<InterceptAction>())
+        {
+            if (a == InterceptAction.None) { Assert.False(KeyHelperProtocol.ShouldSend(a)); continue; }
+            Assert.True(KeyHelperProtocol.ShouldSend(a));
+            Assert.True(KeyHelperProtocol.TryDecode(KeyHelperProtocol.Encode(a), out var back));
+            Assert.Equal(a, back);
+        }
+        foreach (var bad in new[] { 0, 7, 8, 100, 255, -1 }) Assert.False(KeyHelperProtocol.TryDecode(bad, out _));
+    }
+
+    [Fact]
+    public void Decide_Matches_Policy()
+    {
+        var open = new InterceptResult(false, true, InterceptAction.OpenStart);
+        Assert.Equal(new InterceptDecision(false, true, InterceptAction.OpenStart, false), InterceptDecision.Decide(open, false, false));
+        Assert.True(InterceptDecision.Decide(open, true, false).ResetAndPass);   // игра
+        Assert.True(InterceptDecision.Decide(open, false, true).ResetAndPass);   // окно выше нас
+        var sw = new InterceptResult(true, false, InterceptAction.SwitcherNext);
+        Assert.Equal(new InterceptDecision(false, false, InterceptAction.SwitcherNext, true), InterceptDecision.Decide(sw, true, true)); // уже открытый не режем
+        Assert.Equal(new InterceptDecision(false, false, InterceptAction.None, false), InterceptDecision.Decide(InterceptResult.Pass, true, true));
+    }
+
+    [Fact]
+    public void Locator_ProgramFiles_AndBenchOverrideOnlyInBench()
+    {
+        Func<string, string?> env = n => n == KeyHelperLocator.BenchPathVariable ? @"C:\x\helper.exe" : null;
+        Assert.Equal(Path.Combine(@"C:\Program Files", "DynamicIsland", KeyHelperProtocol.HelperExeName), KeyHelperLocator.ExpectedPath(env, false, @"C:\Program Files"));
+        Assert.Equal(@"C:\x\helper.exe", KeyHelperLocator.ExpectedPath(env, true, @"C:\Program Files"));
+        Assert.Null(KeyHelperLocator.ExpectedPath(_ => null, false, ""));
+        Assert.Equal(Path.Combine(@"C:\PF", "DynamicIsland", KeyHelperProtocol.HelperExeName), KeyHelperLocator.ExpectedPath(_ => "relative\\h.exe", true, @"C:\PF")); // не абсолютный — игнорируем
+        Assert.True(KeyHelperLocator.SamePath(@"C:\A\b.exe", @"c:\a\..\a\B.EXE"));
+        Assert.False(KeyHelperLocator.SamePath(@"C:\A\b.exe", @"C:\A\c.exe"));
+        Assert.False(KeyHelperLocator.SamePath(null, @"C:\A\c.exe"));
+    }
+}
+
+public class KeyHelperClientTests
+{
+    private static string Name() => KeyHelperProtocol.PipeName(WindowsIdentity.GetCurrent().User!.Value);
+
+    [Fact]
+    public async Task Client_Receives_Actions_And_Ignores_Garbage_Then_Reports_Loss()
+    {
+        // «помощник» — этот же процесс (тест-хост), его путь и есть ожидаемый
+        using var server = new NamedPipeServerStream(Name(), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        var got = new System.Collections.Concurrent.ConcurrentQueue<InterceptAction>();
+        var lost = new TaskCompletionSource();
+        var accept = server.WaitForConnectionAsync();
+        using var client = KeyHelperClient.TryConnect(Environment.ProcessPath!, a => got.Enqueue(a), () => lost.TrySetResult());
+        await accept;
+        Assert.NotNull(client);
+        await server.WriteAsync(new byte[] { KeyHelperProtocol.Encode(InterceptAction.OpenStart), 0, 99, KeyHelperProtocol.Encode(InterceptAction.SwitcherCommit) });
+        await server.FlushAsync();
+        await WaitUntil(() => got.Count >= 2);
+        Assert.Equal(new[] { InterceptAction.OpenStart, InterceptAction.SwitcherCommit }, got.ToArray());
+        server.Dispose(); // помощник закрылся
+        Assert.True(await Task.WhenAny(lost.Task, Task.Delay(3000)) == lost.Task);
+    }
+
+    [Fact]
+    public async Task Client_Refuses_Server_That_Is_Not_The_Expected_File()
+    {
+        using var server = new NamedPipeServerStream(Name(), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        _ = server.WaitForConnectionAsync();
+        using var c = KeyHelperClient.TryConnect(@"C:\Program Files\DynamicIsland\" + KeyHelperProtocol.HelperExeName, _ => { }, () => { });
+        Assert.Null(c); // сервер — тест-хост, а не файл помощника
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public void Client_Without_Helper_Returns_Null_Quickly()
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        using var c = KeyHelperClient.TryConnect(@"C:\x\h.exe", _ => { }, () => { });
+        Assert.Null(c);
+        Assert.True(sw.ElapsedMilliseconds < 2000);
+    }
+
+    private static async Task WaitUntil(Func<bool> cond)
+    {
+        for (int i = 0; i < 60 && !cond(); i++) await Task.Delay(50);
+    }
+}
+
+public class KeyHelperWiringTests
+{
+    private static string Src(string rel, [CallerFilePath] string here = "") => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", rel))).Replace("\r\n", "\n");
+
+    [Fact]
+    public void Helper_Is_One_Way_And_Does_Nothing_Else()
+    {
+        var h = Src("KeyHelper/Program.cs");
+        // не запускает, не ходит в сеть, не пишет файлы и журнал
+        foreach (var bad in new[] { "Process.Start", "CreateProcess", "ShellExecute", "System.Net", "HttpClient", "Socket", "File.", "Directory.", "Log.Write", "LoadLibrary", "Assembly.Load" })
+            Assert.DoesNotContain(bad, h);
+        // канал: только этот пользователь и система, чужой сервер не допускаем, удалённых клиентов нет
+        Assert.Contains("0x00080000", h);                   // FILE_FLAG_FIRST_PIPE_INSTANCE
+        Assert.Contains("0x8, 1, 64, 64, 0, &sa", h);      // PIPE_REJECT_REMOTE_CLIENTS, один экземпляр
+        Assert.Contains("KeyHelperProtocol.PipeSddl(sid)", h);
+        // байты клиента не разбираются: прочитанное значение нигде не используется
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(h, @"\brb\b").Count); // объявление и один ReadFile(&rb) — значение не читается
+        Assert.Contains("Local\\\\DynamicIsland.KeyHelper", h); // один помощник на пользователя
+    }
+
+    [Fact]
+    public void Helper_Shares_Automaton_And_Decision_With_Pill()
+    {
+        var proj = Src("KeyHelper/DynamicIsland.KeyHelper.csproj");
+        foreach (var f in new[] { "KeyIntercept.cs", "KeyHelperProtocol.cs", "FullscreenRules.cs", "IdleTime.cs" }) Assert.Contains(f, proj);
+        Assert.Contains("<PublishAot>true</PublishAot>", proj);
+        Assert.Contains("InterceptDecision.Decide(r, _fsAtDown, _higherAtDown)", Src("KeyHelper/Program.cs"));
+        Assert.Contains("InterceptDecision.Decide(r, _fsAtDown, _higherAtDown)", Src("Services/KeyInterceptService.cs"));
+    }
+
+    [Fact]
+    public void Pill_Excludes_Helper_Project_And_Wires_Locator()
+    {
+        Assert.Contains("<Compile Remove=\"KeyHelper\\**\" />", Src("DynamicIsland.csproj"));
+        Assert.Contains("KeyHelperLocator.ExpectedPath(Environment.GetEnvironmentVariable, BenchMode.IsOn", Src("App.xaml.cs"));
+    }
+
+    [Fact]
+    public void Service_Prefers_Helper_And_Falls_Back_To_Own_Hook()
+    {
+        var s = Src("Services/KeyInterceptService.cs");
+        Assert.Contains("if (TryAttachHelperLocked()) return;", s);           // помощник первым
+        Assert.Contains("StartOwnHookLocked();\n                ScheduleHelperRetryLocked();", s); // нет помощника — свой хук и три одноразовые попытки
+        Assert.Contains("StartOwnHookLocked();\n            ScheduleHelperRetryLocked();", s);     // обрыв канала — свой хук
+        Assert.Contains("toJoin = StopOwnHookLocked(); // помощник взял перехват", s); // не два Start сразу
+        Assert.Contains("new[] { 10, 30, 90 }", s);
+        Assert.DoesNotContain("new Timer", s);
+    }
+}

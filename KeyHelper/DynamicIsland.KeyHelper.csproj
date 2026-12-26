@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Помощник перехвата Win/Alt+Tab (TV-148): крошечный процесс с повышенными правами. Только клавиатурный хук + «маска» Win;
+    наружу — односторонний канал к пилюле. Ничего не принимает, ничего не запускает, без сети и журнала клавиш.
+    Сборка NativeAOT (минимальный след): нужен vswhere.exe в PATH (…\Microsoft Visual Studio\Installer), см. publish-keyhelper.ps1.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AssemblyName>DynamicIsland.KeyHelper</AssemblyName>
+    <RootNamespace>DynamicIsland.KeyHelper</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <PublishAot>true</PublishAot>
+    <DebugType>None</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <!-- Общий с пилюлей код: автомат клавиш, полноэкранные правила, договор канала, уровень целостности переднего окна -->
+  <ItemGroup>
+    <Compile Include="..\Core\KeyIntercept.cs" Link="KeyIntercept.cs" />
+    <Compile Include="..\Core\KeyHelperProtocol.cs" Link="KeyHelperProtocol.cs" />
+    <Compile Include="..\Core\FullscreenRules.cs" Link="FullscreenRules.cs" />
+    <Compile Include="..\Interop\IdleTime.cs" Link="IdleTime.cs" />
+  </ItemGroup>
+
+</Project>
+

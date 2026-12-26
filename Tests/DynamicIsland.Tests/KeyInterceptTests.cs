@@ -529,7 +529,7 @@ public class KeyInterceptWiringTests
         Assert.DoesNotContain("DispatcherTimer", svc);
         Assert.Contains("new Thread(", svc);
         Assert.Contains("UnhookWindowsHookEx(_kb)", svc);
-        Assert.Contains("if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, _fsAtDown, _higherAtDown))", svc); // в игре — обычные Win/Alt+Tab; решение — по состоянию на нажатии Win/Alt
+        Assert.Contains("InterceptDecision.Decide(r, _fsAtDown, _higherAtDown)", svc); // в игре и в окне с правами выше наших — обычные Win/Alt+Tab; решение — по состоянию на нажатии Win/Alt
         Assert.Contains("if (first) { _fsAtDown = IsFullscreenSafe(); _higherAtDown = HigherSafe(_lastRealPid); }", svc); // проба и проверка прав только на первом Win/Alt
         Assert.Contains("modKey ? IsPhysicallyDown : null", svc); // сверка остальных клавиш по железу — только на Win/Alt-down; саму клавишу события Resync пропускает
         Assert.Contains("LLKHF_ALTDOWN", svc);

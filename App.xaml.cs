@@ -313,7 +313,8 @@ public partial class App : Application
     private void WireIntercept()
     {
         var pill = _island != null ? new System.Windows.Interop.WindowInteropHelper(_island).Handle : IntPtr.Zero;
-        Intercept = new KeyInterceptService(a => Dispatcher.BeginInvoke(a), () => Interop.FullscreenState.Probe(pill, Settings.ShowOverBrowserFullscreen).Hide);
+        Intercept = new KeyInterceptService(a => Dispatcher.BeginInvoke(a), () => Interop.FullscreenState.Probe(pill, Settings.ShowOverBrowserFullscreen).Hide,
+            () => KeyHelperLocator.ExpectedPath(Environment.GetEnvironmentVariable, BenchMode.IsOn, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)));
         Intercept.Requested += a =>
         {
             switch (a)

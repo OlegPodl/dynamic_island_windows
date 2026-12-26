@@ -40,6 +40,14 @@
     <EmbeddedResource Remove="Hook\**" />
   </ItemGroup>
 
+  <!-- KeyHelper (помощник перехвата Win/Alt+Tab, TV-148) — отдельный проект NativeAOT, в пилюлю не входит -->
+  <ItemGroup>
+    <Compile Remove="KeyHelper\**" />
+    <None Remove="KeyHelper\**" />
+    <Page Remove="KeyHelper\**" />
+    <EmbeddedResource Remove="KeyHelper\**" />
+  </ItemGroup>
+
   <!-- Tests — тоже отдельный проект -->
   <ItemGroup>
     <Compile Remove="Tests\**" />
