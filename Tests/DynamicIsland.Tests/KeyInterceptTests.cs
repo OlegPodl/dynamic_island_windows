@@ -247,7 +247,7 @@ public class KeyInterceptPolicyTests
 
 public class KeyInterceptWiringTests
 {
-    private static string Src(string rel, [CallerFilePath] string here = "") => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", rel)));
+    private static string Src(string rel, [CallerFilePath] string here = "") => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", rel))).Replace("\r\n", "\n");
 
     [Fact]
     public void Key_Codes_Are_Never_Logged_Or_Stored()
@@ -285,6 +285,8 @@ public class KeyInterceptWiringTests
         Assert.Contains("new Thread(", svc);
         Assert.Contains("UnhookWindowsHookEx(_kb)", svc);
         Assert.Contains("KeyInterceptPolicy.AllowAction(r.Action, IsFullscreenSafe())", svc); // в игре — обычные Win/Alt+Tab
+        Assert.Contains("if (fs && _kb != IntPtr.Zero)", svc); // в игре клавиатурный хук снимается совсем
+        Assert.Contains("else if (!fs && _kb == IntPtr.Zero)", svc); // и возвращается, когда игра ушла
         Assert.Contains("private void Reevaluate()", svc); // на смене переднего окна хук снимается/ставится
         // в колбэке нет блокирующих вызовов в UI-поток
         Assert.DoesNotContain("Dispatcher.Invoke(", svc);
