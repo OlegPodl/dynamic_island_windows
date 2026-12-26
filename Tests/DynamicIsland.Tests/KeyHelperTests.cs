@@ -125,6 +125,28 @@ public class KeyHelperWiringTests
     private static string Src(string rel, [CallerFilePath] string here = "") => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", rel))).Replace("\r\n", "\n");
 
     [Fact]
+    public void Helper_Allows_Pill_To_Set_Foreground_Before_Each_Action()
+    {
+        // живой тест владельца: Alt+Tab через помощника — окно не выходит вперёд, кнопка мигает (ввод получил помощник, SetForegroundWindow зовёт пилюля)
+        var h = Src("KeyHelper/Program.cs");
+        Assert.Contains("private static extern int AllowSetForegroundWindow(uint pid);", h);
+        Assert.Contains("GetNamedPipeClientProcessId(pipe, out uint cpid)", h);           // PID берём у канала, не у клиента
+        Assert.Contains("if (cp != 0) AllowSetForegroundWindow(cp);", h);
+        Assert.True(h.IndexOf("AllowSetForegroundWindow(cp);", StringComparison.Ordinal) < h.IndexOf("Enqueue(d.Action);", StringComparison.Ordinal)); // право раньше, чем пилюля узнает о действии
+        Assert.Contains("_clientPid = 0;", h);                                              // после отключения права никому
+    }
+
+    [Fact]
+    public void Pill_Activation_Nudges_Input_When_Foreground_Is_Denied()
+    {
+        var w = Src("Interop/WindowList.cs");
+        Assert.Contains("if (SetForegroundWindow(h) && GetForegroundWindow() == h) return true;", w);
+        Assert.Contains("keybd_event(vk, 0, 0, UIntPtr.Zero);", w);
+        Assert.Contains("keybd_event(vk, 0, KeyUp, UIntPtr.Zero);", w);
+        Assert.Contains("{ (byte)KeyIntercept.VkMask, 0x12 }", w);
+    }
+
+    [Fact]
     public void Helper_Is_One_Way_And_Does_Nothing_Else()
     {
         var h = Src("KeyHelper/Program.cs");

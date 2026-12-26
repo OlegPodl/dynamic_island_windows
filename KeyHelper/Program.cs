@@ -43,6 +43,8 @@ internal static unsafe class Program
     [DllImport("user32.dll", ExactSpelling = true)] private static extern int PostThreadMessageW(uint thread, uint msg, nuint w, nint l);
     [DllImport("user32.dll", ExactSpelling = true)] private static extern uint SendInput(uint n, INPUT* inputs, int size);
     [DllImport("user32.dll", ExactSpelling = true)] private static extern short GetAsyncKeyState(int vk);
+    [DllImport("user32.dll", ExactSpelling = true)] private static extern int AllowSetForegroundWindow(uint pid);
+    [DllImport("kernel32.dll", ExactSpelling = true)] private static extern int GetNamedPipeClientProcessId(nint pipe, out uint pid);
     [DllImport("user32.dll", ExactSpelling = true)] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll", ExactSpelling = true)] private static extern int GetWindowRect(nint h, out RECT r);
     [DllImport("user32.dll", ExactSpelling = true)] private static extern nint MonitorFromWindow(nint h, uint flags);
@@ -69,6 +71,7 @@ internal static unsafe class Program
     [DllImport("advapi32.dll", ExactSpelling = true)] private static extern int ConvertStringSecurityDescriptorToSecurityDescriptorW(char* sddl, uint rev, out nint sd, nint size);
 
     private static nint _kb, _fg;
+    private static volatile uint _clientPid; // PID подключённого клиента канала (пилюля); ввод получает помощник, а выводить окно вперёд будет пилюля — даём ей это право
     private static uint _mainThread;
     private static volatile bool _wanted;
     private static KeyIntercept _auto = new();
@@ -159,7 +162,12 @@ internal static unsafe class Program
                     return CallNextHookEx(0, code, wParam, lParam);
                 }
                 if (d.InjectMask) InjectMask();
-                if (KeyHelperProtocol.ShouldSend(d.Action)) Enqueue(d.Action);
+                if (KeyHelperProtocol.ShouldSend(d.Action))
+                {
+                    uint cp = _clientPid;
+                    if (cp != 0) AllowSetForegroundWindow(cp); // иначе SetForegroundWindow пилюли отказывает (ввод был у помощника) и кнопка окна лишь мигает
+                    Enqueue(d.Action);
+                }
                 if (d.Swallow) return 1;
             }
         }
@@ -236,6 +244,7 @@ internal static unsafe class Program
             if (err == 997 /* ERROR_IO_PENDING */) { if (WaitForMultipleObjects(1, &evConn, 0, 0xFFFFFFFF) != 0) return; }
             else if (err != 535 /* ERROR_PIPE_CONNECTED */) return;
 
+            _clientPid = GetNamedPipeClientProcessId(pipe, out uint cpid) != 0 ? cpid : 0;
             PostThreadMessageW(_mainThread, WM_WANT, 0, 0);
             try
             {
@@ -278,6 +287,7 @@ internal static unsafe class Program
             }
             finally
             {
+                _clientPid = 0;
                 CancelIoEx(pipe, null);
                 DisconnectNamedPipe(pipe);
                 PostThreadMessageW(_mainThread, WM_UNWANT, 0, 0);

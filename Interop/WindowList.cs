@@ -27,6 +27,8 @@ internal static class WindowList
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr h, int cmd);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] private static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int value, int size);
     [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
@@ -103,8 +105,21 @@ internal static class WindowList
         if (!Verify(w)) return false;
         var h = new IntPtr(w.Handle);
         if (IsIconic(h)) ShowWindowAsync(h, SwRestore);
-        return SetForegroundWindow(h);
+        if (SetForegroundWindow(h) && GetForegroundWindow() == h) return true;
+        // Вывод окна вперёд разрешён только процессу, получившему последний ввод. Когда клавиши ловит помощник (TV-148), право идёт ему,
+        // и без «толчка» окно не выходит вперёд — его кнопка на панели лишь мигает. Нажатие ничем не занятой клавиши снимает блокировку.
+        foreach (var vk in NudgeKeys)
+        {
+            keybd_event(vk, 0, 0, UIntPtr.Zero);
+            keybd_event(vk, 0, KeyUp, UIntPtr.Zero);
+            if (SetForegroundWindow(h) && GetForegroundWindow() == h) return true;
+        }
+        return false;
     }
+
+    private const uint KeyUp = 0x0002;
+    // 0xE8 — не назначенная клавиша (та же «маска», что гасит Пуск): меню окна не подсвечивается; Alt — запасной, как в Native.ActivateWindow
+    private static readonly byte[] NudgeKeys = { (byte)KeyIntercept.VkMask, 0x12 };
 
     /// <summary>Просит окно закрыться (WM_CLOSE, как крестик): программа сама решит, спросить ли про несохранённое.</summary>
     public static bool Close(SwitchWindow w)
