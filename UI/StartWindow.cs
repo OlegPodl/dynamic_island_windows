@@ -19,16 +19,17 @@ namespace DynamicIsland.UI;
 /// </summary>
 internal sealed class StartWindow : Window
 {
-    private const int Rows = StartList.MaxRows;
     private static StartWindow? _current;
 
     private readonly StartService _service;
     private readonly TextBox _box = new();
     private readonly StackPanel _list = new();
-    private readonly System.Windows.Controls.ScrollViewer _scroll = new();
-    private readonly List<Border> _cells = new();
+    private readonly List<Cell> _cells = new();
     private const double RowHeight = 48;
     private int _first;
+    private StartService.Result? _last;     // последний ответ службы: откуда догружать
+    private string _query = "";
+    private bool _loading;
     private readonly TextBlock _empty = new();
     private readonly List<StartEntry> _items = new();
     private CancellationTokenSource? _cts;
@@ -95,12 +96,8 @@ internal sealed class StartWindow : Window
         body.Children.Add(head);
         body.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x26, 255, 255, 255)) });
         _list.Margin = new Thickness(8, 6, 8, 8);
-        // окно не растёт: видно VisibleRows строк, остальные листаются стрелками (полосы нет)
-        _scroll.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Hidden;
-        _scroll.HorizontalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled;
-        _scroll.MaxHeight = StartList.VisibleRows * RowHeight + 14;
-        _scroll.Content = _list;
-        body.Children.Add(_scroll);
+        // окно не растёт: ячеек не больше VisibleRows, содержимое подменяется при прокрутке (виртуализация, без полосы)
+        body.Children.Add(_list);
         body.Children.Add(_empty);
 
         Content = new Border
@@ -113,6 +110,7 @@ internal sealed class StartWindow : Window
         };
 
         PreviewKeyDown += OnKey;
+        PreviewMouseWheel += (_, e) => { if (_items.Count == 0) return; e.Handled = true; Scroll(e.Delta > 0 ? -3 : 3); };
         Deactivated += (_, _) => CloseNow();
         Closed += (_, _) => { _cts?.Cancel(); _cts?.Dispose(); if (_current == this) _current = null; };
     }
@@ -124,22 +122,53 @@ internal sealed class StartWindow : Window
         Close();
     }
 
+    private sealed class Cell
+    {
+        public Border Border = null!;
+        public TextBlock Icon = null!, Title = null!, Sub = null!;
+    }
+
     private async System.Threading.Tasks.Task SearchAsync(string text)
     {
         _cts?.Cancel();
         _cts?.Dispose();
         var cts = _cts = new CancellationTokenSource();
-        var q = (text ?? "").Trim();
+        _loading = false;
+        _last = null;
+        var q = _query = (text ?? "").Trim();
         if (q.Length == 0) { Render(Array.Empty<StartEntry>()); return; }
         try
         {
-            var r = await _service.SearchAsync(q, StartList.MaxApps, StartList.MaxFiles, cts.Token);
+            await System.Threading.Tasks.Task.Delay(StartList.DebounceMs, cts.Token); // следующая буква отменит до запроса к индексу
+            var r = await _service.SearchAsync(q, StartList.MaxApps, StartList.PageFiles, cts.Token);
             if (cts.IsCancellationRequested || _closing) return;
-            var items = StartList.Build(r.Apps, r.Files, Rows);
-            Render(items, q);
+            _last = r;
+            Render(StartList.Build(r.Apps, r.Files), q);
+            TryLoadMore();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Log.Write($"start search failed: {ex.GetType().Name}"); }
+    }
+
+    /// <summary>Подгрузка следующей порции файлов того же запроса; новый ввод отменяет её (тот же токен) и сбрасывает состояние.</summary>
+    private async void TryLoadMore()
+    {
+        var last = _last;
+        var cts = _cts;
+        if (last == null || cts == null || !StartList.NeedMore(_selected, _items.Count, last.Exhausted, _loading)) return;
+        _loading = true;
+        try
+        {
+            var r = await _service.MoreFilesAsync(last, StartList.PageFiles, cts.Token);
+            if (cts.IsCancellationRequested || _closing || !ReferenceEquals(_cts, cts)) return;
+            _last = r;
+            foreach (var f in r.Files) _items.Add(new StartEntry(f.Name, f.IsFolder ? "Папка · " + f.Path : f.Path, false, f.IsFolder, null, f));
+            Paint();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Log.Write($"start more failed: {ex.GetType().Name}"); if (_last != null) _last = _last with { Exhausted = true }; }
+        finally { if (ReferenceEquals(_cts, cts)) _loading = false; }
+        if (!cts.IsCancellationRequested && !_closing) TryLoadMore(); // список ещё короткий — просим следующую порцию
     }
 
     private void Render(IReadOnlyList<StartEntry> items, string? query = null)
@@ -153,51 +182,56 @@ internal sealed class StartWindow : Window
         Paint();
     }
 
-    /// <summary>Строки строятся один раз на результат; стрелки только перекрашивают выделение и двигают окно прокрутки.</summary>
+    /// <summary>Ячеек ровно столько, сколько строк видно (не больше VisibleRows); содержимое берётся из _items[_first + i].</summary>
     private void Paint()
     {
-        _list.Children.Clear();
-        _cells.Clear();
-        for (int i = 0; i < _items.Count; i++)
-        {
-            int index = i;
-            var e = _items[i];
-            var icon = new TextBlock
-            {
-                Text = e.IsApp ? "\uE71D" : e.IsFolder ? "\uE8B7" : "\uE8A5", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 17,
-                Foreground = _text, Width = 28, VerticalAlignment = VerticalAlignment.Center,
-            };
-            var title = new TextBlock { Text = e.Title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = _text, TextTrimming = TextTrimming.CharacterEllipsis };
-            var sub = new TextBlock { Text = e.Sub, FontSize = 11, Foreground = _text, Opacity = 0.55, TextTrimming = TextTrimming.CharacterEllipsis };
-            var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            texts.Children.Add(title);
-            texts.Children.Add(sub);
-            var row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(icon);
-            Grid.SetColumn(texts, 1);
-            row.Children.Add(texts);
-            var cell = new Border
-            {
-                Child = row, Height = RowHeight, Padding = new Thickness(10, 0, 10, 0), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand,
-                Background = index == _selected ? new SolidColorBrush(Color.FromArgb(0x33, 255, 255, 255)) : Brushes.Transparent,
-            };
-            System.Windows.Automation.AutomationProperties.SetName(cell, e.Title);
-            cell.MouseLeftButtonUp += (_, ev) => { _selected = index; ev.Handled = true; Open(); };
-            _list.Children.Add(cell);
-            _cells.Add(cell);
-        }
+        int need = Math.Min(StartList.VisibleRows, _items.Count);
+        while (_cells.Count > need) { _list.Children.RemoveAt(_cells.Count - 1); _cells.RemoveAt(_cells.Count - 1); }
+        while (_cells.Count < need) { var c = MakeCell(_cells.Count); _cells.Add(c); _list.Children.Add(c.Border); }
         Highlight();
+    }
+
+    private Cell MakeCell(int slot)
+    {
+        var c = new Cell
+        {
+            Icon = new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 17, Foreground = _text, Width = 28, VerticalAlignment = VerticalAlignment.Center },
+            Title = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = _text, TextTrimming = TextTrimming.CharacterEllipsis },
+            Sub = new TextBlock { FontSize = 11, Foreground = _text, Opacity = 0.55, TextTrimming = TextTrimming.CharacterEllipsis },
+        };
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        texts.Children.Add(c.Title);
+        texts.Children.Add(c.Sub);
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(c.Icon);
+        Grid.SetColumn(texts, 1);
+        row.Children.Add(texts);
+        c.Border = new Border { Child = row, Height = RowHeight, Padding = new Thickness(10, 0, 10, 0), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand };
+        c.Border.MouseLeftButtonUp += (_, ev) => { int i = _first + slot; if (i < _items.Count) { _selected = i; ev.Handled = true; Open(); } };
+        return c;
     }
 
     private static readonly Brush SelectedBrush = new SolidColorBrush(Color.FromArgb(0x33, 255, 255, 255));
 
+    /// <summary>Окно прокрутки так, чтобы выделенная была видна; ячейки получают свои строки, подсвечивается выделенная.</summary>
     private void Highlight()
     {
-        for (int i = 0; i < _cells.Count; i++) _cells[i].Background = i == _selected ? SelectedBrush : Brushes.Transparent;
         _first = StartList.FirstVisible(_selected, _first, _items.Count);
-        _scroll.ScrollToVerticalOffset(_first * RowHeight);
+        for (int i = 0; i < _cells.Count; i++)
+        {
+            int idx = _first + i;
+            if (idx >= _items.Count) break;
+            var e = _items[idx];
+            var c = _cells[i];
+            c.Icon.Text = e.IsApp ? "\uE71D" : e.IsFolder ? "\uE8B7" : "\uE8A5";
+            c.Title.Text = e.Title;
+            c.Sub.Text = e.Sub;
+            c.Border.Background = idx == _selected ? SelectedBrush : Brushes.Transparent;
+            System.Windows.Automation.AutomationProperties.SetName(c.Border, e.Title);
+        }
+        TryLoadMore();
     }
 
     private void OnKey(object sender, KeyEventArgs e)
@@ -216,7 +250,8 @@ internal sealed class StartWindow : Window
     private void Move(int delta)
     {
         if (_items.Count == 0) return;
-        _selected = StartList.Step(_selected, _items.Count, delta);
+        // пока не всё подгружено, с последней строки на первую не прыгаем: ждём следующую порцию
+        _selected = StartList.Step(_selected, _items.Count, delta, _last?.Exhausted ?? true);
         Highlight();
     }
 
@@ -225,6 +260,15 @@ internal sealed class StartWindow : Window
     {
         if (_items.Count == 0) return;
         _selected = Math.Clamp(_selected + delta, 0, _items.Count - 1);
+        Highlight();
+    }
+
+    /// <summary>Колесо: окно двигается, выделение остаётся в нём.</summary>
+    private void Scroll(int rows)
+    {
+        if (_items.Count == 0) return;
+        _first = Math.Clamp(_first + rows, 0, Math.Max(0, _items.Count - StartList.VisibleRows));
+        _selected = Math.Clamp(_selected, _first, Math.Min(_items.Count - 1, _first + StartList.VisibleRows - 1));
         Highlight();
     }
 

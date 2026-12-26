@@ -84,11 +84,34 @@ public class Tv150Tests
         System.IO.File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Here())!, "..", "..", dir, file))).Replace("\r\n", "\n");
 
     [Fact]
-    public void Limits_FiftyRows_TwelveVisible()
+    public void Limits_PagedFiles_TwelveVisible()
     {
-        Assert.Equal(50, StartList.MaxRows);
         Assert.Equal(12, StartList.VisibleRows);
-        Assert.Equal(StartList.MaxApps + StartList.MaxFiles, StartList.MaxRows);
+        Assert.Equal(30, StartList.PageFiles);
+        Assert.Equal(5, StartList.LoadMargin);
+    }
+
+    [Theory]
+    [InlineData(0, 100, false, false, false)]  // у начала длинного списка догрузка не нужна
+    [InlineData(94, 100, false, false, false)] // ещё далеко от конца (100-5=95)
+    [InlineData(95, 100, false, false, true)]  // подошли к концу — догружаем
+    [InlineData(99, 100, false, false, true)]
+    [InlineData(99, 100, true, false, false)]  // выдача кончилась
+    [InlineData(99, 100, false, true, false)]  // уже грузится
+    [InlineData(0, 0, false, false, false)]    // пусто
+    [InlineData(0, 3, false, false, true)]     // список короче поля — тоже просим ещё
+    public void NeedMore_OnlyNearEnd_WhenNotExhaustedOrLoading(int sel, int count, bool exhausted, bool loading, bool expected)
+    {
+        Assert.Equal(expected, StartList.NeedMore(sel, count, exhausted, loading));
+    }
+
+    [Fact]
+    public void Step_NoWrap_StopsAtEdges_WrapGoesRound()
+    {
+        Assert.Equal(4, StartList.Step(4, 5, +1, wrap: false));
+        Assert.Equal(0, StartList.Step(0, 5, -1, wrap: false));
+        Assert.Equal(0, StartList.Step(4, 5, +1, wrap: true));
+        Assert.Equal(4, StartList.Step(0, 5, -1));
     }
 
     [Theory]
@@ -128,26 +151,48 @@ public class Tv150Tests
     }
 
     [Fact]
-    public void Build_KeepsUpToFifty_AppsFirst()
+    public void Build_HasNoCeiling_AppsFirst()
     {
         var apps = Enumerable.Range(0, 20).Select(i => new StartApp("A" + i, "id" + i)).ToList();
-        var files = Enumerable.Range(0, 30).Select(i => new StartFile("f" + i, "C:\\f" + i, false)).ToList();
+        var files = Enumerable.Range(0, 300).Select(i => new StartFile("f" + i, "C:\\f" + i, false)).ToList();
         var r = StartList.Build(apps, files);
-        Assert.Equal(50, r.Count);
+        Assert.Equal(320, r.Count);
         Assert.True(r[19].IsApp); Assert.False(r[20].IsApp);
     }
 
     [Fact]
-    public void Window_FixedViewport_ScrollsByArrows_AndSearchesMore()
+    public void Window_FixedCellsPool_LoadsMoreOnApproach_CancelledByNewInput()
     {
         var cs = Src("UI", "StartWindow.cs");
-        Assert.Contains("StartList.MaxApps, StartList.MaxFiles", cs);          // ищем больше
-        Assert.Contains("_scroll.MaxHeight = StartList.VisibleRows * RowHeight", cs); // окно не растёт
+        Assert.Equal(100, StartList.DebounceMs);
+        var search = cs[cs.IndexOf("private async System.Threading.Tasks.Task SearchAsync")..cs.IndexOf("private async void TryLoadMore")];
+        Assert.True(search.IndexOf("Task.Delay(StartList.DebounceMs, cts.Token)") is > 0 && search.IndexOf("Task.Delay(StartList.DebounceMs, cts.Token)") < search.IndexOf("_service.SearchAsync"));
+        Assert.Contains("StartList.MaxApps, StartList.PageFiles", cs);
+        Assert.Contains("Math.Min(StartList.VisibleRows, _items.Count)", cs);       // ячеек не больше окна — строки только для видимых
         Assert.Contains("StartList.FirstVisible(_selected, _first, _items.Count)", cs);
+        Assert.Contains("_service.MoreFilesAsync(last, StartList.PageFiles, cts.Token)", cs); // тот же токен, что у поиска
+        Assert.Contains("StartList.NeedMore(_selected, _items.Count, last.Exhausted, _loading)", cs);
+        Assert.Contains("ReferenceEquals(_cts, cts)", cs);                            // устаревший ответ не вливается
+        Assert.Contains("_last?.Exhausted ?? true", cs);                              // круг только когда всё подгружено
         Assert.Contains("Key.PageDown", cs);
-        // стрелка не пересоздаёт список — только подсветка
+        Assert.Contains("PreviewMouseWheel", cs);
+        Assert.DoesNotContain("ScrollViewer", cs);
         var move = cs[cs.IndexOf("private void Move(int delta)")..cs.IndexOf("private void Jump")];
         Assert.Contains("Highlight();", move);
         Assert.DoesNotContain("Paint();", move);
+    }
+
+    [Fact]
+    public void Service_PagesIndexFromWhereItStopped_StalePageNotAllowedToOpen()
+    {
+        var svc = Src("Services", "StartService.cs");
+        Assert.Contains("MoreFilesAsync(Result prev, int maxFiles", svc);
+        Assert.Contains("if (prev.Gen != _gen) return", svc);                   // порция чужого поиска отбрасывается
+        Assert.Contains("fresh = page.Files.Where(f => _lastFiles.Add(f.Path)).ToList();", svc); // допускаются к открытию только показанные
+        Assert.Contains("if (gen == _gen) { _lastFiles = new HashSet", svc);       // старый поиск не затирает новый
+        Assert.Contains("GetItemsAsync((uint)rawStart, want)", svc);              // продолжение выдачи индекса со смещением
+        Assert.Contains("_genQuery = query; }", svc);                            // запрос хранится в службе вместе с номером поиска
+        Assert.Contains("query = _genQuery;", svc);                              // догрузка берёт его оттуда, не от окна
+        Assert.Contains("RawTotalMax = 3000", svc);                              // потолок на запрос
     }
 }

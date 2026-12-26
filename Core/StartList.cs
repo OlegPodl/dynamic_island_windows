@@ -10,8 +10,12 @@ public sealed record StartEntry(string Title, string Sub, bool IsApp, bool IsFol
 /// <summary>Сборка списка результатов и шаг выбора — без UI, чтобы проверять тестами.</summary>
 public static class StartList
 {
-    /// <summary>Сколько всего находим (приложения + файлы) и сколько строк видно сразу: остальное — прокруткой стрелками, окно не растёт (TV-150).</summary>
-    public const int MaxApps = 20, MaxFiles = 30, MaxRows = MaxApps + MaxFiles, VisibleRows = 12;
+    /// <summary>
+    /// Приложения (в памяти) берём все подходящие до MaxApps; файлы индекса — порциями по PageFiles, следующая подгружается,
+    /// когда выделение подходит к концу на LoadMargin строк (TV-150). Видно сразу VisibleRows строк — окно не растёт.
+    /// </summary>
+    public const int MaxApps = 500, PageFiles = 30, VisibleRows = 12, LoadMargin = 5, DebounceMs = 100;
+    public const int MaxRows = int.MaxValue;
 
     /// <summary>Сначала приложения, затем файлы; всего не больше <paramref name="max"/>. Подпись файла — путь, папки — «Папка · путь».</summary>
     public static IReadOnlyList<StartEntry> Build(IEnumerable<StartApp> apps, IEnumerable<StartFile> files, int max = MaxRows) =>
@@ -19,13 +23,17 @@ public static class StartList
             .Concat(files.Select(f => new StartEntry(f.Name, f.IsFolder ? "Папка · " + f.Path : f.Path, false, f.IsFolder, null, f)))
             .Take(Math.Max(0, max)).ToList();
 
-    /// <summary>Шаг выбора по кругу; пустой список — -1.</summary>
-    public static int Step(int current, int count, int delta)
+    /// <summary>Шаг выбора; пустой список — -1. По кругу, если <paramref name="wrap"/>; иначе упирается в края (пока не всё подгружено, круг не нужен).</summary>
+    public static int Step(int current, int count, int delta, bool wrap = true)
     {
         if (count <= 0) return -1;
         int c = Math.Clamp(current, 0, count - 1);
-        return ((c + delta) % count + count) % count;
+        return wrap ? ((c + delta) % count + count) % count : Math.Clamp(c + delta, 0, count - 1);
     }
+
+    /// <summary>Пора ли подгружать следующую порцию: выдача не кончилась, ничего не грузится, выделение в последних LoadMargin строках (или список короче окна).</summary>
+    public static bool NeedMore(int selected, int count, bool exhausted, bool loading) =>
+        !exhausted && !loading && count > 0 && selected >= count - LoadMargin;
 
     /// <summary>
     /// Первая видимая строка окна из <paramref name="visible"/> строк, чтобы выделенная <paramref name="selected"/> была видна:
