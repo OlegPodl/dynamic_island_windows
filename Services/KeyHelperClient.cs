@@ -27,11 +27,14 @@ internal sealed class KeyHelperClient : IDisposable
 
     private KeyHelperClient(NamedPipeClientStream pipe) { _pipe = pipe; }
 
-    /// <summary>Подключиться и проверить сервер. null — помощника нет, канал чужой или не тот файл.</summary>
-    public static KeyHelperClient? TryConnect(string expectedExe, Action<InterceptAction> onAction, Action onLost)
+    /// <summary>
+    /// Подключиться и проверить сервер. null — помощника нет, канал чужой или не тот файл.
+    /// <paramref name="testPipeName"/> — только для тестов (свой канал, чтобы не зависеть от настоящего помощника на машине); пилюля его не передаёт.
+    /// </summary>
+    public static KeyHelperClient? TryConnect(string expectedExe, Action<InterceptAction> onAction, Action onLost, string? testPipeName = null)
     {
         string name;
-        try { name = KeyHelperProtocol.PipeName(WindowsIdentity.GetCurrent().User?.Value); } catch { return null; }
+        try { name = testPipeName ?? KeyHelperProtocol.PipeName(WindowsIdentity.GetCurrent().User?.Value); } catch { return null; }
         if (name.Length == 0) return null;
         NamedPipeClientStream? pipe = null;
         try

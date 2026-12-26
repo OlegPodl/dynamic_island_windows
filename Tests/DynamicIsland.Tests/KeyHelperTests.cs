@@ -74,17 +74,19 @@ public class KeyHelperProtocolTests
 
 public class KeyHelperClientTests
 {
-    private static string Name() => KeyHelperProtocol.PipeName(WindowsIdentity.GetCurrent().User!.Value);
+    // своё имя канала на каждый тест: настоящий помощник на машине (держит боевое имя) тестам не мешает
+    private static string Name() => "DynamicIsland.KeyHelper.Test." + Guid.NewGuid().ToString("N");
 
     [Fact]
     public async Task Client_Receives_Actions_And_Ignores_Garbage_Then_Reports_Loss()
     {
         // «помощник» — этот же процесс (тест-хост), его путь и есть ожидаемый
-        using var server = new NamedPipeServerStream(Name(), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        var pn = Name();
+        using var server = new NamedPipeServerStream(pn, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         var got = new System.Collections.Concurrent.ConcurrentQueue<InterceptAction>();
         var lost = new TaskCompletionSource();
         var accept = server.WaitForConnectionAsync();
-        using var client = KeyHelperClient.TryConnect(Environment.ProcessPath!, a => got.Enqueue(a), () => lost.TrySetResult());
+        using var client = KeyHelperClient.TryConnect(Environment.ProcessPath!, a => got.Enqueue(a), () => lost.TrySetResult(), pn);
         await accept;
         Assert.NotNull(client);
         await server.WriteAsync(new byte[] { KeyHelperProtocol.Encode(InterceptAction.OpenStart), 0, 99, KeyHelperProtocol.Encode(InterceptAction.SwitcherCommit) });
@@ -98,9 +100,10 @@ public class KeyHelperClientTests
     [Fact]
     public async Task Client_Refuses_Server_That_Is_Not_The_Expected_File()
     {
-        using var server = new NamedPipeServerStream(Name(), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        var pn = Name();
+        using var server = new NamedPipeServerStream(pn, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         _ = server.WaitForConnectionAsync();
-        using var c = KeyHelperClient.TryConnect(@"C:\Program Files\DynamicIsland\" + KeyHelperProtocol.HelperExeName, _ => { }, () => { });
+        using var c = KeyHelperClient.TryConnect(@"C:\Program Files\DynamicIsland\" + KeyHelperProtocol.HelperExeName, _ => { }, () => { }, pn);
         Assert.Null(c); // сервер — тест-хост, а не файл помощника
         await Task.CompletedTask;
     }
@@ -123,6 +126,13 @@ public class KeyHelperClientTests
 public class KeyHelperWiringTests
 {
     private static string Src(string rel, [CallerFilePath] string here = "") => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", rel))).Replace("\r\n", "\n");
+
+    [Fact]
+    public void Pill_Never_Passes_A_Test_Pipe_Name()
+    {
+        // имя канала для тестов не должно просачиваться в боевой вызов: пилюля всегда ходит на канал по SID
+        Assert.Contains("KeyHelperClient.TryConnect(path, a => Raise(a), () => _post(() => OnHelperLost(c)));", Src("Services/KeyInterceptService.cs"));
+    }
 
     [Fact]
     public void Helper_Allows_Pill_To_Set_Foreground_Before_Each_Action()
