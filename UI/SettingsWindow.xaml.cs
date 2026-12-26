@@ -531,15 +531,19 @@ public partial class SettingsWindow : Window
 
     private void PrevHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(HotkeySlot.PrevTrack);
 
+    private void StartHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(HotkeySlot.Start);
+
+    private void SwitcherHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(HotkeySlot.Switcher);
+
     private HotkeySlot _capturingSlot; // какое сочетание ловим: «скрыть пилюлю», «текст с экрана» или «микрофон»
 
     private Button CaptureButton => ButtonOf(_capturingSlot);
 
-    private Button ButtonOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyButton, HotkeySlot.Mic => MicHotkeyButton, HotkeySlot.PlayPause => PlayHotkeyButton, HotkeySlot.NextTrack => NextHotkeyButton, HotkeySlot.PrevTrack => PrevHotkeyButton, _ => HotkeyButton };
+    private Button ButtonOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyButton, HotkeySlot.Mic => MicHotkeyButton, HotkeySlot.PlayPause => PlayHotkeyButton, HotkeySlot.NextTrack => NextHotkeyButton, HotkeySlot.PrevTrack => PrevHotkeyButton, HotkeySlot.Start => StartHotkeyButton, HotkeySlot.Switcher => SwitcherHotkeyButton, _ => HotkeyButton };
 
-    private TextBlock HintOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyHint, HotkeySlot.Mic => MicHotkeyHint, HotkeySlot.PlayPause => PlayHotkeyHint, HotkeySlot.NextTrack => NextHotkeyHint, HotkeySlot.PrevTrack => PrevHotkeyHint, _ => HotkeyHint };
+    private TextBlock HintOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyHint, HotkeySlot.Mic => MicHotkeyHint, HotkeySlot.PlayPause => PlayHotkeyHint, HotkeySlot.NextTrack => NextHotkeyHint, HotkeySlot.PrevTrack => PrevHotkeyHint, HotkeySlot.Start => StartHotkeyHint, HotkeySlot.Switcher => SwitcherHotkeyHint, _ => HotkeyHint };
 
-    private TextBlock StatusOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyStatus, HotkeySlot.Mic => MicHotkeyStatus, HotkeySlot.PlayPause => PlayHotkeyStatus, HotkeySlot.NextTrack => NextHotkeyStatus, HotkeySlot.PrevTrack => PrevHotkeyStatus, _ => HotkeyStatus };
+    private TextBlock StatusOf(HotkeySlot slot) => slot switch { HotkeySlot.Text => TextHotkeyStatus, HotkeySlot.Mic => MicHotkeyStatus, HotkeySlot.PlayPause => PlayHotkeyStatus, HotkeySlot.NextTrack => NextHotkeyStatus, HotkeySlot.PrevTrack => PrevHotkeyStatus, HotkeySlot.Start => StartHotkeyStatus, HotkeySlot.Switcher => SwitcherHotkeyStatus, _ => HotkeyStatus };
 
     private void BeginCapture(HotkeySlot slot)
     {
@@ -614,6 +618,8 @@ public partial class SettingsWindow : Window
         HotkeySlot.Mic => _settings.MicMuteHotkey,
         HotkeySlot.PlayPause => _settings.PlayPauseHotkey,
         HotkeySlot.NextTrack => _settings.NextTrackHotkey,
+        HotkeySlot.Start => _settings.StartHotkey,
+        HotkeySlot.Switcher => _settings.SwitcherHotkey,
         _ => _settings.PrevTrackHotkey,
     };
 
@@ -624,6 +630,8 @@ public partial class SettingsWindow : Window
         else if (slot == HotkeySlot.PlayPause) App.SetPlayHotkey(gesture);
         else if (slot == HotkeySlot.NextTrack) App.SetNextHotkey(gesture);
         else if (slot == HotkeySlot.PrevTrack) App.SetPrevHotkey(gesture);
+        else if (slot == HotkeySlot.Start) App.SetStartHotkey(gesture);
+        else if (slot == HotkeySlot.Switcher) App.SetSwitcherHotkey(gesture);
         else App.SetHotkey(gesture);
         App.ResumeHotkey(); // остальные сочетания были сняты на время ввода
         UpdateHotkeyView();
@@ -659,6 +667,10 @@ public partial class SettingsWindow : Window
 
     private void MicHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.Mic, HotkeyGesture.MicMuteDefault);
 
+    private void StartHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.Start, HotkeyGesture.StartDefault);
+
+    private void SwitcherHotkeyReset_Click(object sender, RoutedEventArgs e) => Reset(HotkeySlot.Switcher, HotkeyGesture.SwitcherDefault);
+
     private void Reset(HotkeySlot slot, HotkeyGesture gesture)
     {
         if (_capturing) EndCapture();
@@ -677,6 +689,10 @@ public partial class SettingsWindow : Window
 
     private void PrevHotkeyOff_Click(object sender, RoutedEventArgs e) => Off(HotkeySlot.PrevTrack);
 
+    private void StartHotkeyOff_Click(object sender, RoutedEventArgs e) => Off(HotkeySlot.Start);
+
+    private void SwitcherHotkeyOff_Click(object sender, RoutedEventArgs e) => Off(HotkeySlot.Switcher);
+
     private void Off(HotkeySlot slot)
     {
         if (_capturing) EndCapture();
@@ -692,6 +708,8 @@ public partial class SettingsWindow : Window
         PlayHotkeyHint.Text = "Поставить музыку на паузу или продолжить";
         NextHotkeyHint.Text = "Переключить на следующий трек";
         PrevHotkeyHint.Text = "Вернуться к предыдущему треку";
+        StartHotkeyHint.Text = "Открыть поиск приложений и файлов";
+        SwitcherHotkeyHint.Text = "Список открытых окон, переключение и закрытие";
         ShowHotkey(HotkeyGesture.Parse(_settings.ToggleHotkey), HotkeyGesture.Default, App.CurrentHotkey, App.HotkeyError,
             HotkeyButton, HotkeyOffButton, HotkeyResetButton, HotkeyStatus,
             "Сочетание выключено — скрыть пилюлю можно из меню значка в трее");
@@ -710,6 +728,12 @@ public partial class SettingsWindow : Window
         ShowHotkey(HotkeyGesture.Parse(_settings.PrevTrackHotkey), null, App.CurrentPrevHotkey, App.PrevHotkeyError,
             PrevHotkeyButton, PrevHotkeyOffButton, null, PrevHotkeyStatus,
             "Сочетание не задано — трек можно переключить в раскрытой пилюле");
+        ShowHotkey(HotkeyGesture.Parse(_settings.StartHotkey), HotkeyGesture.StartDefault, App.CurrentStartHotkey, App.StartHotkeyError,
+            StartHotkeyButton, StartHotkeyOffButton, StartHotkeyResetButton, StartHotkeyStatus,
+            "Сочетание выключено — поиск не откроется");
+        ShowHotkey(HotkeyGesture.Parse(_settings.SwitcherHotkey), HotkeyGesture.SwitcherDefault, App.CurrentSwitcherHotkey, App.SwitcherHotkeyError,
+            SwitcherHotkeyButton, SwitcherHotkeyOffButton, SwitcherHotkeyResetButton, SwitcherHotkeyStatus,
+            "Сочетание выключено — переключатель окон не откроется");
     }
 
     private void ShowHotkey(HotkeyGesture? saved, HotkeyGesture? standard, HotkeyGesture? current, string? error,

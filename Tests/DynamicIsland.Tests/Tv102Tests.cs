@@ -64,12 +64,15 @@ public class Tv102Tests
     [InlineData(HotkeySlot.PlayPause)]
     [InlineData(HotkeySlot.NextTrack)]
     [InlineData(HotkeySlot.PrevTrack)]
+    [InlineData(HotkeySlot.Start)]
+    [InlineData(HotkeySlot.Switcher)]
     public void Conflict_NewSlots_SeeEachOtherAndOldOnes(HotkeySlot slot)
     {
         var saved = new System.Collections.Generic.Dictionary<HotkeySlot, string?>
         {
             [HotkeySlot.Toggle] = "Win+Alt+I", [HotkeySlot.Text] = "Win+Alt+O", [HotkeySlot.Mic] = "Win+Alt+U",
             [HotkeySlot.PlayPause] = "Win+Alt+Space", [HotkeySlot.NextTrack] = "Win+Alt+Right", [HotkeySlot.PrevTrack] = "Win+Alt+Left",
+            [HotkeySlot.Start] = "Win+Alt+S", [HotkeySlot.Switcher] = "Win+Alt+A",
         };
         System.Func<HotkeySlot, string?> f = s => saved[s];
         foreach (var other in saved.Keys.Where(k => k != slot))
@@ -90,7 +93,7 @@ public class Tv102Tests
     public void Names_AllSlotsNamed_Distinct()
     {
         var names = System.Enum.GetValues<HotkeySlot>().Select(HotkeyConflict.Name).ToArray();
-        Assert.Equal(6, names.Distinct().Count());
+        Assert.Equal(8, names.Distinct().Count());
     }
 
     [Fact]
