@@ -433,10 +433,26 @@ public class KeyInterceptPolicyTests
     [InlineData(InterceptAction.SwitcherCancel, true, true)]
     public void AllowAction(InterceptAction a, bool fs, bool expected) =>
         Assert.Equal(expected, KeyInterceptPolicy.AllowAction(a, fs));
+
+    [Theory]
+    [InlineData(InterceptAction.OpenStart, false, true, false)]       // диспетчер задач от администратора спереди: обычный Win (TV-147)
+    [InlineData(InterceptAction.OpenSwitcher, false, true, false)]    // и обычный Alt+Tab
+    [InlineData(InterceptAction.OpenStart, false, false, true)]
+    [InlineData(InterceptAction.SwitcherCommit, false, true, true)]   // закрытие уже открытого не блокируем
+    public void AllowAction_Blocks_When_Foreground_Has_Higher_Rights(InterceptAction a, bool fs, bool higher, bool expected) =>
+        Assert.Equal(expected, KeyInterceptPolicy.AllowAction(a, fs, higher));
 }
 
 public class KeyInterceptWiringTests
 {
+    [Fact]
+    public void Service_Checks_Foreground_Rights_Only_On_First_Win_Alt()
+    {
+        var svc = Src("Services/KeyInterceptService.cs");
+        Assert.Contains("_higherAtDown = HigherSafe();", svc);
+        Assert.Equal(2, svc.Split("HigherSafe()").Length - 1); // объявление и один вызов на первом Win/Alt
+    }
+
     private static string Src(string rel, [CallerFilePath] string here = "") => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", rel))).Replace("\r\n", "\n");
 
     [Fact]
@@ -474,8 +490,8 @@ public class KeyInterceptWiringTests
         Assert.DoesNotContain("DispatcherTimer", svc);
         Assert.Contains("new Thread(", svc);
         Assert.Contains("UnhookWindowsHookEx(_kb)", svc);
-        Assert.Contains("if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, _fsAtDown))", svc); // в игре — обычные Win/Alt+Tab; решение — по состоянию на нажатии Win/Alt
-        Assert.Contains("if (first) _fsAtDown = IsFullscreenSafe();", svc); // проба только на первом Win/Alt
+        Assert.Contains("if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, _fsAtDown, _higherAtDown))", svc); // в игре — обычные Win/Alt+Tab; решение — по состоянию на нажатии Win/Alt
+        Assert.Contains("if (first) { _fsAtDown = IsFullscreenSafe(); _higherAtDown = HigherSafe(); }", svc); // проба и проверка прав только на первом Win/Alt
         Assert.Contains("modKey ? IsPhysicallyDown : null", svc); // сверка остальных клавиш по железу — только на Win/Alt-down; саму клавишу события Resync пропускает
         Assert.Contains("LLKHF_ALTDOWN", svc);
         // о каждой постановке и каждом снятии хука (игра, конец потока) узнаёт индикатор Caps/Num, иначе он остался бы без источника

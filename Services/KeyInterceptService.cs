@@ -67,6 +67,7 @@ public sealed class KeyInterceptService : IDisposable
     private HookProc? _proc;
     private WinEventProc? _fgProc;
     private volatile bool _startFailed;
+    private volatile bool _higherAtDown; // спереди окно с правами выше наших на первом Win/Alt (UIPI): не перехватываем
     private volatile bool _fsAtDown; // полноэкранное было на первом нажатии Win/Alt: решение держим до отпускания (F11 в браузере)
     private IntPtr _kb; // хук клавиатуры: ставится и снимается только на потоке хука
 
@@ -164,6 +165,11 @@ public sealed class KeyInterceptService : IDisposable
         catch (Exception ex) { Log.Write($"key intercept reevaluate failed: {ex.GetType().Name}"); return false; }
     }
 
+    private static bool HigherSafe()
+    {
+        try { return ForegroundElevation.HigherThanUs(); } catch { return false; }
+    }
+
     private bool IsFullscreenSafe()
     {
         try { return _isFullscreen(); } catch { return false; }
@@ -185,13 +191,13 @@ public sealed class KeyInterceptService : IDisposable
                 bool first;
                 lock (_gate) { if (_thread == null) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam); first = modKey && !_auto.ModifierHeld; }
                 if (k.vkCode is LockKeyTracker.VkCapital or LockKeyTracker.VkNumLock) RaiseLock((int)k.vkCode, !down);
-                if (first) _fsAtDown = IsFullscreenSafe(); // Probe только на первом Win/Alt, не на каждой клавише
+                if (first) { _fsAtDown = IsFullscreenSafe(); _higherAtDown = HigherSafe(); } // Probe и проверка прав — только на первом Win/Alt, не на каждой клавише
                 lock (_gate)
                 {
                     if (_thread == null) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
                     r = _auto.OnKey((int)k.vkCode, down, injected, k.time, altCtx, modKey ? IsPhysicallyDown : null);
                 }
-                if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, _fsAtDown)) // решение — по состоянию на нажатии Win/Alt
+                if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, _fsAtDown, _higherAtDown)) // решение — по состоянию на нажатии Win/Alt
                 {
                     // полноэкранное окно (игра) спереди: пусть работают обычные Win и Alt+Tab
                     lock (_gate) _auto.Reset();

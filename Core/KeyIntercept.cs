@@ -164,6 +164,8 @@ public static class KeyInterceptPolicy
     public static bool WantHook(bool enabled, bool pillHidden, bool gameSession) => enabled && !pillHidden && !gameSession;
 
     /// <summary>Открывать наше окно по Win/Alt+Tab можно, только если спереди не полноэкранное окно (игра): там действуют обычные Win и Alt+Tab.</summary>
-    public static bool AllowAction(InterceptAction a, bool fullscreenForeground) =>
-        !(fullscreenForeground && a is InterceptAction.OpenStart or InterceptAction.OpenSwitcher);
+    /// <param name="foregroundHigher">Спереди окно с правами выше наших (диспетчер задач): UIPI не пустит нашу «маску» Win, Windows открыл бы свой «Пуск» вместе с нашим —
+    /// поэтому там не перехватываем, действуют обычные Win и Alt+Tab.</param>
+    public static bool AllowAction(InterceptAction a, bool fullscreenForeground, bool foregroundHigher = false) =>
+        !((fullscreenForeground || foregroundHigher) && a is InterceptAction.OpenStart or InterceptAction.OpenSwitcher);
 }
