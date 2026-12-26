@@ -128,15 +128,21 @@ public sealed class HubTileLayout
     }
 
     /// <summary>Поставить плитку в пустую ячейку страницы инструментов (индекс 0..14); false — плитка неизвестна, ячейка занята или не пуста.</summary>
-    public bool MoveToTool(string id, int toolCell)
+    public bool MoveToTool(string id, int toolCell) => toolCell >= 0 && toolCell < ToolCells && MoveToCell(id, MainSlots + toolCell);
+
+    /// <summary>Поставить плитку в пустую ячейку (0..3 главная, дальше инструменты); false — плитка неизвестна, ячейка занята или это её же ячейка.</summary>
+    public bool MoveToCell(string id, int cell)
     {
-        if (toolCell < 0 || toolCell >= ToolCells) return false;
-        int from = CellOf(id), to = MainSlots + toolCell;
-        if (from < 0 || from == to || _cells[to] != null) return false;
-        _cells[to] = id;
+        if (cell < 0 || cell >= CellCount) return false;
+        int from = CellOf(id);
+        if (from < 0 || from == cell || _cells[cell] != null) return false;
+        _cells[cell] = id;
         _cells[from] = null;
         return true;
     }
+
+    /// <summary>Первая пустая ячейка главной (0..3); -1 — свободных нет.</summary>
+    public int FirstFreeMainCell() => Array.FindIndex(_cells, 0, MainSlots, c => c == null);
 
     /// <summary>
     /// Ячейка главной для каждого из её мест: видимые плитки идут подряд с первой ячейки, скрытые (нет устройства) —
