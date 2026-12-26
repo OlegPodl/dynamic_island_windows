@@ -704,6 +704,8 @@
 
         <!-- ===== Управление ===== -->
         <TextBlock Text="Управление" Style="{StaticResource SectionTitle}" />
+        <TextBlock x:Name="HotkeyInterceptHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,8"
+                   Text="Если сочетание не срабатывает, его может перехватывать другая программа (PowerToys, AutoHotkey, утилита ноутбука)." />
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
