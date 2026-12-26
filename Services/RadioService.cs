@@ -20,6 +20,7 @@ public sealed class RadioService : IDisposable
 {
     private readonly RadioToggles _state;
     private readonly Dictionary<RadioKind, Radio> _radios = new();
+    private readonly object _gate = new();
     private bool _disposed;
 
     public RadioService(RadioToggles state) { _state = state; }
@@ -52,7 +53,10 @@ public sealed class RadioService : IDisposable
     /// <summary>Явное действие пользователя: включить/выключить радио. true — получилось.</summary>
     public async Task<bool> SetAsync(RadioKind kind, bool on)
     {
-        if (_disposed || !_state.CanToggle(kind) || !_radios.TryGetValue(kind, out var radio)) return false;
+        Radio? radio = null;
+        if (_disposed || !_state.CanToggle(kind)) return false;
+        lock (_gate) _radios.TryGetValue(kind, out radio);
+        if (radio is null) return false;
         try
         {
             var res = await radio.SetStateAsync(on ? RadioState2.On : RadioState2.Off);
@@ -67,6 +71,8 @@ public sealed class RadioService : IDisposable
 
     private void Attach(RadioKind kind, Radio? radio)
     {
+        lock (_gate)
+        {
         if (_radios.TryGetValue(kind, out var old))
         {
             if (ReferenceEquals(old, radio)) return;
@@ -76,11 +82,14 @@ public sealed class RadioService : IDisposable
         if (radio is null) return;
         radio.StateChanged += OnStateChanged;
         _radios[kind] = radio;
+        }
     }
 
     private void OnStateChanged(Radio sender, object args)
     {
-        foreach (var kv in _radios)
+        KeyValuePair<RadioKind, Radio>[] snap;
+        lock (_gate) snap = _radios.ToArray();
+        foreach (var kv in snap)
             if (ReferenceEquals(kv.Value, sender))
                 _state.Update(kv.Key, new RadioState(true, _state.Get(kv.Key).Available, sender.State == RadioState2.On));
     }
@@ -88,7 +97,10 @@ public sealed class RadioService : IDisposable
     public void Dispose()
     {
         _disposed = true;
-        foreach (var r in _radios.Values) r.StateChanged -= OnStateChanged;
-        _radios.Clear();
+        lock (_gate)
+        {
+            foreach (var r in _radios.Values) r.StateChanged -= OnStateChanged;
+            _radios.Clear();
+        }
     }
 }
