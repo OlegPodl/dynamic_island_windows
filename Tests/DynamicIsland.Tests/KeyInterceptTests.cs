@@ -221,6 +221,59 @@ public class KeyInterceptTests
         Down(k, Win);
         Assert.Equal(InterceptAction.OpenStart, Up(k, Win).Action);
     }
+    private InterceptResult DownR(KeyIntercept k, int vk, Func<int, bool> isDown) { _t += 10; return k.OnKey(vk, true, false, _t, null, isDown); }
+
+    [Fact]
+    public void Lost_Win_Up_After_Win_L_Does_Not_Break_Alt_Tab()
+    {
+        var k = new KeyIntercept();
+        Down(k, Win); Down(k, 0x4C); // Win+L, Win-up потерян на экране блокировки
+        DownR(k, Alt, _ => false);
+        Assert.Equal(InterceptAction.OpenSwitcher, Down(k, Tab).Action);
+    }
+
+    [Fact]
+    public void Lost_Releases_After_Ctrl_Alt_Del_Do_Not_Break_Win_And_Alt_Tab()
+    {
+        var k = new KeyIntercept();
+        Down(k, Ctrl); Down(k, Alt); // Ctrl+Alt+Del, отпускания потеряны
+        DownR(k, Win, _ => false);
+        Assert.Equal(InterceptAction.OpenStart, Up(k, Win).Action);
+        Up(k, Alt); // всё отпущено по-настоящему
+        DownR(k, Alt, _ => false);
+        Assert.Equal(InterceptAction.OpenSwitcher, Down(k, Tab).Action);
+    }
+
+    [Fact]
+    public void Lost_Tab_Up_Does_Not_Swallow_Next_Plain_Tab_Release()
+    {
+        var k = new KeyIntercept();
+        Down(k, Alt); Assert.True(Down(k, Tab).Swallow); // Tab-up потерян
+        Up(k, Alt);
+        Assert.False(Down(k, Tab).Swallow);             // обычный Tab проходит
+        Assert.False(Up(k, Tab).Swallow);               // и его отпускание тоже
+    }
+
+    [Fact]
+    public void Lost_Esc_Up_Does_Not_Swallow_Next_Plain_Esc_Release()
+    {
+        var k = new KeyIntercept();
+        Down(k, Alt); Down(k, Tab); Assert.True(Down(k, Esc).Swallow); // Esc-up потерян
+        Up(k, Alt);
+        Assert.False(Down(k, Esc).Swallow);
+        Assert.False(Up(k, Esc).Swallow);
+    }
+
+    [Fact]
+    public void Resync_Does_Not_Touch_Key_Of_The_Event_Itself()
+    {
+        var k = new KeyIntercept();
+        Down(k, Alt); Down(k, Tab);
+        // автоповтор Alt-down при реально зажатом Alt: даже если GetAsyncKeyState соврёт «отпущен», переключатель не закрываем
+        Assert.Equal(InterceptAction.None, DownR(k, Alt, _ => false).Action);
+        Assert.True(k.SwitcherOpen);
+    }
+
 }
 
 public class KeyInterceptDefectsTests
@@ -411,7 +464,7 @@ public class KeyInterceptWiringTests
         Assert.Contains("UnhookWindowsHookEx(_kb)", svc);
         Assert.Contains("if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, _fsAtDown))", svc); // в игре — обычные Win/Alt+Tab; решение — по состоянию на нажатии Win/Alt
         Assert.Contains("if (first) _fsAtDown = IsFullscreenSafe();", svc); // проба только на первом Win/Alt
-        Assert.DoesNotContain("GetAsyncKeyState", svc);       // внутри LL-хука его состояние ещё не обновлено — берём флаг из события
+        Assert.Contains("modKey ? IsPhysicallyDown : null", svc); // сверка остальных клавиш по железу — только на Win/Alt-down; саму клавишу события Resync пропускает
         Assert.Contains("LLKHF_ALTDOWN", svc);
         // о каждой постановке и каждом снятии хука (игра, конец потока) узнаёт индикатор Caps/Num, иначе он остался бы без источника
         Assert.Equal(1, svc.Split("RaiseHook(true);").Length - 1);

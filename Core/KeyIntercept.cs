@@ -48,9 +48,14 @@ public sealed class KeyIntercept
 
     /// <param name="altContext">Флаг LLKHF_ALTDOWN из события хука (Alt зажат в момент этой клавиши) — надёжнее GetAsyncKeyState внутри хука;
     /// null — не знаем (тесты, старое поведение). Расхождение с нашим состоянием лечит залипание: потерянное отпускание Alt закрывает переключатель.</param>
-    public InterceptResult OnKey(int vk, bool down, bool injected, long tickMs, bool? altContext = null)
+    public InterceptResult OnKey(int vk, bool down, bool injected, long tickMs, bool? altContext = null, Func<int, bool>? isDown = null)
     {
         if (injected) return InterceptResult.Pass; // свои 0xE8 и чужие программы не трогаем
+
+        // Первое Win/Alt-down: сверяем ОСТАЛЬНЫЕ клавиши с железом (потерянные отпускания после Win+L, Ctrl+Alt+Del). Саму клавишу события не трогаем:
+        // внутри LL-хука её состояние ещё не обновлено.
+        var resynced = InterceptAction.None;
+        if (down && isDown != null && (IsWin(vk) || IsAlt(vk))) resynced = Resync(isDown, vk);
 
         if (altContext is { } alt && !IsWin(vk) && !IsAlt(vk) && !IsCtrl(vk) && !IsShift(vk))
         {
@@ -71,7 +76,7 @@ public sealed class KeyIntercept
                 // _winDown залип (Win-up потерян) — начинаем заново
                 _winDown = true; _winAt = tickMs; _winLast = tickMs;
                 _winTainted = _altDown || _ctrlDown || _shiftDown;
-                return InterceptResult.Pass;
+                return resynced == InterceptAction.None ? InterceptResult.Pass : new InterceptResult(false, false, resynced);
             }
             bool single = _winDown && !_winTainted && tickMs - _winAt <= WinHoldMs;
             _winDown = false; _winTainted = false;
@@ -80,7 +85,7 @@ public sealed class KeyIntercept
 
         if (IsAlt(vk))
         {
-            if (down) { _altDown = true; _winTainted |= _winDown; return InterceptResult.Pass; }
+            if (down) { _altDown = true; _winTainted |= _winDown; return InterceptResult.Pass; } // (Alt при Alt-down сам не сбрасывается: Resync его пропускает)
             _altDown = false;
             bool mask = _altMask; _altMask = false;
             var action = InterceptAction.None;
@@ -100,7 +105,7 @@ public sealed class KeyIntercept
                 if (_tabSwallowed) { _tabSwallowed = false; return new InterceptResult(true, false, InterceptAction.None); }
                 return InterceptResult.Pass;
             }
-            if (!_altDown || _ctrlDown || _winDown) return InterceptResult.Pass; // Ctrl+Alt+Tab и Win+Tab — системные
+            if (!_altDown || _ctrlDown || _winDown) { _tabSwallowed = false; return InterceptResult.Pass; } // Ctrl+Alt+Tab и Win+Tab — системные; потерянный Tab-up не должен съесть отпускание обычного Tab
             _tabSwallowed = true; _altMask = true;
             if (!_switcherOpen) { _switcherOpen = true; return new InterceptResult(true, false, InterceptAction.OpenSwitcher); }
             return new InterceptResult(true, false, _shiftDown ? InterceptAction.SwitcherPrev : InterceptAction.SwitcherNext);
@@ -113,7 +118,7 @@ public sealed class KeyIntercept
                 if (_escSwallowed) { _escSwallowed = false; return new InterceptResult(true, false, InterceptAction.None); }
                 return InterceptResult.Pass;
             }
-            if (!_switcherOpen) return InterceptResult.Pass;
+            if (!_switcherOpen) { _escSwallowed = false; return InterceptResult.Pass; }
             _switcherOpen = false; _escSwallowed = true;
             return new InterceptResult(true, false, InterceptAction.SwitcherCancel);
         }
@@ -126,14 +131,16 @@ public sealed class KeyIntercept
     /// высокие права, чужой хук), иначе оставило бы автомат «зажатым». Без таймеров: зовётся на очередной клавише, пока Busy.
     /// Возвращает действие, если из-за сброса надо закрыть переключатель.
     /// </summary>
-    public InterceptAction Resync(Func<int, bool> isDown)
+    public InterceptAction Resync(Func<int, bool> isDown, int eventVk = 0)
     {
-        if (_winDown && !isDown(VkLWin) && !isDown(VkRWin)) { _winDown = false; _winTainted = false; }
+        // клавишу самого события (и её пару) не сверяем: её состояние в LL-хуке ещё старое
+        bool skipWin = IsWin(eventVk), skipAlt = IsAlt(eventVk);
+        if (_winDown && !skipWin && !isDown(VkLWin) && !isDown(VkRWin)) { _winDown = false; _winTainted = false; }
         if (_ctrlDown && !isDown(VkLControl) && !isDown(VkRControl)) _ctrlDown = false;
         if (_shiftDown && !isDown(VkLShift) && !isDown(VkRShift)) _shiftDown = false;
         if (_tabSwallowed && !isDown(VkTab)) _tabSwallowed = false;
         if (_escSwallowed && !isDown(VkEscape)) _escSwallowed = false;
-        if (_altDown && !isDown(VkLMenu) && !isDown(VkRMenu))
+        if (_altDown && !skipAlt && !isDown(VkLMenu) && !isDown(VkRMenu))
         {
             _altDown = false; _altMask = false;
             if (_switcherOpen) { _switcherOpen = false; return InterceptAction.SwitcherCancel; }

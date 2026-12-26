@@ -52,6 +52,7 @@ public sealed class KeyInterceptService : IDisposable
     [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
     [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint thread, uint msg, UIntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
     [DllImport("kernel32.dll")] private static extern IntPtr GetModuleHandle(string? name);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
@@ -188,7 +189,7 @@ public sealed class KeyInterceptService : IDisposable
                 lock (_gate)
                 {
                     if (_thread == null) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
-                    r = _auto.OnKey((int)k.vkCode, down, injected, k.time, altCtx);
+                    r = _auto.OnKey((int)k.vkCode, down, injected, k.time, altCtx, modKey ? IsPhysicallyDown : null);
                 }
                 if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, _fsAtDown)) // решение — по состоянию на нажатии Win/Alt
                 {
@@ -208,6 +209,8 @@ public sealed class KeyInterceptService : IDisposable
         }
         return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
     }
+
+    private static bool IsPhysicallyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
     private void RaiseHook(bool on) => _post(() => { try { if (!_disposed) HookChanged?.Invoke(on); } catch (Exception ex) { Log.Write($"key intercept state failed: {ex.GetType().Name}"); } });
     private void RaiseLock(int key, bool isBreak) => _post(() => { try { if (!_disposed) LockKey?.Invoke(key, isBreak); } catch (Exception ex) { Log.Write($"key intercept lock failed: {ex.GetType().Name}"); } });
