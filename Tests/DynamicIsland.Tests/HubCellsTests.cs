@@ -204,6 +204,11 @@ public class HubCellsTests
         Assert.Contains("Color.FromArgb(190, c.R, c.G, c.B)", slot);
         Assert.Contains("new DoubleCollection { 4, 3 }", slot);
         Assert.DoesNotContain("(byte)110", c);
+        // после каждого переноса/обмена/выбора — пересборка пунктира сразу и ещё раз после раскладки (ContextIdle)
+        var up = c[c.IndexOf("private void HubEditPreviewUp")..c.IndexOf("private bool TryPutOnEmpty")];
+        Assert.Contains("RefreshHubEditAfterMove();", up);
+        Assert.DoesNotContain("RefreshHubEdit();", up);
+        Assert.Contains("DispatcherPriority.ContextIdle", c);
     }
 
     private static string Here([System.Runtime.CompilerServices.CallerFilePath] string p = "") => p;

@@ -151,7 +151,7 @@ public partial class IslandWindow
                 _layoutDirty = true;
                 _heldTile = null;
                 ApplyTileLayout();
-                RefreshHubEdit();
+                RefreshHubEditAfterMove();
             }
             return;
         }
@@ -166,7 +166,7 @@ public partial class IslandWindow
             }
             _heldTile = null;
         }
-        RefreshHubEdit();
+        RefreshHubEditAfterMove();
     }
 
     /// <summary>Положить удержанную плитку в пустое место под точкой: инструменты — пустая ячейка сетки, главная — свободное место плитки.</summary>
@@ -226,6 +226,16 @@ public partial class IslandWindow
             d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
         }
         return null;
+    }
+
+    /// <summary>
+    /// После переноса/обмена/выбора пунктир пересобирается сразу и ещё раз, когда оболочка закончила раскладку: сразу после перестановки
+    /// плиток (они снимаются и ставятся заново) освободившиеся места иногда оставались без обводки до следующего тапа или смены страницы.
+    /// </summary>
+    private void RefreshHubEditAfterMove()
+    {
+        RefreshHubEdit();
+        Dispatcher.BeginInvoke(new Action(RefreshHubEdit), System.Windows.Threading.DispatcherPriority.ContextIdle);
     }
 
     /// <summary>Подсказка и пунктир поверх плиток текущей страницы. Цвета — от цвета текста пилюли, чтобы читались на любой теме.</summary>
