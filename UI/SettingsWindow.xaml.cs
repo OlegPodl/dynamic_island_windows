@@ -25,6 +25,7 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         MaxHeight = SystemParameters.WorkArea.Height - 24; // остальное — прокруткой
+        SetupSections();
         _settings = settings;
         _apply = apply;
 
@@ -306,6 +307,120 @@ public partial class SettingsWindow : Window
         _settings.ClipboardHistoryEnabled = ClipboardBox.IsChecked == true;
         try { ((App)Application.Current).ClipHistory?.SetEnabled(_settings.ClipboardHistoryEnabled); }
         catch (Exception ex) { Log.Write($"clipboard toggle failed: {ex.GetType().Name}"); }
+    }
+
+    // ---------- разделы и поиск (TV-142) ----------
+
+    private record SectionPage(Button Nav, StackPanel Page, TextBlock Heading);
+    private SectionPage[] _sections = Array.Empty<SectionPage>();
+    private int _section;
+    private (Border Card, StackPanel Page, string Text)[]? _cards;
+
+    private void SetupSections()
+    {
+        _sections = new[]
+        {
+            new SectionPage(NavAppearance, PageAppearance, HeadingAppearance),
+            new SectionPage(NavPill, PagePill, HeadingPill),
+            new SectionPage(NavNotif, PageNotif, HeadingNotif),
+            new SectionPage(NavEvents, PageEvents, HeadingEvents),
+            new SectionPage(NavHub, PageHub, HeadingHub),
+            new SectionPage(NavTools, PageTools, HeadingTools),
+            new SectionPage(NavKeys, PageKeys, HeadingKeys),
+            new SectionPage(NavSystem, PageSystem, HeadingSystem),
+        };
+        ShowSection(0);
+    }
+
+    private void Nav_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button b && int.TryParse(b.Uid, out var i)) { SearchBox.Clear(); ShowSection(i); }
+    }
+
+    private void ShowSection(int index)
+    {
+        _section = Math.Clamp(index, 0, _sections.Length - 1);
+        for (int i = 0; i < _sections.Length; i++)
+        {
+            bool on = i == _section;
+            _sections[i].Page.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            _sections[i].Nav.Tag = on ? "on" : null;
+            _sections[i].Nav.Background = Brushes.Transparent;
+            _sections[i].Nav.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+        PagesScroll.ScrollToTop();
+    }
+
+    /// <summary>Текст карточки для поиска: заголовок и подписи (всё, что пользователь видит как слова). Строится при начале поиска, чтобы был свежий текст кнопок.</summary>
+    private static string CardText(DependencyObject root)
+    {
+        var sb = new System.Text.StringBuilder();
+        void Walk(DependencyObject d)
+        {
+            if (d is TextBlock tb) sb.Append(tb.Text).Append(' ');
+            else if (d is ContentControl { Content: string c }) sb.Append(c).Append(' ');
+            else if (d is Control ctl) { var n = System.Windows.Automation.AutomationProperties.GetName(ctl); if (!string.IsNullOrEmpty(n)) sb.Append(n).Append(' '); }
+            foreach (var child in LogicalTreeHelper.GetChildren(d)) if (child is DependencyObject cd) Walk(cd);
+        }
+        Walk(root);
+        return sb.ToString();
+    }
+
+    private void BuildSearchIndex()
+    {
+        var list = new System.Collections.Generic.List<(Border, StackPanel, string)>();
+        foreach (var s in _sections)
+            foreach (var child in s.Page.Children)
+                if (child is Border card) list.Add((card, s.Page, s.Heading.Text + " " + CardText(card)));
+        _cards = list.ToArray();
+    }
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_sections.Length == 0) return;
+        var q = SearchBox.Text;
+        SearchPlaceholder.Visibility = q.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        bool searching = !SettingsSearch.IsEmpty(q);
+        if (!searching)
+        {
+            // обычный вид: одна страница, все карточки, заголовок страницы
+            foreach (var s in _sections) { foreach (UIElement c in s.Page.Children) c.Visibility = Visibility.Visible; SetHeading(s.Heading, false); }
+            SearchEmpty.Visibility = Visibility.Collapsed;
+            ShowSection(_section);
+            return;
+        }
+        BuildSearchIndex();
+        int shown = 0;
+        foreach (var s in _sections)
+        {
+            int inPage = 0;
+            foreach (UIElement c in s.Page.Children)
+            {
+                if (c is Border b)
+                {
+                    bool hit = Array.Find(_cards!, x => ReferenceEquals(x.Card, b)).Text is { } t && SettingsSearch.Matches(q, t);
+                    b.Visibility = hit ? Visibility.Visible : Visibility.Collapsed;
+                    if (hit) inPage++;
+                }
+                else if (!ReferenceEquals(c, s.Heading)) c.Visibility = Visibility.Collapsed; // пояснения страницы при поиске не нужны
+            }
+            SetHeading(s.Heading, true);
+            s.Page.Visibility = inPage > 0 ? Visibility.Visible : Visibility.Collapsed;
+            s.Nav.Tag = null;
+            s.Nav.FontWeight = FontWeights.Normal;
+            shown += inPage;
+        }
+        SearchEmpty.Visibility = shown == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PagesScroll.ScrollToTop();
+    }
+
+    private static void SetHeading(TextBlock heading, bool small)
+    {
+        heading.FontSize = small ? 12 : 22;
+        heading.FontWeight = small ? FontWeights.SemiBold : FontWeights.SemiBold;
+        heading.Opacity = small ? 0.65 : 1;
+        heading.Margin = small ? new Thickness(2, 10, 0, 6) : new Thickness(2, 0, 0, 12);
+        heading.Visibility = Visibility.Visible;
     }
 
     private void HubClipText_Changed(object sender, RoutedEventArgs e)
@@ -592,7 +707,12 @@ public partial class SettingsWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (!_capturing) return;
+        if (!_capturing)
+        {
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; SearchBox.Focus(); SearchBox.SelectAll(); }
+            else if (e.Key == Key.Escape && SearchBox.IsKeyboardFocusWithin && SearchBox.Text.Length > 0) { e.Handled = true; SearchBox.Clear(); }
+            return;
+        }
         e.Handled = true;
 
         var key = e.Key == Key.System ? e.SystemKey : e.Key;

@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Dynamic Island — настройки"
-        Width="500" SizeToContent="Height"
+        Width="800" Height="640" MinHeight="420"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextPrimary}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
@@ -19,6 +19,42 @@
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="16,11" />
             <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI" />
+            <Setter Property="Margin" Value="2,0,0,12" />
+        </Style>
+
+        <!-- Пункт бокового меню разделов -->
+        <Style x:Key="NavItem" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Bd" CornerRadius="5" Background="{TemplateBinding Background}" Padding="10,8" />
+                            <Border x:Name="Mark" Width="3" Height="16" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                    Background="{DynamicResource Accent}" Visibility="Collapsed" />
+                            <ContentPresenter Margin="10,8" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlBgHover}" />
+                            </Trigger>
+                            <Trigger Property="Tag" Value="on">
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="SectionTitle" TargetType="TextBlock">
@@ -264,690 +300,711 @@
         </Style>
     </Window.Resources>
 
-    <!-- На маленьком экране окно ограничено рабочей областью (MaxHeight в коде) и прокручивается -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-    <StackPanel Margin="24,12,24,20">
-        <!-- Заголовок -->
-        <StackPanel Orientation="Horizontal" Margin="2,0,0,4">
-            <Border Width="40" Height="18" CornerRadius="9" Background="#191919" BorderBrush="{DynamicResource ControlStroke}"
-                    BorderThickness="1" VerticalAlignment="Center" Margin="0,0,12,0" />
-            <TextBlock Text="Dynamic Island" FontSize="24" FontWeight="SemiBold"
-                       FontFamily="Segoe UI Variable Display, Segoe UI" />
-        </StackPanel>
+    <!-- На маленьком экране окно ограничено рабочей областью (MaxHeight в коде), страница прокручивается -->
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="212" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
 
-        <!-- ===== Внешний вид ===== -->
-        <TextBlock Text="Внешний вид" Style="{StaticResource SectionTitle}" />
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE790;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,14,0" />
-                <StackPanel>
-                    <DockPanel>
-                        <TextBlock x:Name="OpacityValue" Style="{StaticResource Value}" DockPanel.Dock="Right" />
-                        <TextBlock Text="Непрозрачность фона" Style="{StaticResource RowTitle}" />
-                    </DockPanel>
-                    <Slider x:Name="OpacitySlider" Style="{StaticResource FluentSlider}" Minimum="0.2" Maximum="1"
-                            SmallChange="0.05" LargeChange="0.1" Margin="0,6,0,0" ValueChanged="Slider_ValueChanged"
-                            AutomationProperties.Name="Непрозрачность фона" />
+        <!-- Левая колонка: название, поиск по настройкам, разделы -->
+        <Border Grid.Column="0" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CardStroke}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="10,14,10,12">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,12">
+                    <Border Width="32" Height="15" CornerRadius="9" Background="#191919" BorderBrush="{DynamicResource ControlStroke}"
+                            BorderThickness="1" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBlock Text="Dynamic Island" FontSize="17" FontWeight="SemiBold"
+                               FontFamily="Segoe UI Variable Display, Segoe UI" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" x:Name="FooterNote" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="4,10,4,0"
+                           Text="Изменения применяются сразу. Правый клик по пилюле тоже открывает это окно." />
+                <Border DockPanel.Dock="Top" Margin="0,0,0,10" Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource ControlStroke}" BorderThickness="1" CornerRadius="5">
+                    <Grid>
+                        <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Opacity="0.6" VerticalAlignment="Center" Margin="9,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False" />
+                        <TextBox x:Name="SearchBox" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimary}" CaretBrush="{DynamicResource TextPrimary}"
+                                 Padding="30,7,8,7" FontSize="13" TextChanged="SearchBox_TextChanged" AutomationProperties.Name="Поиск по настройкам" />
+                        <TextBlock x:Name="SearchPlaceholder" Text="Поиск по настройкам" Opacity="0.5" FontSize="13" IsHitTestVisible="False" VerticalAlignment="Center" Margin="31,0,0,0" />
+                    </Grid>
+                </Border>
+                <StackPanel x:Name="SectionNav">
+                    <Button x:Name="NavAppearance" Style="{StaticResource NavItem}" Uid="0" Click="Nav_Click" AutomationProperties.Name="Внешний вид">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE790;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="22" VerticalAlignment="Center" /><TextBlock Text="Внешний вид" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
+                    <Button x:Name="NavPill" Style="{StaticResource NavItem}" Uid="1" Click="Nav_Click" AutomationProperties.Name="Пилюля и экран">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7F5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="22" VerticalAlignment="Center" /><TextBlock Text="Пилюля и экран" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
+                    <Button x:Name="NavNotif" Style="{StaticResource NavItem}" Uid="2" Click="Nav_Click" AutomationProperties.Name="Уведомления">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEA8F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="22" VerticalAlignment="Center" /><TextBlock Text="Уведомления" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
+                    <Button x:Name="NavEvents" Style="{StaticResource NavItem}" Uid="3" Click="Nav_Click" AutomationProperties.Name="События">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE787;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="22" VerticalAlignment="Center" /><TextBlock Text="События" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
+                    <Button x:Name="NavHub" Style="{StaticResource NavItem}" Uid="4" Click="Nav_Click" AutomationProperties.Name="Хаб и данные">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D9;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="22" VerticalAlignment="Center" /><TextBlock Text="Хаб и данные" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
+                    <Button x:Name="NavTools" Style="{StaticResource NavItem}" Uid="5" Click="Nav_Click" AutomationProperties.Name="Инструменты">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE916;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="22" VerticalAlignment="Center" /><TextBlock Text="Инструменты" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
+                    <Button x:Name="NavKeys" Style="{StaticResource NavItem}" Uid="6" Click="Nav_Click" AutomationProperties.Name="Сочетания клавиш">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE765;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="22" VerticalAlignment="Center" /><TextBlock Text="Сочетания клавиш" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
+                    <Button x:Name="NavSystem" Style="{StaticResource NavItem}" Uid="7" Click="Nav_Click" AutomationProperties.Name="Система">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Width="22" VerticalAlignment="Center" /><TextBlock Text="Система" VerticalAlignment="Center" /></StackPanel>
+                    </Button>
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE74A;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,14,0" />
-                <StackPanel>
+        <!-- Правая часть: разделы-страницы; при поиске показываются все, но только подходящие карточки -->
+        <ScrollViewer x:Name="PagesScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="24,16,24,20">
+                <StackPanel x:Name="PageAppearance" Tag="Внешний вид">
+                    <TextBlock x:Name="HeadingAppearance" Text="Внешний вид" Style="{StaticResource PageTitle}" />
+                <Border Style="{StaticResource Card}">
                     <DockPanel>
-                        <TextBlock x:Name="TopValue" Style="{StaticResource Value}" DockPanel.Dock="Right" />
-                        <TextBlock Text="Отступ сверху" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="&#xE790;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,14,0" />
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock x:Name="OpacityValue" Style="{StaticResource Value}" DockPanel.Dock="Right" />
+                                <TextBlock Text="Непрозрачность фона" Style="{StaticResource RowTitle}" />
+                            </DockPanel>
+                            <Slider x:Name="OpacitySlider" Style="{StaticResource FluentSlider}" Minimum="0.2" Maximum="1"
+                                    SmallChange="0.05" LargeChange="0.1" Margin="0,6,0,0" ValueChanged="Slider_ValueChanged"
+                                    AutomationProperties.Name="Непрозрачность фона" />
+                        </StackPanel>
                     </DockPanel>
-                    <Slider x:Name="TopSlider" Style="{StaticResource FluentSlider}" Minimum="0" Maximum="60"
-                            TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,6,0,0" ValueChanged="Slider_ValueChanged"
-                            AutomationProperties.Name="Отступ сверху" />
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE74A;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,14,0" />
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock x:Name="TopValue" Style="{StaticResource Value}" DockPanel.Dock="Right" />
+                                <TextBlock Text="Отступ сверху" Style="{StaticResource RowTitle}" />
+                            </DockPanel>
+                            <Slider x:Name="TopSlider" Style="{StaticResource FluentSlider}" Minimum="0" Maximum="60"
+                                    TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,6,0,0" ValueChanged="Slider_ValueChanged"
+                                    AutomationProperties.Name="Отступ сверху" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE8D3;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,14,0" />
+                        <StackPanel>
+                            <TextBlock Text="Тема пилюли" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Цвет текста и фон меняются вместе" Style="{StaticResource Caption}" />
+                            <WrapPanel x:Name="ColorPanel" Margin="-4,10,0,0" MaxWidth="224" HorizontalAlignment="Left" />
+                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                <TextBlock Text="Свой цвет" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBox x:Name="ColorBox" Style="{StaticResource FluentTextBox}" Width="104"
+                                         TextChanged="ColorBox_TextChanged" AutomationProperties.Name="Свой цвет текста, HEX" />
+                                <Border x:Name="ColorPreview" Width="28" Height="28" CornerRadius="14" Margin="10,0,0,0"
+                                        BorderBrush="{DynamicResource ControlStroke}" BorderThickness="1">
+                                    <TextBlock x:Name="ColorPreviewText" Text="Аа" FontSize="11" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
                 </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE8D3;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,14,0" />
-                <StackPanel>
-                    <TextBlock Text="Тема пилюли" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Цвет текста и фон меняются вместе" Style="{StaticResource Caption}" />
-                    <WrapPanel x:Name="ColorPanel" Margin="-4,10,0,0" MaxWidth="224" HorizontalAlignment="Left" />
-                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                        <TextBlock Text="Свой цвет" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                        <TextBox x:Name="ColorBox" Style="{StaticResource FluentTextBox}" Width="104"
-                                 TextChanged="ColorBox_TextChanged" AutomationProperties.Name="Свой цвет текста, HEX" />
-                        <Border x:Name="ColorPreview" Width="28" Height="28" CornerRadius="14" Margin="10,0,0,0"
-                                BorderBrush="{DynamicResource ControlStroke}" BorderThickness="1">
-                            <TextBlock x:Name="ColorPreviewText" Text="Аа" FontSize="11" FontWeight="SemiBold"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                <StackPanel x:Name="PagePill" Tag="Пилюля и экран">
+                    <TextBlock x:Name="HeadingPill" Text="Пилюля и экран" Style="{StaticResource PageTitle}" />
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,14,0" />
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock x:Name="HoverDelayValue" Style="{StaticResource Value}" DockPanel.Dock="Right" />
+                                <TextBlock Text="Задержка перед разворачиванием" Style="{StaticResource RowTitle}" />
+                            </DockPanel>
+                            <TextBlock Text="Пока пилюля ждёт, клики проходят сквозь неё в окно под ней" Style="{StaticResource Caption}" />
+                            <Slider x:Name="HoverDelaySlider" Style="{StaticResource FluentSlider}" Minimum="0" Maximum="3000"
+                                    TickFrequency="100" IsSnapToTickEnabled="True" SmallChange="100" LargeChange="500" Margin="0,6,0,0"
+                                    ValueChanged="HoverDelay_Changed" AutomationProperties.Name="Задержка перед разворачиванием пилюли" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="CalmMotionBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="CalmMotion_Changed" Unchecked="CalmMotion_Changed"
+                                  AutomationProperties.Name="Спокойная анимация пилюли" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Спокойная анимация" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Пилюля меняет размер без «пружины». Если в Windows выключены анимации — размер меняется сразу" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE740;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="QuietFullscreenBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="QuietFullscreen_Changed" Unchecked="QuietFullscreen_Changed"
+                                  AutomationProperties.Name="Прятать пилюлю в полноэкранном режиме" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Прятать пилюлю в полноэкранном" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Пилюля исчезает поверх игр и видео на весь экран, уведомления показываются на время" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE7F4;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="OverBrowserBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="OverBrowser_Changed" Unchecked="OverBrowser_Changed"
+                                  AutomationProperties.Name="Не прятать пилюлю, когда на весь экран браузер" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Не прятать над браузером" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Видео на весь экран (F11) в браузере: пилюля остаётся на месте. Игры и презентации по-прежнему прячут её" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                </StackPanel>
+                <StackPanel x:Name="PageNotif" Tag="Уведомления">
+                    <TextBlock x:Name="HeadingNotif" Text="Уведомления" Style="{StaticResource PageTitle}" />
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,14,0" />
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock x:Name="DurationValue" Style="{StaticResource Value}" DockPanel.Dock="Right" />
+                                <TextBlock Text="Сколько показывать уведомление" Style="{StaticResource RowTitle}" />
+                            </DockPanel>
+                            <Slider x:Name="DurationSlider" Style="{StaticResource FluentSlider}" Minimum="2" Maximum="15"
+                                    TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,6,0,0" ValueChanged="Slider_ValueChanged"
+                                    AutomationProperties.Name="Сколько показывать уведомление" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xEA8F;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="SystemNotifBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="SystemNotif_Changed" Unchecked="SystemNotif_Changed"
+                                  AutomationProperties.Name="Уведомления других приложений" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Уведомления других приложений" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Показывать в пилюле системные уведомления Windows" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE72E;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="OfferOtpBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="OfferOtp_Changed" Unchecked="OfferOtp_Changed"
+                                  AutomationProperties.Name="Кнопка «Копировать код» для кодов подтверждения" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Копировать код подтверждения" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Код из уведомления копируется одним нажатием на пилюлю и стирается из буфера через 30 с. На экране код не показывается" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE8C8;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <TextBox x:Name="MergeBox" Style="{StaticResource FluentTextBox}" Width="56" MaxLength="3" TextAlignment="Center"
+                                     LostFocus="MergeBox_LostFocus" AutomationProperties.Name="Склеивать повторы уведомлений за столько секунд, 0 — выключить" />
+                            <TextBlock Text=" с" Style="{StaticResource Value}" MinWidth="0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Склеивать повторы" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Одинаковые уведомления подряд: «×3» вместо трёх показов, 0 — выключить" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Показывать уведомления от приложений" Style="{StaticResource RowTitle}" />
+                        <TextBlock x:Name="NotifAppsHint" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Пока пусто — приложения появятся, когда пришлют первое уведомление. Выключенные остаются в центре уведомлений Windows" />
+                        <StackPanel x:Name="NotifAppsList" Margin="0,6,0,0" />
                     </StackPanel>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,14,0" />
-                <StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
                     <DockPanel>
-                        <TextBlock x:Name="HoverDelayValue" Style="{StaticResource Value}" DockPanel.Dock="Right" />
-                        <TextBlock Text="Задержка перед разворачиванием" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="&#xE7E7;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <Button Content="Показать" Style="{StaticResource FluentButton}" DockPanel.Dock="Right" Click="Test_Click"
+                                AutomationProperties.Name="Показать тестовое уведомление" />
+                        <TextBlock Text="Тестовое уведомление" Style="{StaticResource RowTitle}" VerticalAlignment="Center" />
                     </DockPanel>
-                    <TextBlock Text="Пока пилюля ждёт, клики проходят сквозь неё в окно под ней" Style="{StaticResource Caption}" />
-                    <Slider x:Name="HoverDelaySlider" Style="{StaticResource FluentSlider}" Minimum="0" Maximum="3000"
-                            TickFrequency="100" IsSnapToTickEnabled="True" SmallChange="100" LargeChange="500" Margin="0,6,0,0"
-                            ValueChanged="HoverDelay_Changed" AutomationProperties.Name="Задержка перед разворачиванием пилюли" />
+                </Border>
                 </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <!-- ===== Уведомления ===== -->
-        <TextBlock Text="Уведомления" Style="{StaticResource SectionTitle}" />
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,14,0" />
-                <StackPanel>
+                <StackPanel x:Name="PageEvents" Tag="События">
+                    <TextBlock x:Name="HeadingEvents" Text="События" Style="{StaticResource PageTitle}" />
+                <Border Style="{StaticResource Card}">
                     <DockPanel>
-                        <TextBlock x:Name="DurationValue" Style="{StaticResource Value}" DockPanel.Dock="Right" />
-                        <TextBlock Text="Сколько показывать уведомление" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="&#xE83F;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="PowerAlertsBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="PowerAlerts_Changed" Unchecked="PowerAlerts_Changed"
+                                  AutomationProperties.Name="Питание и наушники" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Питание и наушники" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Зарядка, низкий заряд батареи, подключение Bluetooth-наушников" Style="{StaticResource Caption}" />
+                        </StackPanel>
                     </DockPanel>
-                    <Slider x:Name="DurationSlider" Style="{StaticResource FluentSlider}" Minimum="2" Maximum="15"
-                            TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,6,0,0" ValueChanged="Slider_ValueChanged"
-                            AutomationProperties.Name="Сколько показывать уведомление" />
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE765;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="LockKeysBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="LockKeys_Changed" Unchecked="LockKeys_Changed"
+                                  AutomationProperties.Name="Caps Lock и Num Lock" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Caps Lock и Num Lock" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Показывать в пилюле «Вкл/Выкл» при нажатии клавиши. Выключено — нажатия клавиатуры не отслеживаются вовсе" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE8C1;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="LayoutHudBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="LayoutHud_Changed" Unchecked="LayoutHud_Changed"
+                                  AutomationProperties.Name="Раскладка клавиатуры" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Раскладка клавиатуры" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Показывать в пилюле «RU»/«EN» при смене языка ввода" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE839;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="NetworkBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="Network_Changed" Unchecked="Network_Changed"
+                                  AutomationProperties.Name="Уведомления о сети" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Уведомления о сети" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Показывать, когда сеть пропала или появилась" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE722;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="ScreenshotBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="Screenshot_Changed" Unchecked="Screenshot_Changed"
+                                  AutomationProperties.Name="Скриншоты" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Скриншоты" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Скриншот: сообщение при снимке экрана (Win+Shift+S, Ножницы) и при новом файле в Изображения\Снимки экрана" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE896;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="DownloadBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="Download_Changed" Unchecked="Download_Changed"
+                                  AutomationProperties.Name="Загрузки" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Загрузки" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Загрузки: сообщение, когда файл в папке Загрузки докачан" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE714;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="CaptureBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="Capture_Changed" Unchecked="Capture_Changed"
+                                  AutomationProperties.Name="Камера и микрофон" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Камера и микрофон" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Точка в пилюле, пока приложение пользуется камерой (зелёная) или микрофоном (оранжевая)" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE7FC;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="GamepadBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="Gamepad_Changed" Unchecked="Gamepad_Changed"
+                                  AutomationProperties.Name="Заряд геймпада" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Заряд геймпада" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Показывать заряд DualShock 4. Чтобы прочитать заряд, геймпад переводится в расширенный режим до переподключения; в некоторых играх без Steam или DS4Windows он может не работать" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
                 </StackPanel>
-            </DockPanel>
-        </Border>
+                <StackPanel x:Name="PageHub" Tag="Хаб и данные">
+                    <TextBlock x:Name="HeadingHub" Text="Хаб и данные" Style="{StaticResource PageTitle}" />
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE7B3;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="HubClipTextBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="HubClipText_Changed" Unchecked="HubClipText_Changed"
+                                  AutomationProperties.Name="Показывать текст буфера в хабе" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Показывать текст буфера в хабе" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Выключено — в хабе только число записей, текст виден лишь в полном списке" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE77F;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="ClipboardBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="Clipboard_Changed" Unchecked="Clipboard_Changed"
+                                  AutomationProperties.Name="История буфера обмена" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="История буфера обмена" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Только текст, только в памяти; пароли из менеджеров паролей не запоминаются" Style="{StaticResource Caption}" />
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock x:Name="ClipSizeValue" Style="{StaticResource Value}" DockPanel.Dock="Right" />
+                                <Slider x:Name="ClipSizeSlider" Style="{StaticResource FluentSlider}" Minimum="5" Maximum="50"
+                                        TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="ClipSize_Changed"
+                                        AutomationProperties.Name="Сколько записей помнить" />
+                            </DockPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Text="&#xE706;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                            <CheckBox x:Name="WeatherBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                      Checked="Weather_Changed" Unchecked="Weather_Changed"
+                                      AutomationProperties.Name="Погода" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="Погода" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="Температура в пилюле, раз в 30 минут с Open-Meteo. Место берётся из Windows (с точностью до ~10 км)" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Город, если Windows место не даёт" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBox x:Name="WeatherCityBox" Style="{StaticResource FluentTextBox}" Width="200" MaxLength="60" LostFocus="WeatherCity_LostFocus"
+                                     Tag="Город, Страна" AutomationProperties.Name="Город для погоды" />
+                        </StackPanel>
+                        <!-- что с местом — найденный город / откуда место / ошибка (заметно) -->
+                        <TextBlock x:Name="WeatherPlaceText" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                                   AutomationProperties.AutomationId="WeatherPlaceText" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE823;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="ScreenTimeBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="ScreenTime_Changed" Unchecked="ScreenTime_Changed"
+                                  AutomationProperties.Name="Считать экранное время" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Считать экранное время" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Какие приложения были на переднем плане и сколько. Хранится только на этом компьютере, 30 дней" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <StackPanel x:Name="ScreenTimeClearButton" DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <Button Content="Очистить…" Style="{StaticResource FluentButton}" MinWidth="110" Click="ScreenTimeClear_Click"
+                                    AutomationProperties.Name="Очистить статистику экранного времени" />
+                        </StackPanel>
+                        <StackPanel x:Name="ScreenTimeClearConfirm" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                            <Button Content="Да, очистить" Style="{StaticResource FluentButton}" Click="ScreenTimeClearYes_Click" Margin="0,0,8,0"
+                                    AutomationProperties.Name="Подтвердить очистку экранного времени" />
+                            <Button Content="Отмена" Style="{StaticResource FluentButton}" Click="ScreenTimeClearNo_Click" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="ScreenTimeClearTitle" Text="Очистить статистику" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="ScreenTimeClearHint" Text="Удалит весь журнал экранного времени" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                </StackPanel>
+                <StackPanel x:Name="PageTools" Tag="Инструменты">
+                    <TextBlock x:Name="HeadingTools" Text="Инструменты" Style="{StaticResource PageTitle}" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                    <DockPanel>
+                        <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <Button x:Name="PomodoroResetButton" Content="Сброс" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                Margin="8,0,0,0" Click="PomodoroReset_Click" AutomationProperties.Name="Сбросить таймер Pomodoro" />
+                        <Button x:Name="PomodoroMainButton" Content="Старт" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                Click="PomodoroMain_Click" AutomationProperties.Name="Запустить, поставить на паузу или продолжить таймер Pomodoro" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Таймер Pomodoro" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="PomodoroText" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <!-- Длительности фаз: меняются, только пока таймер не запущен -->
+                    <WrapPanel x:Name="PomodoroLengths" Margin="40,10,0,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,24,4">
+                        <TextBlock Text="Работа" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Button x:Name="PomoWorkMinus" Content="&#x2212;" Style="{StaticResource FluentButton}" MinWidth="32" Tag="work-" Click="PomoLength_Click" AutomationProperties.Name="Работа: на минуту меньше" />
+                        <TextBlock x:Name="PomoWorkValue" Style="{StaticResource RowTitle}" VerticalAlignment="Center" MinWidth="56" TextAlignment="Center" />
+                        <Button x:Name="PomoWorkPlus" Content="+" Style="{StaticResource FluentButton}" MinWidth="32" Tag="work+" Click="PomoLength_Click" AutomationProperties.Name="Работа: больше" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <TextBlock Text="Перерыв" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Button x:Name="PomoBreakMinus" Content="&#x2212;" Style="{StaticResource FluentButton}" MinWidth="32" Tag="break-" Click="PomoLength_Click" AutomationProperties.Name="Перерыв: меньше" />
+                        <TextBlock x:Name="PomoBreakValue" Style="{StaticResource RowTitle}" VerticalAlignment="Center" MinWidth="56" TextAlignment="Center" />
+                        <Button x:Name="PomoBreakPlus" Content="+" Style="{StaticResource FluentButton}" MinWidth="32" Tag="break+" Click="PomoLength_Click" AutomationProperties.Name="Перерыв: больше" />
+                    </StackPanel>
+                    </WrapPanel>
+                    <!-- «Не беспокоить» на время фокуса: настройка читается сразу -->
+                    <DockPanel Margin="40,10,0,0">
+                        <CheckBox x:Name="PomodoroQuietBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="PomodoroQuiet_Changed" Unchecked="PomodoroQuiet_Changed"
+                                  AutomationProperties.Name="Не беспокоить во время фокуса Pomodoro" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Не беспокоить во время фокуса" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Уведомления не показываются, пока идёт работа; после неё одной сводкой" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE9D9;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <Button x:Name="StatusLineButton" Content="Поставить" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                Click="StatusLine_Click" AutomationProperties.Name="Поставить statusLine Claude Code для показа лимита" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Лимит подписки Claude" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="StatusLineHint" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                       Text="Показывать расход за 5 часов и за неделю в раскрытой пилюле. Ставится только по этой кнопке" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Text="&#xE756;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                            <Button Content="Обновить" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                    Click="CommandsReload_Click" AutomationProperties.Name="Перечитать список команд" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="Быстрый запуск" Style="{StaticResource RowTitle}" />
+                                <TextBlock x:Name="CommandsHint" Style="{StaticResource Caption}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <WrapPanel x:Name="CommandsPanel" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+                </StackPanel>
+                <StackPanel x:Name="PageKeys" Tag="Сочетания клавиш">
+                    <TextBlock x:Name="HeadingKeys" Text="Сочетания клавиш" Style="{StaticResource PageTitle}" />
+            <TextBlock x:Name="HotkeyInterceptHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,8"
+                       Text="Если сочетание не срабатывает, его может перехватывать другая программа (PowerToys, AutoHotkey, утилита ноутбука)." />
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE765;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                        <StackPanel>
+                            <DockPanel>
+                                <Button x:Name="HotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                        MinWidth="120" Click="HotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                        AutomationProperties.Name="Сочетание клавиш скрыть или показать пилюлю" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Скрыть или показать пилюлю" Style="{StaticResource RowTitle}" />
+                                    <TextBlock x:Name="HotkeyHint" Style="{StaticResource Caption}"
+                                               Text="Нажмите кнопку справа, затем нужное сочетание" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock x:Name="HotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="HotkeyResetButton" Content="Вернуть Win+Alt+I" Style="{StaticResource LinkButton}"
+                                        Click="HotkeyReset_Click" Margin="0,0,16,0" />
+                                <Button x:Name="HotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                        Click="HotkeyOff_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE8D2;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                        <StackPanel>
+                            <DockPanel>
+                                <Button x:Name="TextHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                        MinWidth="120" Click="TextHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                        AutomationProperties.Name="Сочетание клавиш: текст с экрана" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Текст с экрана" Style="{StaticResource RowTitle}" />
+                                    <TextBlock x:Name="TextHotkeyHint" Style="{StaticResource Caption}"
+                                               Text="Выделить область и скопировать текст" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock x:Name="TextHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="TextHotkeyResetButton" Content="Вернуть Win+Alt+O" Style="{StaticResource LinkButton}"
+                                        Click="TextHotkeyReset_Click" Margin="0,0,16,0" />
+                                <Button x:Name="TextHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                        Click="TextHotkeyOff_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE720;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                        <StackPanel>
+                            <DockPanel>
+                                <Button x:Name="MicHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                        MinWidth="120" Click="MicHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                        AutomationProperties.Name="Сочетание клавиш: микрофон вкл/выкл" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Микрофон вкл/выкл" Style="{StaticResource RowTitle}" />
+                                    <TextBlock x:Name="MicHotkeyHint" Style="{StaticResource Caption}"
+                                               Text="Выключить или включить микрофон по умолчанию" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock x:Name="MicHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="MicHotkeyResetButton" Content="Вернуть Win+Alt+U" Style="{StaticResource LinkButton}"
+                                        Click="MicHotkeyReset_Click" Margin="0,0,16,0" />
+                                <Button x:Name="MicHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                        Click="MicHotkeyOff_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE768;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                        <StackPanel>
+                            <DockPanel>
+                                <Button x:Name="PlayHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                        MinWidth="120" Click="PlayHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                        AutomationProperties.Name="Сочетание клавиш: плеер, пауза/плей" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Плеер: пауза/плей" Style="{StaticResource RowTitle}" />
+                                    <TextBlock x:Name="PlayHotkeyHint" Style="{StaticResource Caption}"
+                                               Text="Поставить музыку на паузу или продолжить" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock x:Name="PlayHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="PlayHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                        Click="PlayHotkeyOff_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE893;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                        <StackPanel>
+                            <DockPanel>
+                                <Button x:Name="NextHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                        MinWidth="120" Click="NextHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                        AutomationProperties.Name="Сочетание клавиш: плеер, следующий трек" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Плеер: следующий трек" Style="{StaticResource RowTitle}" />
+                                    <TextBlock x:Name="NextHotkeyHint" Style="{StaticResource Caption}"
+                                               Text="Переключить на следующий трек" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock x:Name="NextHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="NextHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                        Click="NextHotkeyOff_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE892;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                        <StackPanel>
+                            <DockPanel>
+                                <Button x:Name="PrevHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                        MinWidth="120" Click="PrevHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                        AutomationProperties.Name="Сочетание клавиш: плеер, предыдущий трек" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Плеер: предыдущий трек" Style="{StaticResource RowTitle}" />
+                                    <TextBlock x:Name="PrevHotkeyHint" Style="{StaticResource Caption}"
+                                               Text="Вернуться к предыдущему треку" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock x:Name="PrevHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="PrevHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                        Click="PrevHotkeyOff_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                        <StackPanel>
+                            <DockPanel>
+                                <Button x:Name="StartHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                        MinWidth="120" Click="StartHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                        AutomationProperties.Name="Сочетание клавиш: поиск" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Поиск приложений и файлов" Style="{StaticResource RowTitle}" />
+                                    <TextBlock x:Name="StartHotkeyHint" Style="{StaticResource Caption}"
+                                               Text="Открыть поиск приложений и файлов" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock x:Name="StartHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="StartHotkeyResetButton" Content="Вернуть Win+Alt+S" Style="{StaticResource LinkButton}"
+                                        Click="StartHotkeyReset_Click" Margin="0,0,16,0" />
+                                <Button x:Name="StartHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                        Click="StartHotkeyOff_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE737;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                        <StackPanel>
+                            <DockPanel>
+                                <Button x:Name="SwitcherHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                        MinWidth="120" Click="SwitcherHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                        AutomationProperties.Name="Сочетание клавиш: переключатель окон" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Переключатель окон" Style="{StaticResource RowTitle}" />
+                                    <TextBlock x:Name="SwitcherHotkeyHint" Style="{StaticResource Caption}"
+                                               Text="Список открытых окон, переключение и закрытие" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock x:Name="SwitcherHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="SwitcherHotkeyResetButton" Content="Вернуть Win+Alt+A" Style="{StaticResource LinkButton}"
+                                        Click="SwitcherHotkeyReset_Click" Margin="0,0,16,0" />
+                                <Button x:Name="SwitcherHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                        Click="SwitcherHotkeyOff_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                </StackPanel>
+                <StackPanel x:Name="PageSystem" Tag="Система">
+                    <TextBlock x:Name="HeadingSystem" Text="Система" Style="{StaticResource PageTitle}" />
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="AutoStartBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="AutoStart_Changed" Unchecked="AutoStart_Changed"
+                                  AutomationProperties.Name="Запускать вместе с Windows" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Запускать вместе с Windows" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Пилюля появится сразу после входа в систему" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE8A5;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <Button x:Name="OpenLogButton" Content="Открыть" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                Click="OpenLog_Click" AutomationProperties.Name="Открыть журнал работы" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Журнал" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="OpenLogHint" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                       Text="Файл журнала работы — пригодится, если что-то пошло не так" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
 
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xEA8F;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="SystemNotifBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="SystemNotif_Changed" Unchecked="SystemNotif_Changed"
-                          AutomationProperties.Name="Уведомления других приложений" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Уведомления других приложений" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Показывать в пилюле системные уведомления Windows" Style="{StaticResource Caption}" />
                 </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE72E;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="OfferOtpBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="OfferOtp_Changed" Unchecked="OfferOtp_Changed"
-                          AutomationProperties.Name="Кнопка «Копировать код» для кодов подтверждения" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Копировать код подтверждения" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Код из уведомления копируется одним нажатием на пилюлю и стирается из буфера через 30 с. На экране код не показывается" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE8C8;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <TextBox x:Name="MergeBox" Style="{StaticResource FluentTextBox}" Width="56" MaxLength="3" TextAlignment="Center"
-                             LostFocus="MergeBox_LostFocus" AutomationProperties.Name="Склеивать повторы уведомлений за столько секунд, 0 — выключить" />
-                    <TextBlock Text=" с" Style="{StaticResource Value}" MinWidth="0" VerticalAlignment="Center" />
-                </StackPanel>
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Склеивать повторы" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Одинаковые уведомления подряд: «×3» вместо трёх показов, 0 — выключить" Style="{StaticResource Caption}" TextWrapping="Wrap" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <StackPanel>
-                <TextBlock Text="Показывать уведомления от приложений" Style="{StaticResource RowTitle}" />
-                <TextBlock x:Name="NotifAppsHint" Style="{StaticResource Caption}" TextWrapping="Wrap"
-                           Text="Пока пусто — приложения появятся, когда пришлют первое уведомление. Выключенные остаются в центре уведомлений Windows" />
-                <StackPanel x:Name="NotifAppsList" Margin="0,6,0,0" />
+                <TextBlock x:Name="SearchEmpty" Text="Ничего не найдено" Style="{StaticResource Caption}" Margin="2,12,0,0" Visibility="Collapsed" />
             </StackPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="CalmMotionBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="CalmMotion_Changed" Unchecked="CalmMotion_Changed"
-                          AutomationProperties.Name="Спокойная анимация пилюли" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Спокойная анимация" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Пилюля меняет размер без «пружины». Если в Windows выключены анимации — размер меняется сразу" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE740;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="QuietFullscreenBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="QuietFullscreen_Changed" Unchecked="QuietFullscreen_Changed"
-                          AutomationProperties.Name="Прятать пилюлю в полноэкранном режиме" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Прятать пилюлю в полноэкранном" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Пилюля исчезает поверх игр и видео на весь экран, уведомления показываются на время" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE7F4;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="OverBrowserBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="OverBrowser_Changed" Unchecked="OverBrowser_Changed"
-                          AutomationProperties.Name="Не прятать пилюлю, когда на весь экран браузер" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Не прятать над браузером" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Видео на весь экран (F11) в браузере: пилюля остаётся на месте. Игры и презентации по-прежнему прячут её" Style="{StaticResource Caption}" TextWrapping="Wrap" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE83F;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="PowerAlertsBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="PowerAlerts_Changed" Unchecked="PowerAlerts_Changed"
-                          AutomationProperties.Name="Питание и наушники" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Питание и наушники" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Зарядка, низкий заряд батареи, подключение Bluetooth-наушников" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE765;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="LockKeysBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="LockKeys_Changed" Unchecked="LockKeys_Changed"
-                          AutomationProperties.Name="Caps Lock и Num Lock" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Caps Lock и Num Lock" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Показывать в пилюле «Вкл/Выкл» при нажатии клавиши. Выключено — нажатия клавиатуры не отслеживаются вовсе" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE8C1;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="LayoutHudBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="LayoutHud_Changed" Unchecked="LayoutHud_Changed"
-                          AutomationProperties.Name="Раскладка клавиатуры" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Раскладка клавиатуры" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Показывать в пилюле «RU»/«EN» при смене языка ввода" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE839;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="NetworkBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="Network_Changed" Unchecked="Network_Changed"
-                          AutomationProperties.Name="Уведомления о сети" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Уведомления о сети" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Показывать, когда сеть пропала или появилась" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE722;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="ScreenshotBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="Screenshot_Changed" Unchecked="Screenshot_Changed"
-                          AutomationProperties.Name="Скриншоты" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Скриншоты" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Скриншот: сообщение при снимке экрана (Win+Shift+S, Ножницы) и при новом файле в Изображения\Снимки экрана" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE896;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="DownloadBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="Download_Changed" Unchecked="Download_Changed"
-                          AutomationProperties.Name="Загрузки" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Загрузки" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Загрузки: сообщение, когда файл в папке Загрузки докачан" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE714;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="CaptureBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="Capture_Changed" Unchecked="Capture_Changed"
-                          AutomationProperties.Name="Камера и микрофон" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Камера и микрофон" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Точка в пилюле, пока приложение пользуется камерой (зелёная) или микрофоном (оранжевая)" Style="{StaticResource Caption}" TextWrapping="Wrap" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <StackPanel>
-                <DockPanel>
-                    <TextBlock Text="&#xE706;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                    <CheckBox x:Name="WeatherBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                              Checked="Weather_Changed" Unchecked="Weather_Changed"
-                              AutomationProperties.Name="Погода" />
-                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                        <TextBlock Text="Погода" Style="{StaticResource RowTitle}" />
-                        <TextBlock Text="Температура в пилюле, раз в 30 минут с Open-Meteo. Место берётся из Windows (с точностью до ~10 км)" Style="{StaticResource Caption}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </DockPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                    <TextBlock Text="Город, если Windows место не даёт" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                    <TextBox x:Name="WeatherCityBox" Style="{StaticResource FluentTextBox}" Width="200" MaxLength="60" LostFocus="WeatherCity_LostFocus"
-                             Tag="Город, Страна" AutomationProperties.Name="Город для погоды" />
-                </StackPanel>
-                <!-- что с местом — найденный город / откуда место / ошибка (заметно) -->
-                <TextBlock x:Name="WeatherPlaceText" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
-                           AutomationProperties.AutomationId="WeatherPlaceText" AutomationProperties.LiveSetting="Polite" />
-            </StackPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE7FC;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="GamepadBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="Gamepad_Changed" Unchecked="Gamepad_Changed"
-                          AutomationProperties.Name="Заряд геймпада" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Заряд геймпада" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Показывать заряд DualShock 4. Чтобы прочитать заряд, геймпад переводится в расширенный режим до переподключения; в некоторых играх без Steam или DS4Windows он может не работать" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE7B3;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="HubClipTextBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="HubClipText_Changed" Unchecked="HubClipText_Changed"
-                          AutomationProperties.Name="Показывать текст буфера в хабе" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Показывать текст буфера в хабе" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Выключено — в хабе только число записей, текст виден лишь в полном списке" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE823;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="ScreenTimeBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="ScreenTime_Changed" Unchecked="ScreenTime_Changed"
-                          AutomationProperties.Name="Считать экранное время" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Считать экранное время" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Какие приложения были на переднем плане и сколько. Хранится только на этом компьютере, 30 дней" Style="{StaticResource Caption}" TextWrapping="Wrap" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <StackPanel x:Name="ScreenTimeClearButton" DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <Button Content="Очистить…" Style="{StaticResource FluentButton}" MinWidth="110" Click="ScreenTimeClear_Click"
-                            AutomationProperties.Name="Очистить статистику экранного времени" />
-                </StackPanel>
-                <StackPanel x:Name="ScreenTimeClearConfirm" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
-                    <Button Content="Да, очистить" Style="{StaticResource FluentButton}" Click="ScreenTimeClearYes_Click" Margin="0,0,8,0"
-                            AutomationProperties.Name="Подтвердить очистку экранного времени" />
-                    <Button Content="Отмена" Style="{StaticResource FluentButton}" Click="ScreenTimeClearNo_Click" />
-                </StackPanel>
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock x:Name="ScreenTimeClearTitle" Text="Очистить статистику" Style="{StaticResource RowTitle}" />
-                    <TextBlock x:Name="ScreenTimeClearHint" Text="Удалит весь журнал экранного времени" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE77F;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="ClipboardBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="Clipboard_Changed" Unchecked="Clipboard_Changed"
-                          AutomationProperties.Name="История буфера обмена" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="История буфера обмена" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Только текст, только в памяти; пароли из менеджеров паролей не запоминаются" Style="{StaticResource Caption}" />
-                    <DockPanel Margin="0,8,0,0">
-                        <TextBlock x:Name="ClipSizeValue" Style="{StaticResource Value}" DockPanel.Dock="Right" />
-                        <Slider x:Name="ClipSizeSlider" Style="{StaticResource FluentSlider}" Minimum="5" Maximum="50"
-                                TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="ClipSize_Changed"
-                                AutomationProperties.Name="Сколько записей помнить" />
-                    </DockPanel>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <StackPanel>
-            <DockPanel>
-                <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <Button x:Name="PomodoroResetButton" Content="Сброс" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                        Margin="8,0,0,0" Click="PomodoroReset_Click" AutomationProperties.Name="Сбросить таймер Pomodoro" />
-                <Button x:Name="PomodoroMainButton" Content="Старт" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                        Click="PomodoroMain_Click" AutomationProperties.Name="Запустить, поставить на паузу или продолжить таймер Pomodoro" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Таймер Pomodoro" Style="{StaticResource RowTitle}" />
-                    <TextBlock x:Name="PomodoroText" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-            <!-- Длительности фаз: меняются, только пока таймер не запущен -->
-            <WrapPanel x:Name="PomodoroLengths" Margin="40,10,0,0">
-                <StackPanel Orientation="Horizontal" Margin="0,0,24,4">
-                <TextBlock Text="Работа" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <Button x:Name="PomoWorkMinus" Content="&#x2212;" Style="{StaticResource FluentButton}" MinWidth="32" Tag="work-" Click="PomoLength_Click" AutomationProperties.Name="Работа: на минуту меньше" />
-                <TextBlock x:Name="PomoWorkValue" Style="{StaticResource RowTitle}" VerticalAlignment="Center" MinWidth="56" TextAlignment="Center" />
-                <Button x:Name="PomoWorkPlus" Content="+" Style="{StaticResource FluentButton}" MinWidth="32" Tag="work+" Click="PomoLength_Click" AutomationProperties.Name="Работа: больше" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                <TextBlock Text="Перерыв" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <Button x:Name="PomoBreakMinus" Content="&#x2212;" Style="{StaticResource FluentButton}" MinWidth="32" Tag="break-" Click="PomoLength_Click" AutomationProperties.Name="Перерыв: меньше" />
-                <TextBlock x:Name="PomoBreakValue" Style="{StaticResource RowTitle}" VerticalAlignment="Center" MinWidth="56" TextAlignment="Center" />
-                <Button x:Name="PomoBreakPlus" Content="+" Style="{StaticResource FluentButton}" MinWidth="32" Tag="break+" Click="PomoLength_Click" AutomationProperties.Name="Перерыв: больше" />
-            </StackPanel>
-            </WrapPanel>
-            <!-- «Не беспокоить» на время фокуса: настройка читается сразу -->
-            <DockPanel Margin="40,10,0,0">
-                <CheckBox x:Name="PomodoroQuietBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="PomodoroQuiet_Changed" Unchecked="PomodoroQuiet_Changed"
-                          AutomationProperties.Name="Не беспокоить во время фокуса Pomodoro" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Не беспокоить во время фокуса" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Уведомления не показываются, пока идёт работа; после неё одной сводкой" Style="{StaticResource Caption}" TextWrapping="Wrap" />
-                </StackPanel>
-            </DockPanel>
-            </StackPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE9D9;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <Button x:Name="StatusLineButton" Content="Поставить" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                        Click="StatusLine_Click" AutomationProperties.Name="Поставить statusLine Claude Code для показа лимита" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Лимит подписки Claude" Style="{StaticResource RowTitle}" />
-                    <TextBlock x:Name="StatusLineHint" Style="{StaticResource Caption}" TextWrapping="Wrap"
-                               Text="Показывать расход за 5 часов и за неделю в раскрытой пилюле. Ставится только по этой кнопке" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <StackPanel>
-                <DockPanel>
-                    <TextBlock Text="&#xE756;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                    <Button Content="Обновить" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                            Click="CommandsReload_Click" AutomationProperties.Name="Перечитать список команд" />
-                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                        <TextBlock Text="Быстрый запуск" Style="{StaticResource RowTitle}" />
-                        <TextBlock x:Name="CommandsHint" Style="{StaticResource Caption}" />
-                    </StackPanel>
-                </DockPanel>
-                <WrapPanel x:Name="CommandsPanel" Margin="0,8,0,0" />
-            </StackPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE7E7;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <Button Content="Показать" Style="{StaticResource FluentButton}" DockPanel.Dock="Right" Click="Test_Click"
-                        AutomationProperties.Name="Показать тестовое уведомление" />
-                <TextBlock Text="Тестовое уведомление" Style="{StaticResource RowTitle}" VerticalAlignment="Center" />
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE8A5;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <Button x:Name="OpenLogButton" Content="Открыть" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                        Click="OpenLog_Click" AutomationProperties.Name="Открыть журнал работы" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Журнал" Style="{StaticResource RowTitle}" />
-                    <TextBlock x:Name="OpenLogHint" Style="{StaticResource Caption}" TextWrapping="Wrap"
-                               Text="Файл журнала работы — пригодится, если что-то пошло не так" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <!-- ===== Управление ===== -->
-        <TextBlock Text="Управление" Style="{StaticResource SectionTitle}" />
-        <TextBlock x:Name="HotkeyInterceptHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,8"
-                   Text="Если сочетание не срабатывает, его может перехватывать другая программа (PowerToys, AutoHotkey, утилита ноутбука)." />
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE765;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
-                <StackPanel>
-                    <DockPanel>
-                        <Button x:Name="HotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                                MinWidth="120" Click="HotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
-                                AutomationProperties.Name="Сочетание клавиш скрыть или показать пилюлю" />
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Скрыть или показать пилюлю" Style="{StaticResource RowTitle}" />
-                            <TextBlock x:Name="HotkeyHint" Style="{StaticResource Caption}"
-                                       Text="Нажмите кнопку справа, затем нужное сочетание" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock x:Name="HotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="HotkeyResetButton" Content="Вернуть Win+Alt+I" Style="{StaticResource LinkButton}"
-                                Click="HotkeyReset_Click" Margin="0,0,16,0" />
-                        <Button x:Name="HotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
-                                Click="HotkeyOff_Click" />
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE8D2;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
-                <StackPanel>
-                    <DockPanel>
-                        <Button x:Name="TextHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                                MinWidth="120" Click="TextHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
-                                AutomationProperties.Name="Сочетание клавиш: текст с экрана" />
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Текст с экрана" Style="{StaticResource RowTitle}" />
-                            <TextBlock x:Name="TextHotkeyHint" Style="{StaticResource Caption}"
-                                       Text="Выделить область и скопировать текст" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock x:Name="TextHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="TextHotkeyResetButton" Content="Вернуть Win+Alt+O" Style="{StaticResource LinkButton}"
-                                Click="TextHotkeyReset_Click" Margin="0,0,16,0" />
-                        <Button x:Name="TextHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
-                                Click="TextHotkeyOff_Click" />
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE720;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
-                <StackPanel>
-                    <DockPanel>
-                        <Button x:Name="MicHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                                MinWidth="120" Click="MicHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
-                                AutomationProperties.Name="Сочетание клавиш: микрофон вкл/выкл" />
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Микрофон вкл/выкл" Style="{StaticResource RowTitle}" />
-                            <TextBlock x:Name="MicHotkeyHint" Style="{StaticResource Caption}"
-                                       Text="Выключить или включить микрофон по умолчанию" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock x:Name="MicHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="MicHotkeyResetButton" Content="Вернуть Win+Alt+U" Style="{StaticResource LinkButton}"
-                                Click="MicHotkeyReset_Click" Margin="0,0,16,0" />
-                        <Button x:Name="MicHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
-                                Click="MicHotkeyOff_Click" />
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE768;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
-                <StackPanel>
-                    <DockPanel>
-                        <Button x:Name="PlayHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                                MinWidth="120" Click="PlayHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
-                                AutomationProperties.Name="Сочетание клавиш: плеер, пауза/плей" />
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Плеер: пауза/плей" Style="{StaticResource RowTitle}" />
-                            <TextBlock x:Name="PlayHotkeyHint" Style="{StaticResource Caption}"
-                                       Text="Поставить музыку на паузу или продолжить" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock x:Name="PlayHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="PlayHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
-                                Click="PlayHotkeyOff_Click" />
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE893;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
-                <StackPanel>
-                    <DockPanel>
-                        <Button x:Name="NextHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                                MinWidth="120" Click="NextHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
-                                AutomationProperties.Name="Сочетание клавиш: плеер, следующий трек" />
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Плеер: следующий трек" Style="{StaticResource RowTitle}" />
-                            <TextBlock x:Name="NextHotkeyHint" Style="{StaticResource Caption}"
-                                       Text="Переключить на следующий трек" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock x:Name="NextHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="NextHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
-                                Click="NextHotkeyOff_Click" />
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE892;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
-                <StackPanel>
-                    <DockPanel>
-                        <Button x:Name="PrevHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                                MinWidth="120" Click="PrevHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
-                                AutomationProperties.Name="Сочетание клавиш: плеер, предыдущий трек" />
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Плеер: предыдущий трек" Style="{StaticResource RowTitle}" />
-                            <TextBlock x:Name="PrevHotkeyHint" Style="{StaticResource Caption}"
-                                       Text="Вернуться к предыдущему треку" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock x:Name="PrevHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="PrevHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
-                                Click="PrevHotkeyOff_Click" />
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
-                <StackPanel>
-                    <DockPanel>
-                        <Button x:Name="StartHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                                MinWidth="120" Click="StartHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
-                                AutomationProperties.Name="Сочетание клавиш: поиск" />
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Поиск приложений и файлов" Style="{StaticResource RowTitle}" />
-                            <TextBlock x:Name="StartHotkeyHint" Style="{StaticResource Caption}"
-                                       Text="Открыть поиск приложений и файлов" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock x:Name="StartHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="StartHotkeyResetButton" Content="Вернуть Win+Alt+S" Style="{StaticResource LinkButton}"
-                                Click="StartHotkeyReset_Click" Margin="0,0,16,0" />
-                        <Button x:Name="StartHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
-                                Click="StartHotkeyOff_Click" />
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE737;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
-                <StackPanel>
-                    <DockPanel>
-                        <Button x:Name="SwitcherHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
-                                MinWidth="120" Click="SwitcherHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
-                                AutomationProperties.Name="Сочетание клавиш: переключатель окон" />
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Переключатель окон" Style="{StaticResource RowTitle}" />
-                            <TextBlock x:Name="SwitcherHotkeyHint" Style="{StaticResource Caption}"
-                                       Text="Список открытых окон, переключение и закрытие" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock x:Name="SwitcherHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="SwitcherHotkeyResetButton" Content="Вернуть Win+Alt+A" Style="{StaticResource LinkButton}"
-                                Click="SwitcherHotkeyReset_Click" Margin="0,0,16,0" />
-                        <Button x:Name="SwitcherHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
-                                Click="SwitcherHotkeyOff_Click" />
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
-                <CheckBox x:Name="AutoStartBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
-                          Checked="AutoStart_Changed" Unchecked="AutoStart_Changed"
-                          AutomationProperties.Name="Запускать вместе с Windows" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="Запускать вместе с Windows" Style="{StaticResource RowTitle}" />
-                    <TextBlock Text="Пилюля появится сразу после входа в систему" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <TextBlock Text="Изменения применяются сразу. Правый клик по пилюле тоже открывает это окно."
-                   Style="{StaticResource Caption}" Margin="2,12,0,0" />
-    </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+    </Grid>
 </Window>
