@@ -4,27 +4,36 @@
   Примеры:   .\send-qa-keys.ps1 -Keys WinTap
              .\send-qa-keys.ps1 -Keys AltTab -Tabs 2
   Все клавиши отпускаются в конце (finally); после прогона проверь GetAsyncKeyState.
+  ВАЖНО: работает только на пути «свой хук пилюли». Помощник (Program Files) программный ввод игнорирует, поэтому стенд запускай с
+  DYNAMICISLAND_KEYHELPER_PATH=C:\nonexistent\DynamicIsland.KeyHelper.exe — тогда он не подключится к установленному помощнику.
+  Полный набор переменных стенда: DYNAMICISLAND_BENCH=1, DYNAMICISLAND_BENCH_ID=<id>, DYNAMICISLAND_BENCH_INJECT=1, DYNAMICISLAND_KEYHELPER_PATH=…;
+  пилюля — Debug-сборка. Признак успеха: после Win/Alt+Tab-нажатия в журнале стенда нет ошибок, а наш Start/переключатель открылся
+  (Win без нашей метки или без флага — открывается обычный Пуск Windows).
 #>
 param(
     [ValidateSet('WinTap', 'AltTab')][string]$Keys = 'WinTap',
     [int]$Tabs = 1,
     [int]$HoldMs = 120
 )
+# SendInput собираем в C#: в PowerShell структура — значение, и «$i.u.ki.wVk = …» меняет копию (клавиша уходит с кодом 0)
 Add-Type -Namespace Qa -Name Kb -MemberDefinition @'
 [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public UIntPtr dwExtraInfo; }
 [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public UIntPtr dwExtraInfo; }
 [StructLayout(LayoutKind.Explicit)] public struct U { [FieldOffset(0)] public KEYBDINPUT ki; [FieldOffset(0)] public MOUSEINPUT mi; }
 [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public U u; }
-[DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint n, INPUT[] i, int size);
+[DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint n, INPUT[] i, int size);
+public static uint Key(ushort vk, bool up, ulong marker)
+{
+    var i = new INPUT { type = 1 };
+    i.u.ki.wVk = vk;
+    i.u.ki.dwFlags = up ? 2u : 0u;
+    i.u.ki.dwExtraInfo = new UIntPtr(marker);
+    return SendInput(1, new[] { i }, Marshal.SizeOf(typeof(INPUT)));
+}
 '@
-$marker = [UIntPtr]::new(0x3148434E45424151)
-function Send-Key([ushort]$vk, [bool]$up) {
-    $i = New-Object Qa.Kb+INPUT
-    $i.type = 1
-    $i.u.ki.wVk = $vk
-    $i.u.ki.dwFlags = $(if ($up) { 2 } else { 0 })
-    $i.u.ki.dwExtraInfo = $marker
-    [void][Qa.Kb]::SendInput(1, @($i), [Runtime.InteropServices.Marshal]::SizeOf([Type][Qa.Kb+INPUT]))
+$marker = [uint64]0x3148434E45424151
+function Send-Key([int]$vk, [bool]$up) {
+    if ([Qa.Kb]::Key([uint16]$vk, $up, $marker) -ne 1) { throw "SendInput не отправил клавишу $vk" }
 }
 $down = @()
 try {
