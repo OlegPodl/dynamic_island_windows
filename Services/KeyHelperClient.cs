@@ -36,7 +36,7 @@ internal sealed class KeyHelperClient : IDisposable
         NamedPipeClientStream? pipe = null;
         try
         {
-            pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Anonymous);
+            pipe = new NamedPipeClientStream(".", name, PipeDirection.In, PipeOptions.Asynchronous, TokenImpersonationLevel.Anonymous);
             pipe.Connect(50);
             if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle.DangerousGetHandle(), out uint pid) || !KeyHelperLocator.SamePath(ImagePath(pid), expectedExe))
             {

@@ -6,6 +6,8 @@ using System.Threading;
 using DynamicIsland.Core;
 using DynamicIsland.Interop;
 
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)] // библиотеки только из System32, даже если exe запущен не из Program Files
+
 namespace DynamicIsland.KeyHelper;
 
 /// <summary>
@@ -48,6 +50,7 @@ internal static unsafe class Program
     [DllImport("user32.dll", ExactSpelling = true)] private static extern int GetClassNameW(nint h, char* buf, int n);
     [DllImport("shell32.dll", ExactSpelling = true)] private static extern int SHQueryUserNotificationState(out int state);
     [DllImport("kernel32.dll", ExactSpelling = true)] private static extern uint GetCurrentThreadId();
+    [DllImport("kernel32.dll", ExactSpelling = true)] private static extern int SetDefaultDllDirectories(uint flags);
     [DllImport("kernel32.dll", ExactSpelling = true)] private static extern nint GetModuleHandleW(nint name);
     [DllImport("kernel32.dll", ExactSpelling = true)] private static extern nint CreateEventW(nint sa, int manual, int initial, nint name);
     [DllImport("kernel32.dll", ExactSpelling = true)] private static extern int SetEvent(nint h);
@@ -77,6 +80,7 @@ internal static unsafe class Program
     [STAThread]
     private static int Main()
     {
+        SetDefaultDllDirectories(0x00000800); // LOAD_LIBRARY_SEARCH_SYSTEM32
         string sid;
         try { sid = WindowsIdentity.GetCurrent().User?.Value ?? ""; } catch { return 2; }
         var pipeName = KeyHelperProtocol.PipeName(sid);
@@ -210,17 +214,13 @@ internal static unsafe class Program
             fixed (char* sp = sddl)
                 if (ConvertStringSecurityDescriptorToSecurityDescriptorW(sp, 1, out sd, 0) == 0) return;
             var sa = new SECURITY_ATTRIBUTES { nLength = sizeof(SECURITY_ATTRIBUTES), lpSecurityDescriptor = sd, bInheritHandle = 0 };
-            bool first = true;
-            while (true)
-            {
-                // FIRST_PIPE_INSTANCE: если имя уже занято чужим процессом, канал не создаём (подмену сервера не допускаем); PIPE_REJECT_REMOTE_CLIENTS
-                nint pipe;
-                fixed (char* np = name)
-                    pipe = CreateNamedPipeW(np, 0x3 | 0x40000000 | (first ? 0x00080000u : 0), 0x0 | 0x0 | 0x8, 1, 64, 64, 0, &sa);
-                if (pipe == -1) { if (first) return; Thread.Sleep(1000); continue; }
-                first = false;
-                try { Serve(pipe); } finally { CloseHandle(pipe); }
-            }
+            // FIRST_PIPE_INSTANCE: если имя уже занято чужим процессом, канал не создаём (подмену сервера не допускаем); PIPE_REJECT_REMOTE_CLIENTS.
+            // Экземпляр создаётся ОДИН раз и живёт всё время: после отключения клиента его только «отсоединяют» и ждут следующего, имя ни на миг не освобождается
+            nint pipe;
+            fixed (char* np = name)
+                pipe = CreateNamedPipeW(np, 0x3 | 0x40000000 | 0x00080000u, 0x0 | 0x0 | 0x8, 1, 64, 64, 0, &sa);
+            if (pipe == -1) return;
+            while (true) { Serve(pipe); DisconnectNamedPipe(pipe); Thread.Sleep(100); } // пауза — чтобы постоянная ошибка не крутила процессор
         }
         finally { if (sd != 0) LocalFree(sd); }
     }

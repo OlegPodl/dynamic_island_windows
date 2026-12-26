@@ -21,8 +21,8 @@ public static class KeyHelperProtocol
         return sid.Length == 0 || sid.Length > 80 ? "" : PipePrefix + sid;
     }
 
-    /// <summary>SDDL канала: читать/писать может только этот пользователь и система; чужим пользователям и сети — нет.</summary>
-    public static string PipeSddl(string userSid) => $"D:(A;;GRGW;;;{userSid})(A;;GA;;;SY)";
+    /// <summary>SDDL канала: этот пользователь только ЧИТАЕТ (писать в канал помощника он не может вовсе), плюс система; чужим пользователям и сети — нет.</summary>
+    public static string PipeSddl(string userSid) => $"D:(A;;GR;;;{userSid})(A;;GA;;;SY)";
 
     /// <summary>Байт события → действие. Нулевое и неизвестные значения отбрасываются.</summary>
     public static bool TryDecode(int b, out InterceptAction action)

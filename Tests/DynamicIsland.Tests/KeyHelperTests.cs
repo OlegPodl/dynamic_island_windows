@@ -27,7 +27,8 @@ public class KeyHelperProtocolTests
     public void Sddl_GivesAccessOnlyToUserAndSystem()
     {
         var d = KeyHelperProtocol.PipeSddl("S-1-5-21-9");
-        Assert.Equal("D:(A;;GRGW;;;S-1-5-21-9)(A;;GA;;;SY)", d);
+        Assert.Equal("D:(A;;GR;;;S-1-5-21-9)(A;;GA;;;SY)", d);
+        Assert.DoesNotContain("GW", d); // клиенту писать в канал помощника нельзя
         Assert.DoesNotContain("WD", d); // не Everyone
         Assert.DoesNotContain(";;;AU", d); // и не «все вошедшие»
     }
@@ -132,6 +133,10 @@ public class KeyHelperWiringTests
             Assert.DoesNotContain(bad, h);
         // канал: только этот пользователь и система, чужой сервер не допускаем, удалённых клиентов нет
         Assert.Contains("0x00080000", h);                   // FILE_FLAG_FIRST_PIPE_INSTANCE
+        Assert.Equal(1, h.Split("CreateNamedPipeW(np").Length - 1); // экземпляр создаётся один раз и живёт: имя не освобождается между клиентами
+        Assert.DoesNotContain("first ? 0x00080000u", h);
+        Assert.Contains("[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]", h);
+        Assert.Contains("SetDefaultDllDirectories(0x00000800)", h);
         Assert.Contains("0x8, 1, 64, 64, 0, &sa", h);      // PIPE_REJECT_REMOTE_CLIENTS, один экземпляр
         Assert.Contains("KeyHelperProtocol.PipeSddl(sid)", h);
         // байты клиента не разбираются: прочитанное значение нигде не используется
@@ -147,6 +152,15 @@ public class KeyHelperWiringTests
         Assert.Contains("<PublishAot>true</PublishAot>", proj);
         Assert.Contains("InterceptDecision.Decide(r, _fsAtDown, _higherAtDown)", Src("KeyHelper/Program.cs"));
         Assert.Contains("InterceptDecision.Decide(r, _fsAtDown, _higherAtDown)", Src("Services/KeyInterceptService.cs"));
+    }
+
+    [Fact]
+    public void Client_Only_Reads_From_Helper()
+    {
+        var c = Src("Services/KeyHelperClient.cs");
+        Assert.Contains("PipeDirection.In, PipeOptions.Asynchronous, TokenImpersonationLevel.Anonymous", c); // писать в помощника пилюле нечем
+        Assert.DoesNotContain("WriteAsync", c);
+        Assert.DoesNotContain(".Write(", c);
     }
 
     [Fact]
