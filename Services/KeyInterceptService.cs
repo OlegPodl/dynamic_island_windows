@@ -21,8 +21,10 @@ public sealed class KeyInterceptService : IDisposable
     private const int WM_KEYDOWN = 0x0100, WM_SYSKEYDOWN = 0x0104;
     private const uint LLKHF_INJECTED = 0x10;
     private const uint WM_QUIT = 0x0012;
+    private const uint EVENT_SYSTEM_FOREGROUND = 0x0003, WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
 
     private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+    private delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct KBDLLHOOKSTRUCT { public uint vkCode, scanCode, flags, time; public UIntPtr dwExtraInfo; }
@@ -44,6 +46,8 @@ public sealed class KeyInterceptService : IDisposable
 
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr hMod, uint thread);
     [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
+    [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint thread, uint flags);
+    [DllImport("user32.dll")] private static extern bool UnhookWinEvent(IntPtr hook);
     [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
     [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint thread, uint msg, UIntPtr wParam, IntPtr lParam);
@@ -53,17 +57,22 @@ public sealed class KeyInterceptService : IDisposable
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
 
     private readonly Action<Action> _post;
+    private readonly Func<bool> _isFullscreen;
     private readonly object _gate = new();
     private KeyIntercept _auto = new();
     private Thread? _thread;
     private uint _threadId;
     private bool _disposed;
     private HookProc? _proc;
+    private WinEventProc? _fgProc;
+    private volatile bool _startFailed;
+    private IntPtr _kb; // хук клавиатуры: ставится и снимается только на потоке хука
 
     /// <summary>Запрос действия (приходит через post, то есть на UI-потоке).</summary>
     public event Action<InterceptAction>? Requested;
 
-    public KeyInterceptService(Action<Action> post) { _post = post; }
+    /// <param name="isFullscreen">Спереди полноэкранное окно (игра)? Зовётся на потоке хука на смене переднего окна и на самом перехвате — быстро, без UI.</param>
+    public KeyInterceptService(Action<Action> post, Func<bool> isFullscreen) { _post = post; _isFullscreen = isFullscreen; }
 
     public bool Active { get { lock (_gate) return _thread != null; } }
 
@@ -77,11 +86,13 @@ public sealed class KeyInterceptService : IDisposable
             if (active)
             {
                 _auto = new KeyIntercept();
+                _startFailed = false;
                 var ready = new ManualResetEventSlim(false);
                 _thread = new Thread(() => Run(ready)) { IsBackground = true, Name = "key-intercept", Priority = ThreadPriority.AboveNormal };
                 _thread.SetApartmentState(ApartmentState.STA);
                 _thread.Start();
                 ready.Wait(2000);
+                if (_startFailed) { _thread = null; _threadId = 0; } // хук не встал: честно «не активен»
             }
             else
             {
@@ -96,23 +107,53 @@ public sealed class KeyInterceptService : IDisposable
 
     private void Run(ManualResetEventSlim ready)
     {
-        IntPtr hook = IntPtr.Zero;
+        IntPtr fg = IntPtr.Zero;
         try
         {
             _threadId = GetCurrentThreadId();
             _proc = Callback;
-            hook = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, GetModuleHandle(null), 0);
-            if (hook == IntPtr.Zero) Log.Write("key intercept: hook failed");
+            _fgProc = (h, ev, hwnd, obj, child, thread, time) => Reevaluate();
+            fg = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, _fgProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+            bool ok = Reevaluate();
+            if (!ok || fg == IntPtr.Zero) { _startFailed = true; Log.Write("key intercept: hook failed"); }
             ready.Set();
-            if (hook == IntPtr.Zero) return;
+            if (_startFailed) return;
             while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
         }
         catch (Exception ex) { Log.Write($"key intercept thread failed: {ex.GetType().Name}"); ready.Set(); }
         finally
         {
-            if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook);
+            if (fg != IntPtr.Zero) UnhookWinEvent(fg);
+            if (_kb != IntPtr.Zero) { UnhookWindowsHookEx(_kb); _kb = IntPtr.Zero; }
             lock (_gate) { if (_threadId == GetCurrentThreadId()) _threadId = 0; }
         }
+    }
+
+    /// <summary>Полноэкранное окно (игра) спереди — клавиатурный хук снимаем совсем, иначе (снова) ставим. Только на потоке хука, на смене переднего окна.</summary>
+    private bool Reevaluate()
+    {
+        try
+        {
+            bool fs = IsFullscreenSafe();
+            if (fs && _kb != IntPtr.Zero)
+            {
+                UnhookWindowsHookEx(_kb); _kb = IntPtr.Zero;
+                InterceptAction a; lock (_gate) a = _auto.Reset();
+                if (a != InterceptAction.None) Raise(a);
+            }
+            else if (!fs && _kb == IntPtr.Zero)
+            {
+                _kb = SetWindowsHookEx(WH_KEYBOARD_LL, _proc!, GetModuleHandle(null), 0);
+                if (_kb == IntPtr.Zero) { Log.Write("key intercept: keyboard hook failed"); return false; }
+            }
+            return true;
+        }
+        catch (Exception ex) { Log.Write($"key intercept reevaluate failed: {ex.GetType().Name}"); return false; }
+    }
+
+    private bool IsFullscreenSafe()
+    {
+        try { return _isFullscreen(); } catch { return false; }
     }
 
     private IntPtr Callback(int code, IntPtr wParam, IntPtr lParam)
@@ -134,6 +175,12 @@ public sealed class KeyInterceptService : IDisposable
                     r = _auto.OnKey((int)k.vkCode, down, injected, k.time);
                 }
                 if (stale != InterceptAction.None) Raise(stale);
+                if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, IsFullscreenSafe())) // Probe только на самом перехвате, не на каждой клавише
+                {
+                    // полноэкранное окно (игра) спереди: пусть работают обычные Win и Alt+Tab
+                    lock (_gate) _auto.Reset();
+                    return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
+                }
                 if (r.InjectMask) InjectMask();
                 if (r.Action != InterceptAction.None) Raise(r.Action);
                 if (r.Swallow) return (IntPtr)1;

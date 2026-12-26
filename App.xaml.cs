@@ -309,7 +309,8 @@ public partial class App : Application
 
     private void WireIntercept()
     {
-        Intercept = new KeyInterceptService(a => Dispatcher.BeginInvoke(a));
+        var pill = _island != null ? new System.Windows.Interop.WindowInteropHelper(_island).Handle : IntPtr.Zero;
+        Intercept = new KeyInterceptService(a => Dispatcher.BeginInvoke(a), () => Interop.FullscreenState.Probe(pill, Settings.ShowOverBrowserFullscreen).Hide);
         Intercept.Requested += a =>
         {
             switch (a)
@@ -335,7 +336,7 @@ public partial class App : Application
     private void UpdateIntercept()
     {
         if (Intercept == null) return;
-        bool want = Settings.InterceptWinTabEnabled && _island != null && !_island.IsHiddenForIntercept && !Session.Active;
+        bool want = KeyInterceptPolicy.WantHook(Settings.InterceptWinTabEnabled, _island == null || _island.IsHiddenForIntercept, Session.Active);
         Intercept.SetActive(want);
     }
 
