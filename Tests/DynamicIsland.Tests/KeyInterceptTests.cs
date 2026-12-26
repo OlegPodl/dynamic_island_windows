@@ -413,6 +413,10 @@ public class KeyInterceptWiringTests
         Assert.Contains("if (first) _fsAtDown = IsFullscreenSafe();", svc); // проба только на первом Win/Alt
         Assert.DoesNotContain("GetAsyncKeyState", svc);       // внутри LL-хука его состояние ещё не обновлено — берём флаг из события
         Assert.Contains("LLKHF_ALTDOWN", svc);
+        // о каждой постановке и каждом снятии хука (игра, конец потока) узнаёт индикатор Caps/Num, иначе он остался бы без источника
+        Assert.Equal(1, svc.Split("RaiseHook(true);").Length - 1);
+        Assert.Equal(2, svc.Split("_kb = IntPtr.Zero; RaiseHook(false);").Length - 1);
+        Assert.Equal(2, svc.Split("UnhookWindowsHookEx(_kb)").Length - 1);
         Assert.Contains("bool fs = ForegroundPid.Get() != Environment.ProcessId && IsFullscreenSafe();", svc); // свои окна не меняют состояние хука
         // IsFullscreenSafe() (Probe) зовётся лишь из Reevaluate и на Open*, не на каждой клавише
         Assert.Equal(3, svc.Split("IsFullscreenSafe()").Length - 1); // объявление, Reevaluate и первый Win/Alt
