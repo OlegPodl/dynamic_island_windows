@@ -53,6 +53,13 @@ public static class MonitorView
         return pts;
     }
 
+    /// <summary>Плитка хаба: «ОЗУ 6,9 ГБ из 15,9 ГБ».</summary>
+    public static string HubRam(long used, long total) => $"ОЗУ {Bytes(used)} из {Bytes(total)}";
+
+    /// <summary>Плитка хаба: строка про процессор в количестве («потоков 3 100 · процессов 210»). Легко заменить (напр. на частоту).</summary>
+    public static string HubCpuLine(int threads, int processes) =>
+        $"ЦП: потоков {threads.ToString("N0", Ru)} · процессов {processes.ToString("N0", Ru)}";
+
     /// <summary>«C: 332 ГБ св. из 465 ГБ».</summary>
     public static string Disk(string name, long free, long total) => $"{name} {Bytes(free)} св. из {Bytes(total)}";
 }
