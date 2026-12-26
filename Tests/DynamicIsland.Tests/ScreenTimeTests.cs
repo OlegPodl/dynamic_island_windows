@@ -178,7 +178,17 @@ public class ScreenTimeTests
         Assert.True(ScreenTimeLog.FromJson("{not json").IsEmpty);
         Assert.True(ScreenTimeLog.FromJson(null).IsEmpty);
         Assert.True(ScreenTimeLog.FromJson("{\"zzz\":{\"Apps\":{\"a\":5}},\"2026-12-26\":null}").IsEmpty);
-        Assert.True(ScreenTimeLog.FromJson(new string(' ', ScreenTimeLog.MaxFileBytes + 1)).IsEmpty);
+        Assert.True(ScreenTimeLog.FromJson(log.ToJson() + new string(' ', ScreenTimeLog.MaxFileBytes)).IsEmpty);
+        Assert.False(ScreenTimeLog.FromJson(log.ToJson()).IsEmpty);
+    }
+
+    [Fact]
+    public void Idle_Before_Interval_Gives_Nothing()
+    {
+        var t = New(out var log);
+        t.Foreground("popup", T0, TimeSpan.Zero, false, false);
+        t.Foreground("code", T0.AddMinutes(10), TimeSpan.FromHours(1), false, false);
+        Assert.True(log.IsEmpty);
     }
 
     [Fact]

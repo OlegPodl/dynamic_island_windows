@@ -200,7 +200,6 @@ public sealed class ScreenTimeTracker
             // последний ввод был в now - idle; после него засчитываем не больше IdleLimit
             var lastInput = now - (idle < TimeSpan.Zero ? TimeSpan.Zero : idle);
             var allowed = lastInput + IdleLimit - _since;
-            if (allowed < TimeSpan.Zero) allowed = TimeSpan.Zero;
             if (allowed < credited) credited = allowed;
         }
         if (credited <= TimeSpan.Zero) return;
