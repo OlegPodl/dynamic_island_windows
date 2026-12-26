@@ -52,7 +52,7 @@ public sealed class KeyIntercept
     {
         if (injected) return InterceptResult.Pass; // свои 0xE8 и чужие программы не трогаем
 
-        // Первое Win/Alt-down: сверяем ОСТАЛЬНЫЕ клавиши с железом (потерянные отпускания после Win+L, Ctrl+Alt+Del). Саму клавишу события не трогаем:
+        // Любое Win/Alt-down (в т.ч. автоповтор): сверяем ОСТАЛЬНЫЕ клавиши с железом (потерянные отпускания после Win+L, Ctrl+Alt+Del). Саму клавишу события не трогаем:
         // внутри LL-хука её состояние ещё не обновлено.
         var resynced = InterceptAction.None;
         if (down && isDown != null && (IsWin(vk) || IsAlt(vk))) resynced = Resync(isDown, vk);
@@ -72,7 +72,7 @@ public sealed class KeyIntercept
         {
             if (down)
             {
-                if (_winDown && tickMs - _winLast <= StuckMs) { _winLast = tickMs; _winTainted = true; return InterceptResult.Pass; } // автоповтор или вторая Win-клавиша
+                if (_winDown && tickMs - _winLast <= StuckMs) { _winLast = tickMs; _winTainted = true; return resynced == InterceptAction.None ? InterceptResult.Pass : new InterceptResult(false, false, resynced); } // автоповтор или вторая Win-клавиша (сброс залипшего Alt с закрытием переключателя не теряем)
                 // _winDown залип (Win-up потерян) — начинаем заново
                 _winDown = true; _winAt = tickMs; _winLast = tickMs;
                 _winTainted = _altDown || _ctrlDown || _shiftDown;

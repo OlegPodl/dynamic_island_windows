@@ -233,6 +233,18 @@ public class KeyInterceptTests
     }
 
     [Fact]
+    public void Win_Autorepeat_Resync_Of_Stuck_Alt_Still_Closes_Switcher()
+    {
+        var k = new KeyIntercept();
+        Down(k, Alt); Down(k, Tab); // переключатель открыт
+        DownR(k, Win, vk => vk is Alt or Win);  // Win нажат при зажатом Alt — Alt по железу ещё держат
+        Assert.True(k.SwitcherOpen); // Alt-up потом теряется
+        var r = DownR(k, Win, vk => vk is Win);   // автоповтор Win; Alt по железу отпущен
+        Assert.Equal(InterceptAction.SwitcherCancel, r.Action);
+        Assert.False(k.SwitcherOpen);
+    }
+
+    [Fact]
     public void Lost_Releases_After_Ctrl_Alt_Del_Do_Not_Break_Win_And_Alt_Tab()
     {
         var k = new KeyIntercept();
