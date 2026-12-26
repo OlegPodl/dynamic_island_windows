@@ -89,6 +89,46 @@ public static class StartSearch
         ".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".wma", ".mp4", ".mkv", ".avi", ".mov", ".webm", ".wmv", ".m4v",
     };
 
+    /// <summary>Ярлык .lnk/.url: WinRT-запрос к индексу их не отдаёт, поэтому они ищутся отдельно, в папках Рабочего стола.</summary>
+    public static bool IsShortcutFile(string? path)
+    {
+        var ext = System.IO.Path.GetExtension(path ?? "");
+        return ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase) || ext.Equals(".url", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Ярлык лежит прямо в одной из папок Рабочего стола (без вложенных): только такой запускаем двойным щелчком, сам, а не его цель.</summary>
+    public static bool IsDesktopShortcut(string? path, IEnumerable<string> desktopDirs)
+    {
+        if (!IsShortcutFile(path) || path!.Length > 1024) return false;
+        string? dir;
+        try { dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)); } catch { return false; }
+        if (string.IsNullOrEmpty(dir)) return false;
+        foreach (var d in desktopDirs)
+        {
+            if (string.IsNullOrWhiteSpace(d)) continue;
+            string full;
+            try { full = System.IO.Path.GetFullPath(d).TrimEnd('\\'); } catch { continue; }
+            if (string.Equals(dir.TrimEnd('\\'), full, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Ярлыки Рабочего стола по запросу (тот же Score, что у приложений; имя без .lnk/.url). Ярлык, чьё имя совпадает с приложением из меню «Пуск»
+    /// (Steam-игра есть и там, и на столе), пропускаем: он уже найден как приложение.
+    /// </summary>
+    public static IReadOnlyList<StartFile> RankShortcuts(IEnumerable<string> paths, string? query, IEnumerable<string> appNames, int max)
+    {
+        if (max <= 0 || Norm(query).Length == 0) return Array.Empty<StartFile>();
+        var known = new HashSet<string>(appNames.Select(Norm), StringComparer.Ordinal);
+        return paths.Where(IsShortcutFile)
+            .Select(p => (p, name: SafeText.Clean(System.IO.Path.GetFileNameWithoutExtension(p), 128)))
+            .Where(x => x.name.Length > 0 && !known.Contains(Norm(x.name)))
+            .Select(x => (x.p, x.name, s: Score(x.name, query))).Where(x => x.s > 0)
+            .OrderByDescending(x => x.s).ThenBy(x => x.name, StringComparer.CurrentCultureIgnoreCase)
+            .Take(max).Select(x => new StartFile(x.name, x.p, false)).ToList();
+    }
+
     /// <summary>Можно ли открыть файл двойным щелчком из поиска (ShellExecute). Нет — только «показать в папке».</summary>
     public static bool IsSafeToOpen(string? path)
     {

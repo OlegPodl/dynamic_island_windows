@@ -38,11 +38,42 @@ public sealed class StartService : IDisposable
     /// <summary>Приложения и файлы по запросу. Пустой запрос — пустой результат. Файлы — до <paramref name="maxFiles"/>, отдельный поиск, ошибки индекса дают пустой список.</summary>
     public async Task<Result> SearchAsync(string? query, int maxApps = 6, int maxFiles = 6, CancellationToken ct = default)
     {
-        var apps = StartSearch.Rank(await GetAppsAsync().ConfigureAwait(false), query, maxApps);
+        var all = await GetAppsAsync().ConfigureAwait(false);
+        var apps = StartSearch.Rank(all, query, maxApps);
         ct.ThrowIfCancellationRequested();
-        var files = maxFiles > 0 ? await FindFilesAsync(query, maxFiles, ct).ConfigureAwait(false) : Array.Empty<StartFile>();
+        IReadOnlyList<StartFile> files = Array.Empty<StartFile>();
+        if (maxFiles > 0)
+        {
+            // ярлыки Рабочего стола (индекс их не отдаёт) — первыми, не больше половины строк; остальное — файлы индекса
+            var links = StartSearch.RankShortcuts(DesktopShortcutPaths(), query, all.Select(a => a.Name), Math.Max(1, maxFiles / 2));
+            var found = await FindFilesAsync(query, maxFiles, ct).ConfigureAwait(false);
+            files = links.Concat(found.Where(f => !links.Any(l => string.Equals(l.Path, f.Path, StringComparison.OrdinalIgnoreCase)))).Take(maxFiles).ToList();
+        }
         lock (_lock) _lastFiles = new HashSet<string>(files.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
         return new Result(apps, files);
+    }
+
+    /// <summary>Папки Рабочего стола: свой и общий.</summary>
+    private static string[] DesktopDirs() => new[]
+    {
+        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
+    };
+
+    /// <summary>Ярлыки .lnk/.url прямо на Рабочем столе (без вложенных папок, без разбора содержимого и цели). Пару десятков имён — читаем на каждом поиске, без кэша и слежения.</summary>
+    private static List<string> DesktopShortcutPaths()
+    {
+        var list = new List<string>();
+        foreach (var dir in DesktopDirs())
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) continue;
+                foreach (var f in Directory.EnumerateFiles(dir)) if (StartSearch.IsShortcutFile(f)) list.Add(f);
+            }
+            catch (Exception ex) { Log.Write("start: desktop list failed: " + ex.GetType().Name); }
+        }
+        return list;
     }
 
     private Task<List<StartApp>> GetAppsAsync()
@@ -140,6 +171,13 @@ public sealed class StartService : IDisposable
         if (!known || !StartSearch.IsUsefulFile(file.Path)) return false;
         try
         {
+            if (!file.IsFolder && StartSearch.IsDesktopShortcut(file.Path, DesktopDirs()))
+            {
+                // ярлык Рабочего стола — как двойной щелчок по нему: запускается сам ярлык (оболочкой), цель мы не разбираем и не запускаем напрямую
+                Log.Write("start: open desktop shortcut"); // имя и путь не пишем
+                Process.Start(new ProcessStartInfo(file.Path) { UseShellExecute = true });
+                return true;
+            }
             if (!file.IsFolder && !StartSearch.IsSafeToOpen(file.Path))
             {
                 // не из списка безопасных типов: не выполняем, показываем в проводнике

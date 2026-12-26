@@ -121,6 +121,61 @@ public class StartSearchTests
         Assert.Contains("if (!file.IsFolder && !StartSearch.IsSafeToOpen(file.Path))", src);
     }
 
+    private static string Svc() => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "Services", "StartService.cs")));
+
+    [Theory]
+    [InlineData(@"C:\Users\o\Desktop\service.bat — ярлык.lnk", true)]
+    [InlineData(@"C:\Users\o\Desktop\Counter-Strike 2.URL", true)]
+    [InlineData(@"C:\Users\o\Desktop\a.bat", false)]
+    [InlineData(@"C:\Users\o\Desktop\a.exe", false)]
+    [InlineData("", false)]
+    public void IsShortcutFile(string path, bool expected) => Assert.Equal(expected, StartSearch.IsShortcutFile(path));
+
+    [Fact]
+    public void IsDesktopShortcut_OnlyDirectlyInDesktopDirs()
+    {
+        var dirs = new[] { @"C:\Users\o\Desktop", @"C:\Users\Public\Desktop\" };
+        Assert.True(StartSearch.IsDesktopShortcut(@"C:\Users\o\Desktop\a.lnk", dirs));
+        Assert.True(StartSearch.IsDesktopShortcut(@"c:\users\public\desktop\b.url", dirs));
+        Assert.False(StartSearch.IsDesktopShortcut(@"C:\Users\o\Desktop\sub\a.lnk", dirs));          // вложенные папки — нет
+        Assert.False(StartSearch.IsDesktopShortcut(@"C:\Users\o\Desktop\..\Downloads\a.lnk", dirs)); // обход через ..
+        Assert.False(StartSearch.IsDesktopShortcut(@"C:\Users\o\Desktop\a.bat", dirs));               // не ярлык
+        Assert.False(StartSearch.IsDesktopShortcut(@"C:\Users\o\Desktop\a.lnk", Array.Empty<string>()));
+    }
+
+    [Fact]
+    public void RankShortcuts_FindsServiceBatLnk_ByDotQuery_AndSkipsNamesAlreadyFoundAsApps()
+    {
+        var paths = new[] { @"C:\D\service.bat — ярлык.lnk", @"C:\D\Counter-Strike 2.url", @"C:\D\Steam.lnk", @"C:\D\x.txt" };
+        var r = StartSearch.RankShortcuts(paths, "service.bat", new[] { "Steam" }, 5);
+        Assert.Equal("service.bat — ярлык", Assert.Single(r).Name);
+        Assert.Equal(@"C:\D\service.bat — ярлык.lnk", r[0].Path);
+        // Steam уже есть в списке приложений — не дублируем; cs2 находится как приложение (инициалы), на столе его не показываем, если имя то же
+        Assert.Empty(StartSearch.RankShortcuts(paths, "steam", new[] { "Steam" }, 5));
+        Assert.Empty(StartSearch.RankShortcuts(paths, "cs2", new[] { "Counter-Strike 2" }, 5));
+        Assert.Single(StartSearch.RankShortcuts(paths, "cs2", Array.Empty<string>(), 5)); // без приложения — найдётся ярлык
+        Assert.Empty(StartSearch.RankShortcuts(paths, "", Array.Empty<string>(), 5));
+    }
+
+    [Fact]
+    public void Service_RunsOnlyDesktopShortcutItself_AndStillGatesOtherFiles()
+    {
+        var src = Svc();
+        Assert.Contains("if (!file.IsFolder && StartSearch.IsDesktopShortcut(file.Path, DesktopDirs()))", src);
+        Assert.True(src.IndexOf("IsDesktopShortcut(file.Path", StringComparison.Ordinal) < src.IndexOf("StartSearch.IsSafeToOpen(file.Path)", StringComparison.Ordinal));
+        Assert.Contains("if (!known || !StartSearch.IsUsefulFile(file.Path)) return false;", src); // путь только из последнего результата
+        Assert.Contains("StartSearch.RankShortcuts(DesktopShortcutPaths()", src);
+        Assert.DoesNotContain("IsSafeToOpen(string", src);
+        Assert.DoesNotContain(".lnk", StartSearchSafeExtSource());                                      // белый список расширений не менялся
+    }
+
+    private static string StartSearchSafeExtSource()
+    {
+        var src = File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "Core", "StartSearch.cs")));
+        var i = src.IndexOf("SafeExt =", StringComparison.Ordinal);
+        return src.Substring(i, src.IndexOf("};", i, StringComparison.Ordinal) - i);
+    }
+
     [Fact]
     public void Service_UsesFullExplorerPath_NotBareName()
     {
