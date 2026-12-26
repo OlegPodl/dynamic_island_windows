@@ -186,6 +186,7 @@ public partial class App : Application
         SwitcherRequested += () => _island.OpenSwitcher(Switcher);
         _island.AttachHistory(NotificationLog!);
         _lockKeys = new LockKeysService(Dispatcher);
+        _lockKeys.SetHookFeeds(_hookOn); // хук мог встать раньше
         _lockKeys.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle, Settings.LockKeysHudEnabled);
         _island.AttachLockKeys(_lockKeys);
         _layout = new KeyboardLayoutService(a => Dispatcher.BeginInvoke(a));
@@ -307,6 +308,8 @@ public partial class App : Application
     /// <summary>Alt+Tab открыт нашим переключателем: следующий/предыдущий/подтвердить/отмена. Подписывается экран переключателя (UI-поток).</summary>
     public event Action<InterceptAction>? SwitcherKey;
 
+    private bool _hookOn;
+
     private void WireIntercept()
     {
         var pill = _island != null ? new System.Windows.Interop.WindowInteropHelper(_island).Handle : IntPtr.Zero;
@@ -320,6 +323,10 @@ public partial class App : Application
                 default: SwitcherKey?.Invoke(a); break;
             }
         };
+        // Raw Input и LL-хук в одном процессе несовместимы, когда спереди наше окно: пока хук стоит, Caps/Num идут через него.
+        // Поля читаем в момент события: LockKeys создаётся позже
+        Intercept.HookChanged += on => { _hookOn = on; _lockKeys?.SetHookFeeds(on); };
+        Intercept.LockKey += (vk, isBreak) => _lockKeys?.FeedKey(vk, isBreak);
         if (_island != null) _island.HiddenStateChanged += UpdateIntercept;
         Session.SessionStarted += (_, _) => UpdateIntercept();
         Session.Closed += UpdateIntercept;

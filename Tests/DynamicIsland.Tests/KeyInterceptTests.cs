@@ -315,26 +315,36 @@ public class KeyInterceptDefectsTests
         K(k, Alt, true); Assert.True(k.ModifierHeld);
         K(k, Alt, false); Assert.False(k.ModifierHeld);
     }
+}
 
+public class LockKeysRawInputTests
+{
     [Fact]
-    public void Hook_Installs_Immediately_On_Enable_And_Is_Removed_On_Disable()
+    public void Raw_Input_Is_Off_While_Hook_Feeds_And_Returns_After()
     {
-        using var svc = new DynamicIsland.Services.KeyInterceptService(a => a(), () => false);
-        svc.SetActive(true);
-        Assert.True(svc.Active);
-        Assert.True(svc.HookInstalled); // хук стоит уже к моменту возврата из SetActive — «включение сразу»
-        svc.SetActive(false);
-        Assert.False(svc.Active);
+        int reg = 0, unreg = 0;
+        var s = new DynamicIsland.Services.LockKeysService(System.Windows.Threading.Dispatcher.CurrentDispatcher, _ => { reg++; return true; }, () => unreg++);
+        s.SetEnabled(true);
+        Assert.Equal((1, 0), (reg, unreg));
+        s.SetHookFeeds(true);                    // хук встал: Raw Input снят, иначе хук молчит при своём окне спереди
+        Assert.Equal((1, 1), (reg, unreg));
+        s.SetHookFeeds(false);                   // хук снят: Raw Input вернулся
+        Assert.Equal((2, 1), (reg, unreg));
+        s.Dispose();
+        Assert.Equal((2, 2), (reg, unreg));
     }
 
     [Fact]
-    public void Hook_Is_Not_Installed_While_Fullscreen_And_Appears_When_It_Ends()
+    public void Hook_First_Then_Enable_Never_Registers_Raw_Input()
     {
-        bool fs = true;
-        using var svc = new DynamicIsland.Services.KeyInterceptService(a => a(), () => fs);
-        svc.SetActive(true);
-        Assert.True(svc.Active);
-        Assert.False(svc.HookInstalled); // игра спереди — хука нет
+        int reg = 0;
+        var s = new DynamicIsland.Services.LockKeysService(System.Windows.Threading.Dispatcher.CurrentDispatcher, _ => { reg++; return true; }, () => { });
+        s.SetHookFeeds(true);
+        s.SetEnabled(true);
+        Assert.Equal(0, reg);
+        s.SetEnabled(false);
+        s.SetHookFeeds(false);                   // индикатор выключен — подписки нет и после снятия хука
+        Assert.Equal(0, reg);
     }
 }
 
@@ -432,6 +442,9 @@ public class KeyInterceptWiringTests
         Assert.Contains("FullscreenState.Probe(pill, Settings.ShowOverBrowserFullscreen).Hide", app); // игры снимают хук независимо от «тишины в полноэкранном»
         Assert.Contains("_island.HiddenStateChanged += UpdateIntercept;", app);
         Assert.Contains("Intercept?.Dispose();", app);
+        Assert.Contains("_lockKeys?.SetHookFeeds(on)", app);
+        Assert.Contains("_lockKeys.SetHookFeeds(_hookOn)", app);
+        Assert.Contains("_lockKeys?.FeedKey(vk, isBreak)", app);
         Assert.Contains("case InterceptAction.OpenStart: StartRequested?.Invoke();", app);
         Assert.Contains("case InterceptAction.OpenSwitcher: SwitcherRequested?.Invoke();", app);
         var isl = Src("UI/IslandWindow.xaml.cs");

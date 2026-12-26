@@ -16,7 +16,7 @@ namespace DynamicIsland.Services;
 public sealed class KeyInterceptService : IDisposable
 {
     public const string UipiNote = "Не работает, пока спереди окно с правами администратора — там действуют обычные Win и Alt+Tab.";
-    public const string PrivacyNote = "Приложение смотрит только Win, Alt, Ctrl, Shift, Tab и Esc: символы, которые вы печатаете, не читаются и нигде не записываются.";
+    public const string PrivacyNote = "Приложение смотрит только Win, Alt, Ctrl, Shift, Tab, Esc, Caps Lock и Num Lock: символы, которые вы печатаете, не читаются и нигде не записываются.";
 
     private const int WH_KEYBOARD_LL = 13;
     private const int WM_KEYDOWN = 0x0100, WM_SYSKEYDOWN = 0x0104;
@@ -71,6 +71,12 @@ public sealed class KeyInterceptService : IDisposable
 
     /// <summary>Запрос действия (приходит через post, то есть на UI-потоке).</summary>
     public event Action<InterceptAction>? Requested;
+
+    /// <summary>Клавиатурный хук встал (true) или снят (false). UI-поток.</summary>
+    public event Action<bool>? HookChanged;
+
+    /// <summary>Только Caps Lock / Num Lock (код, отпущена ли) — для их индикатора, пока Raw Input снят. UI-поток.</summary>
+    public event Action<int, bool>? LockKey;
 
     /// <param name="isFullscreen">Спереди полноэкранное окно (игра)? Зовётся на потоке хука на смене переднего окна и на самом перехвате — быстро, без UI.</param>
     public KeyInterceptService(Action<Action> post, Func<bool> isFullscreen) { _post = post; _isFullscreen = isFullscreen; }
@@ -128,7 +134,7 @@ public sealed class KeyInterceptService : IDisposable
         finally
         {
             if (fg != IntPtr.Zero) UnhookWinEvent(fg);
-            if (_kb != IntPtr.Zero) { UnhookWindowsHookEx(_kb); _kb = IntPtr.Zero; }
+            if (_kb != IntPtr.Zero) { UnhookWindowsHookEx(_kb); _kb = IntPtr.Zero; RaiseHook(false); }
             lock (_gate) { if (_threadId == GetCurrentThreadId()) _threadId = 0; }
         }
     }
@@ -142,7 +148,7 @@ public sealed class KeyInterceptService : IDisposable
             bool fs = ForegroundPid.Get() != Environment.ProcessId && IsFullscreenSafe();
             if (fs && _kb != IntPtr.Zero)
             {
-                UnhookWindowsHookEx(_kb); _kb = IntPtr.Zero;
+                UnhookWindowsHookEx(_kb); _kb = IntPtr.Zero; RaiseHook(false);
                 InterceptAction a; lock (_gate) a = _auto.Reset();
                 if (a != InterceptAction.None) Raise(a);
             }
@@ -150,6 +156,7 @@ public sealed class KeyInterceptService : IDisposable
             {
                 _kb = SetWindowsHookEx(WH_KEYBOARD_LL, _proc!, GetModuleHandle(null), 0);
                 if (_kb == IntPtr.Zero) { Log.Write("key intercept: keyboard hook failed"); return false; }
+                RaiseHook(true);
             }
             return true;
         }
@@ -176,6 +183,7 @@ public sealed class KeyInterceptService : IDisposable
                 bool modKey = !injected && down && (k.vkCode is 0x5B or 0x5C or 0xA4 or 0xA5 or 0x12);
                 bool first;
                 lock (_gate) { if (_thread == null) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam); first = modKey && !_auto.ModifierHeld; }
+                if (k.vkCode is LockKeyTracker.VkCapital or LockKeyTracker.VkNumLock) RaiseLock((int)k.vkCode, !down);
                 if (first) _fsAtDown = IsFullscreenSafe(); // Probe только на первом Win/Alt, не на каждой клавише
                 lock (_gate)
                 {
@@ -200,6 +208,9 @@ public sealed class KeyInterceptService : IDisposable
         }
         return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
     }
+
+    private void RaiseHook(bool on) => _post(() => { try { if (!_disposed) HookChanged?.Invoke(on); } catch (Exception ex) { Log.Write($"key intercept state failed: {ex.GetType().Name}"); } });
+    private void RaiseLock(int key, bool isBreak) => _post(() => { try { if (!_disposed) LockKey?.Invoke(key, isBreak); } catch (Exception ex) { Log.Write($"key intercept lock failed: {ex.GetType().Name}"); } });
 
     private void Raise(InterceptAction a) => _post(() => { try { if (!_disposed) Requested?.Invoke(a); } catch (Exception ex) { Log.Write($"key intercept action failed: {ex.GetType().Name}"); } });
 
