@@ -30,8 +30,11 @@ public sealed class StartService : IDisposable
     private readonly List<FileSystemWatcher> _watchers = new();
     private HashSet<string> _lastFiles = new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
+    private readonly IdleSnapshot<string> _desktop;
 
     private static readonly string Explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+
+    public StartService() { _desktop = new IdleSnapshot<string>(DesktopShortcutPaths); }
 
     public sealed record Result(IReadOnlyList<StartApp> Apps, IReadOnlyList<StartFile> Files);
 
@@ -45,7 +48,7 @@ public sealed class StartService : IDisposable
         if (maxFiles > 0)
         {
             // ярлыки Рабочего стола (индекс их не отдаёт) — первыми, не больше половины строк; остальное — файлы индекса
-            var links = StartSearch.RankShortcuts(DesktopShortcutPaths(), query, all.Select(a => a.Name), Math.Max(1, maxFiles / 2));
+            var links = StartSearch.RankShortcuts(_desktop.Get(Environment.TickCount64), query, all.Select(a => a.Name), Math.Max(1, maxFiles / 2));
             var found = await FindFilesAsync(query, maxFiles, ct).ConfigureAwait(false);
             files = links.Concat(found.Where(f => !links.Any(l => string.Equals(l.Path, f.Path, StringComparison.OrdinalIgnoreCase)))).Take(maxFiles).ToList();
         }
@@ -60,8 +63,8 @@ public sealed class StartService : IDisposable
         Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
     };
 
-    /// <summary>Ярлыки .lnk/.url прямо на Рабочем столе (без вложенных папок, без разбора содержимого и цели). Пару десятков имён — читаем на каждом поиске, без кэша и слежения.</summary>
-    private static List<string> DesktopShortcutPaths()
+    /// <summary>Ярлыки .lnk/.url прямо на Рабочем столе (без вложенных папок, без разбора содержимого и цели). Пару десятков имён; снимок держит IdleSnapshot на время набора запроса, без слежения.</summary>
+    private static IReadOnlyList<string> DesktopShortcutPaths()
     {
         var list = new List<string>();
         foreach (var dir in DesktopDirs())

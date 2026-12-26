@@ -151,3 +151,27 @@ public static class StartSearch
     /// <summary>Аргумент explorer для запуска; null, если id не годится.</summary>
     public static string? LaunchArgument(string? id) => IsLaunchableId(id) ? "\"shell:AppsFolder\\" + id + "\"" : null;
 }
+
+/// <summary>
+/// Снимок списка (ярлыки Рабочего стола) на время набора запроса: пока поиск идёт с паузами не дольше <see cref="IdleMs"/>, диск не читаем;
+/// пауза дольше (окно закрыли и открыли снова) — прочитаем заново. Без таймеров и слежения: проверка возраста — только на самом запросе.
+/// </summary>
+public sealed class IdleSnapshot<T>
+{
+    public const long IdleMs = 5000;
+    private readonly Func<IReadOnlyList<T>> _load;
+    private IReadOnlyList<T>? _items;
+    private long _lastUse;
+
+    public IdleSnapshot(Func<IReadOnlyList<T>> load) { _load = load; }
+
+    public IReadOnlyList<T> Get(long nowMs)
+    {
+        lock (this)
+        {
+            if (_items == null || nowMs - _lastUse > IdleMs) _items = _load();
+            _lastUse = nowMs;
+            return _items;
+        }
+    }
+}

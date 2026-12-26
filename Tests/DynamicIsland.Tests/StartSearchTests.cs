@@ -164,9 +164,29 @@ public class StartSearchTests
         Assert.Contains("if (!file.IsFolder && StartSearch.IsDesktopShortcut(file.Path, DesktopDirs()))", src);
         Assert.True(src.IndexOf("IsDesktopShortcut(file.Path", StringComparison.Ordinal) < src.IndexOf("StartSearch.IsSafeToOpen(file.Path)", StringComparison.Ordinal));
         Assert.Contains("if (!known || !StartSearch.IsUsefulFile(file.Path)) return false;", src); // путь только из последнего результата
-        Assert.Contains("StartSearch.RankShortcuts(DesktopShortcutPaths()", src);
+        Assert.Contains("StartSearch.RankShortcuts(_desktop.Get(", src);
         Assert.DoesNotContain("IsSafeToOpen(string", src);
         Assert.DoesNotContain(".lnk", StartSearchSafeExtSource());                                      // белый список расширений не менялся
+    }
+
+    [Fact]
+    public void IdleSnapshot_ReadsOnce_WhileTyping_AndAgainAfterIdle()
+    {
+        int loads = 0;
+        var snap = new IdleSnapshot<string>(() => { loads++; return new[] { "a" }; });
+        snap.Get(1000); snap.Get(2000); snap.Get(6900); snap.Get(11000); // паузы ≤ 5 с — одно чтение
+        Assert.Equal(1, loads);
+        snap.Get(11000 + IdleSnapshot<string>.IdleMs + 1);              // окно закрыли и открыли позже — читаем заново
+        Assert.Equal(2, loads);
+    }
+
+    [Fact]
+    public void Service_UsesIdleSnapshot_NotDiskPerKeystroke()
+    {
+        var src = Svc();
+        Assert.Contains("_desktop.Get(Environment.TickCount64)", src);
+        Assert.DoesNotContain("RankShortcuts(DesktopShortcutPaths()", src);
+        Assert.Equal(2, src.Split("DesktopShortcutPaths").Length - 1); // объявление и загрузчик снимка
     }
 
     private static string StartSearchSafeExtSource()
