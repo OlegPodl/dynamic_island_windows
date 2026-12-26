@@ -173,7 +173,7 @@ public class KeyHelperWiringTests
         var w = WindowListSrc();
         var activate = w.Substring(w.IndexOf("public static bool Activate(SwitchWindow w)", StringComparison.Ordinal));
         activate = activate.Substring(0, activate.IndexOf("private static int _activations", StringComparison.Ordinal));
-        Assert.Contains("bool ok = SetForegroundWindow(h);\n        if (ok && GetForegroundWindow() == h) return true;\n        _ = Settle(h, ok, gen);\n        return true;", activate);
+        Assert.Contains("bool ok = SetForegroundWindow(h);\n        if (ok && GetForegroundWindow() == h) return true;\n        _ = Settle(h, ok, gen, fg0);\n        return true;", activate);
         Assert.DoesNotContain("Thread.Sleep", w);
         Assert.DoesNotContain(".Wait(", w);
         Assert.DoesNotContain(".Result", w);
@@ -182,6 +182,17 @@ public class KeyHelperWiringTests
         Assert.DoesNotContain("Task.Run", w);
         Assert.DoesNotContain("Tap(", activate);                 // толчки не на потоке UI
         Assert.DoesNotContain("keybd_event", activate);
+    }
+
+    [Fact]
+    public void Pill_Activation_Does_Not_Nudge_If_The_User_Changed_The_Window()
+    {
+        // nit pentester: за ~100 мс человек мог сам кликнуть в другое окно/начать печатать — маскированный Alt совпал бы с его буквой
+        var w = WindowListSrc();
+        Assert.Contains("var fg0 = GetForegroundWindow();", w);
+        Assert.Contains("_ = Settle(h, ok, gen, fg0);", w);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(w, "gen != Volatile\\.Read\\(ref _activations\\) \\|\\| UserMoved\\(fg0, h\\)\\) return;").Count); // перед толчком 0xE8 и перед Alt
+        Assert.Contains("return f != IntPtr.Zero && f != fg0 && f != h;", w);
     }
 
     [Fact]

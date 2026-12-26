@@ -108,10 +108,11 @@ internal static class WindowList
         var h = new IntPtr(w.Handle);
         if (IsIconic(h)) ShowWindowAsync(h, SwRestore);
         var gen = Interlocked.Increment(ref _activations);
+        var fg0 = GetForegroundWindow();
         // На потоке UI — только один быстрый вызов; всё ожидание и «толчки» уходят в фоновую задачу (окно пилюли не замирает).
         bool ok = SetForegroundWindow(h);
         if (ok && GetForegroundWindow() == h) return true;
-        _ = Settle(h, ok, gen);
+        _ = Settle(h, ok, gen, fg0);
         return true; // окно живо и подходит; выйдет ли оно вперёд, докажет фоновая задача (и запишет в журнал)
     }
 
@@ -122,19 +123,19 @@ internal static class WindowList
     /// 0xE8 уходил в уже НОВОЕ окно — Telegram терял первую букву, замер TV-148). Толчок — только при настоящем отказе. Общий бюджет — <see cref="BudgetMs"/>,
     /// ожидание — через Task.Delay (поток не держим). Если за это время запросили другое окно, прекращаем: чужую активацию не портим.
     /// </summary>
-    private static async Task Settle(IntPtr h, bool firstOk, int gen)
+    private static async Task Settle(IntPtr h, bool firstOk, int gen, IntPtr fg0)
     {
         try
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             if (firstOk && await WaitForeground(h, gen, sw, 50)) return;
-            if (gen != Volatile.Read(ref _activations)) return;
+            if (gen != Volatile.Read(ref _activations) || UserMoved(fg0, h)) return;
             // Вывод окна вперёд разрешён только процессу, получившему последний ввод. Когда клавиши ловит помощник (TV-148), право идёт ему,
             // и без «толчка» окно не выходит вперёд — его кнопка на панели лишь мигает. Сначала толчок неназначенной клавишей (0xE8), затем,
             // если не хватило, Alt, но ТОЛЬКО под «маской»: одиночный Alt включает меню окна, и первый напечатанный символ пропадает.
             Tap(KeyMask);
             if (SetForegroundWindow(h) && await WaitForeground(h, gen, sw, 80)) { Log.Write("switch: foreground after nudge"); return; }
-            if (gen != Volatile.Read(ref _activations)) return;
+            if (gen != Volatile.Read(ref _activations) || UserMoved(fg0, h)) return;
             keybd_event(KeyAlt, 0, 0, UIntPtr.Zero);
             Tap(KeyMask);
             keybd_event(KeyAlt, 0, KeyUp, UIntPtr.Zero);
@@ -142,6 +143,16 @@ internal static class WindowList
             Log.Write(ok ? "switch: foreground after masked Alt" : "switch: foreground denied");
         }
         catch (Exception ex) { Log.Write($"switch: settle failed: {ex.GetType().Name}"); }
+    }
+
+    /// <summary>
+    /// Пользователь сам сменил окно за время ожидания (кликнул/переключил): тогда передним стало не прежнее и не нужное нам окно — толчок мог бы
+    /// совпасть с его вводом (Alt+буква — меню), поэтому не толкаем. Пустое переднее окно (миг смены) — не в счёт.
+    /// </summary>
+    private static bool UserMoved(IntPtr fg0, IntPtr h)
+    {
+        var f = GetForegroundWindow();
+        return f != IntPtr.Zero && f != fg0 && f != h;
     }
 
     /// <summary>Общий бюджет ожидания переднего окна на одно переключение, мс.</summary>
