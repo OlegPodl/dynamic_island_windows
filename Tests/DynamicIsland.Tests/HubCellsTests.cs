@@ -199,6 +199,11 @@ public class HubCellsTests
         Assert.Contains("_tileLayout.LooksEmptyToolCells(IsTileHidden)", c);
         Assert.Contains("at != held && IsTileHidden(at) && _tileLayout.Swap(held, at)", c);
         Assert.DoesNotContain("if (cells[i] != null) continue;", c);
+        // пунктир пустого места такой же заметный, как у плиток, независимо от удержанной плитки
+        var slot = c[c.IndexOf("private void AddEmptySlot")..];
+        Assert.Contains("Color.FromArgb(190, c.R, c.G, c.B)", slot);
+        Assert.Contains("new DoubleCollection { 4, 3 }", slot);
+        Assert.DoesNotContain("(byte)110", c);
     }
 
     private static string Here([System.Runtime.CompilerServices.CallerFilePath] string p = "") => p;

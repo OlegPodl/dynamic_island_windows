@@ -277,13 +277,18 @@ public partial class IslandWindow
         }
     }
 
+    /// <summary>
+    /// Пустое место — такой же заметный пунктир, как у плиток (раньше без удержанной плитки он был бледнее и терялся на тёмном фоне:
+    /// «не обводится»); с удержанной плиткой плюс лёгкая заливка — «сюда можно».
+    /// </summary>
     private void AddEmptySlot(Rect r, Color c)
     {
         var slot = new Rectangle
         {
             Width = r.Width, Height = r.Height, RadiusX = 14, RadiusY = 14, StrokeThickness = 1.5,
-            Stroke = new SolidColorBrush(Color.FromArgb(_heldTile != null ? (byte)200 : (byte)110, c.R, c.G, c.B)),
-            StrokeDashArray = new DoubleCollection { 2, 4 },
+            Stroke = new SolidColorBrush(Color.FromArgb(190, c.R, c.G, c.B)),
+            StrokeDashArray = new DoubleCollection { 4, 3 },
+            Fill = new SolidColorBrush(Color.FromArgb((byte)(_heldTile != null ? 26 : 10), c.R, c.G, c.B)),
         };
         Canvas.SetLeft(slot, r.X);
         Canvas.SetTop(slot, r.Y);
