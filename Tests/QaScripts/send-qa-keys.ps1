@@ -41,7 +41,7 @@ try {
         'WinTap' { Send-Key 0x5B $false; $down += 0x5B; Start-Sleep -Milliseconds $HoldMs; Send-Key 0x5B $true; $down = @() }
         'AltTab' {
             Send-Key 0xA4 $false; $down += 0xA4; Start-Sleep -Milliseconds $HoldMs
-            for ($n = 0; $n -lt $Tabs; $n++) { Send-Key 0x09 $false; Start-Sleep -Milliseconds 40; Send-Key 0x09 $true; Start-Sleep -Milliseconds $HoldMs }
+            for ($n = 0; $n -lt $Tabs; $n++) { Send-Key 0x09 $false; $down += 0x09; Start-Sleep -Milliseconds 40; Send-Key 0x09 $true; $down = @($down | Where-Object { $_ -ne 0x09 }); Start-Sleep -Milliseconds $HoldMs }
             Send-Key 0xA4 $true; $down = @()
         }
     }
