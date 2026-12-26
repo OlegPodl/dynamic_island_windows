@@ -107,19 +107,28 @@ internal static class WindowList
         if (IsIconic(h)) ShowWindowAsync(h, SwRestore);
         if (SetForegroundWindow(h) && GetForegroundWindow() == h) return true;
         // Вывод окна вперёд разрешён только процессу, получившему последний ввод. Когда клавиши ловит помощник (TV-148), право идёт ему,
-        // и без «толчка» окно не выходит вперёд — его кнопка на панели лишь мигает. Нажатие ничем не занятой клавиши снимает блокировку.
-        foreach (var vk in NudgeKeys)
-        {
-            keybd_event(vk, 0, 0, UIntPtr.Zero);
-            keybd_event(vk, 0, KeyUp, UIntPtr.Zero);
-            if (SetForegroundWindow(h) && GetForegroundWindow() == h) return true;
-        }
-        return false;
+        // и без «толчка» окно не выходит вперёд — его кнопка на панели лишь мигает. Сначала толчок неназначенной клавишей (0xE8), затем,
+        // если не хватило, Alt, но ТОЛЬКО под «маской»: одиночный Alt включает меню окна, и первый напечатанный символ пропадает.
+        Tap(KeyMask);
+        if (SetForegroundWindow(h) && GetForegroundWindow() == h) { Log.Write("switch: foreground after nudge"); return true; }
+        keybd_event(KeyAlt, 0, 0, UIntPtr.Zero);
+        Tap(KeyMask);
+        keybd_event(KeyAlt, 0, KeyUp, UIntPtr.Zero);
+        var ok = SetForegroundWindow(h) && GetForegroundWindow() == h;
+        Log.Write(ok ? "switch: foreground after masked Alt" : "switch: foreground denied");
+        return ok;
+    }
+
+    private static void Tap(byte vk)
+    {
+        keybd_event(vk, 0, 0, UIntPtr.Zero);
+        keybd_event(vk, 0, KeyUp, UIntPtr.Zero);
     }
 
     private const uint KeyUp = 0x0002;
-    // 0xE8 — не назначенная клавиша (та же «маска», что гасит Пуск): меню окна не подсвечивается; Alt — запасной, как в Native.ActivateWindow
-    private static readonly byte[] NudgeKeys = { (byte)KeyIntercept.VkMask, 0x12 };
+    private const byte KeyAlt = 0x12;
+    // 0xE8 — не назначенная клавиша (та же «маска», что гасит Пуск): меню окна не подсвечивается
+    private static readonly byte KeyMask = (byte)KeyIntercept.VkMask;
 
     /// <summary>Просит окно закрыться (WM_CLOSE, как крестик): программа сама решит, спросить ли про несохранённое.</summary>
     public static bool Close(SwitchWindow w)

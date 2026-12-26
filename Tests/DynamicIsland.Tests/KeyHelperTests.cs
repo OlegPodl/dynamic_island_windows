@@ -141,9 +141,23 @@ public class KeyHelperWiringTests
     {
         var w = Src("Interop/WindowList.cs");
         Assert.Contains("if (SetForegroundWindow(h) && GetForegroundWindow() == h) return true;", w);
-        Assert.Contains("keybd_event(vk, 0, 0, UIntPtr.Zero);", w);
+        Assert.Contains("Tap(KeyMask);\n        if (SetForegroundWindow(h) && GetForegroundWindow() == h) { Log.Write(\"switch: foreground after nudge\"); return true; }", w.Replace("\r\n", "\n")); // сначала толчок 0xE8 и проверка
         Assert.Contains("keybd_event(vk, 0, KeyUp, UIntPtr.Zero);", w);
-        Assert.Contains("{ (byte)KeyIntercept.VkMask, 0x12 }", w);
+        Assert.Contains("private static readonly byte KeyMask = (byte)KeyIntercept.VkMask;", w);
+    }
+
+    [Fact]
+    public void Pill_Activation_Never_Taps_Alt_Alone()
+    {
+        // живой тест владельца: одиночный Alt включал меню окна — первый напечатанный после Alt+Tab символ пропадал.
+        // Alt допустим только внутри «маски» (Alt вниз → 0xE8 вниз/вверх → Alt вверх).
+        var w = Src("Interop/WindowList.cs");
+        int down = w.IndexOf("keybd_event(KeyAlt, 0, 0, UIntPtr.Zero);", StringComparison.Ordinal);
+        int mask = w.IndexOf("Tap(KeyMask);", down, StringComparison.Ordinal);
+        int up = w.IndexOf("keybd_event(KeyAlt, 0, KeyUp, UIntPtr.Zero);", StringComparison.Ordinal);
+        Assert.True(down > 0 && mask > down && up > mask);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(w, "keybd_event\\(KeyAlt,").Count - 1); // ровно две строки с Alt (вниз и вверх)
+        Assert.DoesNotContain("0x12 }", w);
     }
 
     [Fact]
