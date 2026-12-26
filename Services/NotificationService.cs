@@ -258,11 +258,13 @@ public sealed class NotificationService : IDisposable
         _polling = true;
         try
         {
+            var startedUtc = DateTime.UtcNow;
             var list = await listener.GetNotificationsAsync(NotificationKinds.Toast);
             int oldCount = Count;
             SetCount(list.Count);
 
             var current = new HashSet<uint>(list.Select(n => n.Id));
+            try { History?.Retain(current, startedUtc); } catch (Exception ex) { Log.Write("history retain failed: " + ex.GetType().Name); }
             List<UserNotification> fresh;
             lock (_lock)
             {
@@ -328,7 +330,7 @@ public sealed class NotificationService : IDisposable
         var entry = await ToEntryAsync(n);
         Log.Write(NotificationPolicy.SeenLine(n.Id, entry.AppName, entry.AppId));
         try { Otp?.Consider(entry.AppName, entry.Title, entry.Body); } catch (Exception ex) { Log.Write("otp failed: " + ex.GetType().Name); }
-        try { History?.Add(entry.AppName, entry.Title, entry.Body); } catch (Exception ex) { Log.Write("history failed: " + ex.GetType().Name); }
+        try { History?.Add(entry.AppName, entry.Title, entry.Body, n.Id); } catch (Exception ex) { Log.Write("history failed: " + ex.GetType().Name); }
 
         _queue.Enqueue(new IslandItem
         {

@@ -70,6 +70,28 @@ public class NotificationHistoryTests
         Assert.Equal(0, h.Count);
     }
 
+    [Fact]
+    public void Retain_DropsRecordsGoneFromCenter_KeepsOthers()
+    {
+        var t = new DateTime(2026, 12, 27, 12, 0, 0, DateTimeKind.Utc);
+        var h = new NotificationHistory(() => t); int n = 0;
+        h.Add("TG", "read", "b", 1); h.Add("TG", "unread", "b", 2); h.Add("X", "noid", "b");
+        h.Changed += () => n++;
+        h.Retain(new System.Collections.Generic.HashSet<uint> { 2 }, t.AddSeconds(1));
+        Assert.Equal(new[] { "noid", "unread" }, h.Snapshot().Select(r => r.Title).ToArray());
+        Assert.Equal(1, n);
+    }
+
+    [Fact]
+    public void Retain_KeepsRecordsNewerThanPollStart()
+    {
+        var t = new DateTime(2026, 12, 27, 12, 0, 0, DateTimeKind.Utc);
+        var h = new NotificationHistory(() => t);
+        h.Add("TG", "fresh", "b", 5);
+        h.Retain(new System.Collections.Generic.HashSet<uint>(), t); // запись пришла не раньше начала сверки
+        Assert.Equal(1, h.Count);
+    }
+
     [Theory]
     [InlineData(0, "сейчас")]
     [InlineData(59, "сейчас")]

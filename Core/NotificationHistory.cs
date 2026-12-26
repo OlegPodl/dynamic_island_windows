@@ -5,7 +5,7 @@ using System.Linq;
 namespace DynamicIsland.Core;
 
 /// <summary>Одна запись списка «Уведомления» в хабе. Тексты уже очищены, код подтверждения замаскирован.</summary>
-public sealed record NotificationRecord(string AppName, string Title, string Body, DateTime AtUtc);
+public sealed record NotificationRecord(string AppName, string Title, string Body, DateTime AtUtc, uint? Id = null);
 
 /// <summary>
 /// Последние уведомления для хаба. Только память процесса: на диск и в журнал не пишется, при выходе исчезает.
@@ -26,13 +26,13 @@ public sealed class NotificationHistory
     /// <summary>Вызывается с любого потока, чужие строки очищаются здесь.</summary>
     public event Action? Changed;
 
-    public void Add(string? appName, string? title, string? body)
+    public void Add(string? appName, string? title, string? body, uint? id = null)
     {
         var t = SafeText.Clean(title, MaxTitle);
         var b = SafeText.Clean(body, MaxBody);
         if (t.Length == 0 && b.Length == 0) return;
         if (OtpCode.Find(t, b) != null) { t = MaskDigits(t); b = MaskDigits(b); }
-        var rec = new NotificationRecord(SafeText.Clean(appName, SafeText.MaxAppName), t, b, _now());
+        var rec = new NotificationRecord(SafeText.Clean(appName, SafeText.MaxAppName), t, b, _now(), id);
         lock (_lock)
         {
             _items.AddFirst(rec);
@@ -45,6 +45,27 @@ public sealed class NotificationHistory
     public IReadOnlyList<NotificationRecord> Snapshot()
     {
         lock (_lock) return _items.ToList();
+    }
+
+    /// <summary>
+    /// Убирает записи, которых уже нет в центре уведомлений Windows (прочитали в самом приложении, смахнули).
+    /// Записи без Id и записи новее <paramref name="sinceUtc"/> (пришли во время сверки) не трогает.
+    /// </summary>
+    public void Retain(ISet<uint> currentIds, DateTime sinceUtc)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            var node = _items.First;
+            while (node != null)
+            {
+                var next = node.Next;
+                var r = node.Value;
+                if (r.Id is uint id && r.AtUtc < sinceUtc && !currentIds.Contains(id)) { _items.Remove(node); changed = true; }
+                node = next;
+            }
+        }
+        if (changed) Changed?.Invoke();
     }
 
     public int Count { get { lock (_lock) return _items.Count; } }
