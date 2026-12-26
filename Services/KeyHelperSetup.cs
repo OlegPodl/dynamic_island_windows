@@ -45,12 +45,12 @@ public static class KeyHelperSetup
     {
         var src = SourcePath();
         if (src == null) return Task.FromResult(SetupResult.NoHelperFile);
-        return RunElevatedAsync("install", src);
+        return RunElevatedAsync("install");
     }
 
-    public static Task<SetupResult> UninstallAsync() => RunElevatedAsync("uninstall", null);
+    public static Task<SetupResult> UninstallAsync() => RunElevatedAsync("uninstall");
 
-    private static Task<SetupResult> RunElevatedAsync(string mode, string? src) => Task.Run(() =>
+    private static Task<SetupResult> RunElevatedAsync(string mode) => Task.Run(() =>
     {
         try
         {
@@ -58,7 +58,6 @@ public static class KeyHelperSetup
             if (sid == null || Environment.ProcessPath is not { } self) return SetupResult.Failed;
             var psi = new ProcessStartInfo(self) { Verb = "runas", UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden };
             foreach (var a in new[] { "helper-setup", mode, "--sid", sid }) psi.ArgumentList.Add(a);
-            if (src != null) { psi.ArgumentList.Add("--src"); psi.ArgumentList.Add(src); }
             using var p = Process.Start(psi);
             if (p == null) return SetupResult.Failed;
             if (!p.WaitForExit(60000)) return SetupResult.Failed;
@@ -76,27 +75,33 @@ public static class KeyHelperSetup
 
     // ---- повышенный запуск (работает от имени администратора, живёт секунды) ----
 
-    /// <summary>Точка входа повышенного запуска. Принимает только точную форму аргументов; код завершения — <see cref="SetupExit"/>.</summary>
+    /// <summary>
+    /// Точка входа повышенного запуска. Принимает только точную форму аргументов; код завершения — <see cref="SetupExit"/>.
+    /// Журнал здесь НЕ используется вообще: он пишет в пользовательскую папку, а запись/переименование от имени администратора в папке, куда может писать
+    /// обычный процесс, — путь к подмене файлов (junction/symlink). Результат — только код выхода.
+    /// </summary>
     public static int RunWorker(string[] args)
     {
-        if (!KeyHelperSetupRules.TryParseArgs(args, out var mode, out var sid, out var src)) return SetupExit.BadArgs;
+        if (!KeyHelperSetupRules.TryParseArgs(args, out var mode, out var sid)) return SetupExit.BadArgs;
         try
         {
             // установку согласовал пользователь с этой учётной записью; другой администратор в окне UAC — отказ (иначе помощник запустился бы не от неё)
             if (WindowsIdentity.GetCurrent().User?.Value != sid) return SetupExit.DifferentAccount;
-            return mode == SetupMode.Install ? Install(sid, src!) : Uninstall();
+            return mode == SetupMode.Install ? Install(sid) : Uninstall();
         }
-        catch (Exception ex) { Log.Write("helper setup worker failed: " + ex.GetType().Name); return SetupExit.TaskFailed; }
+        catch { return SetupExit.TaskFailed; }
     }
 
-    private static int Install(string sid, string src)
+    private static int Install(string sid)
     {
-        if (!File.Exists(src) || new FileInfo(src).Length is 0 or > 30_000_000) return SetupExit.NoSource;
+        // файл помощника — из папки самого повышенного процесса (то же место, которое пользователь подтвердил в UAC), не из аргумента
+        var src = SourcePath();
+        if (src == null || new FileInfo(src).Length is 0 or > 30_000_000) return SetupExit.NoSource;
         var dir = KeyHelperSetupRules.InstallDir(ProgramFiles);
         var dest = KeyHelperSetupRules.InstallPath(ProgramFiles);
         StopHelper(dest);
         Directory.CreateDirectory(dir);
-        if (!KeyHelperSetupRules.IsFolderProtected(ReadAces(dir))) return SetupExit.FolderNotProtected;
+        if (!IsProtected(dir)) return SetupExit.FolderNotProtected;
         try
         {
             var tmp = dest + ".new";
@@ -105,7 +110,7 @@ public static class KeyHelperSetup
         }
         catch { return SetupExit.CopyFailed; }
         // файл должен остаться защищённым и после копирования (унаследованные права папки)
-        if (!KeyHelperSetupRules.IsFolderProtected(ReadAces(dest))) { TryDelete(dest); return SetupExit.FolderNotProtected; }
+        if (!IsProtected(dest)) { TryDelete(dest); return SetupExit.FolderNotProtected; }
 
         // XML кладём в защищённую папку, а не в %TEMP%: иначе между записью и чтением его мог бы подменить обычный процесс
         var xml = Path.Combine(dir, "task.xml");
@@ -128,6 +133,27 @@ public static class KeyHelperSetup
         TryDelete(dest);
         try { var dir = KeyHelperSetupRules.InstallDir(ProgramFiles); if (Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir); } catch { }
         return File.Exists(dest) ? SetupExit.TaskFailed : SetupExit.Ok;
+    }
+
+    /// <summary>Права и владелец защищены: писать — только SYSTEM/Администраторы/TrustedInstaller, владелец из них же. Чужой владелец один раз пробуем заменить на Администраторов.</summary>
+    private static bool IsProtected(string path)
+    {
+        if (!KeyHelperSetupRules.IsFolderProtected(ReadAces(path))) return false;
+        if (KeyHelperSetupRules.IsOwnerTrusted(OwnerOf(path))) return true;
+        try
+        {
+            var admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+            if (Directory.Exists(path)) { var d = new DirectoryInfo(path); var sec = d.GetAccessControl(); sec.SetOwner(admins); d.SetAccessControl(sec); }
+            else { var f = new FileInfo(path); var sec = f.GetAccessControl(); sec.SetOwner(admins); f.SetAccessControl(sec); }
+        }
+        catch { return false; }
+        return KeyHelperSetupRules.IsOwnerTrusted(OwnerOf(path)) && KeyHelperSetupRules.IsFolderProtected(ReadAces(path));
+    }
+
+    private static string? OwnerOf(string path)
+    {
+        FileSystemSecurity sec = Directory.Exists(path) ? new DirectoryInfo(path).GetAccessControl() : new FileInfo(path).GetAccessControl();
+        return sec.GetOwner(typeof(SecurityIdentifier))?.Value;
     }
 
     private static IEnumerable<KeyHelperSetupRules.Ace> ReadAces(string path)

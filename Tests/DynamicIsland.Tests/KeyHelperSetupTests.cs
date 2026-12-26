@@ -47,33 +47,28 @@ public class KeyHelperSetupRulesTests
     }
 
     [Theory]
-    [InlineData("install", true, "--src", true)]
-    [InlineData("uninstall", true, null, true)]
-    [InlineData("install", true, null, false)]           // install без --src
-    [InlineData("uninstall", true, "--src", false)]      // у uninstall источника нет
-    [InlineData("reinstall", true, null, false)]
-    [InlineData("install", false, "--src", false)]       // SID без формата SID
-    public void TryParseArgs(string mode, bool goodSid, string? srcFlag, bool expected)
+    [InlineData("install", true, true)]
+    [InlineData("uninstall", true, true)]
+    [InlineData("INSTALL", true, true)]
+    [InlineData("reinstall", true, false)]
+    [InlineData("install", false, false)]       // SID без формата SID
+    public void TryParseArgs(string mode, bool goodSid, bool expected)
     {
-        var list = new System.Collections.Generic.List<string> { "helper-setup", mode, "--sid", goodSid ? Sid : @"S-1\..\x" };
-        if (srcFlag != null) { list.Add(srcFlag); list.Add(@"C:\build\" + KeyHelperProtocol.HelperExeName); }
-        Assert.Equal(expected, KeyHelperSetupRules.TryParseArgs(list.ToArray(), out var m, out var sid, out var src));
+        var args = new[] { "helper-setup", mode, "--sid", goodSid ? Sid : @"S-1\..\x" };
+        Assert.Equal(expected, KeyHelperSetupRules.TryParseArgs(args, out var m, out var sid));
         if (expected) { Assert.NotEqual(SetupMode.None, m); Assert.Equal(Sid, sid); }
         else Assert.Equal(SetupMode.None, m);
     }
 
-    [Theory]
-    [InlineData(@"C:\evil.exe")]                      // не файл помощника
-    [InlineData(@"relative\" + KeyHelperProtocol.HelperExeName)]
-    public void TryParseArgs_RejectsWrongSource(string src) =>
-        Assert.False(KeyHelperSetupRules.TryParseArgs(new[] { "helper-setup", "install", "--sid", Sid, "--src", src }, out _, out _, out _));
-
     [Fact]
-    public void TryParseArgs_RejectsExtraArguments()
+    public void TryParseArgs_RejectsSourcePathAndExtraArguments()
     {
-        Assert.False(KeyHelperSetupRules.TryParseArgs(new[] { "helper-setup", "uninstall", "--sid", Sid, "--src", Exe }, out _, out _, out _));
-        Assert.False(KeyHelperSetupRules.TryParseArgs(new[] { "helper-setup", "install", "--sid", Sid, "--src", Exe, "--x" }, out _, out _, out _));
-        Assert.False(KeyHelperSetupRules.TryParseArgs(new[] { "claude-hook", "install", "--sid", Sid }, out _, out _, out _));
+        // источника-пути в аргументах нет вовсе (F6: подмена между проверкой и копированием)
+        Assert.False(KeyHelperSetupRules.TryParseArgs(new[] { "helper-setup", "install", "--sid", Sid, "--src", Exe }, out _, out _));
+        Assert.False(KeyHelperSetupRules.TryParseArgs(new[] { "helper-setup", "uninstall", "--sid", Sid, "--x" }, out _, out _));
+        Assert.False(KeyHelperSetupRules.TryParseArgs(new[] { "claude-hook", "install", "--sid", Sid }, out _, out _));
+        Assert.False(KeyHelperSetupRules.TryParseArgs(new[] { "helper-setup", "install", "--sid" }, out _, out _));
+        Assert.False(KeyHelperSetupRules.TryParseArgs(new[] { "helper-setup", "install", "-sid", Sid }, out _, out _));
     }
 
     private const int Full = 0x1F01FF, Read = 0x120089, Modify = 0x1301BF, Append = 0x4;
@@ -102,6 +97,30 @@ public class KeyHelperSetupRulesTests
     public void FolderProtected_OthersWriting_Fails(string sid, int rights, bool expected) =>
         Assert.Equal(expected, KeyHelperSetupRules.IsFolderProtected(new[] { new KeyHelperSetupRules.Ace(sid, true, rights) }));
 
+    [Theory]
+    [InlineData(0x10000000)]   // GENERIC_ALL в наследуемом ACE
+    [InlineData(0x40000000)]   // GENERIC_WRITE
+    [InlineData(0x02000000)]   // MAXIMUM_ALLOWED
+    public void FolderProtected_GenericRightsForUsers_AreWriteAccess(int rights) =>
+        Assert.False(KeyHelperSetupRules.IsFolderProtected(new[] { new KeyHelperSetupRules.Ace("S-1-5-32-545", true, rights, true) }));
+
+    [Theory]
+    [InlineData("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464", true)]   // настоящий TrustedInstaller
+    [InlineData("S-1-5-80-123456789-1-2-3-4", false)]                                      // любой другой сервис
+    [InlineData("S-1-5-80-0", false)]
+    public void FolderProtected_OnlyRealTrustedInstaller(string sid, bool expected) =>
+        Assert.Equal(expected, KeyHelperSetupRules.IsFolderProtected(new[] { new KeyHelperSetupRules.Ace(sid, true, Full) }));
+
+    [Theory]
+    [InlineData("S-1-5-18", true)]
+    [InlineData("S-1-5-32-544", true)]
+    [InlineData("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464", true)]
+    [InlineData("S-1-5-21-1-2-3-1001", false)]   // обычный пользователь-владелец неявно может менять права
+    [InlineData("S-1-5-32-545", false)]
+    [InlineData("S-1-5-80-1-2-3-4-5", false)]
+    [InlineData(null, false)]
+    public void OwnerTrusted(string? sid, bool expected) => Assert.Equal(expected, KeyHelperSetupRules.IsOwnerTrusted(sid));
+
     [Fact]
     public void FolderProtected_InheritOnlyWriteStillCounts_AndDenyIsIgnored()
     {
@@ -127,11 +146,24 @@ public class KeyHelperSetupWiringTests
         Assert.Contains("Path.Combine(dir, \"task.xml\")", s);                       // XML — в защищённой папке (иначе подмена между записью и чтением)
         Assert.Contains("Path.Combine(Environment.SystemDirectory, \"schtasks.exe\")", s); // системный schtasks, не из PATH
         Assert.Contains("if (WindowsIdentity.GetCurrent().User?.Value != sid) return SetupExit.DifferentAccount;", s);
-        Assert.Contains("if (!KeyHelperSetupRules.IsFolderProtected(ReadAces(dir))) return SetupExit.FolderNotProtected;", s);
-        Assert.Contains("if (!KeyHelperSetupRules.IsFolderProtected(ReadAces(dest))) { TryDelete(dest); return SetupExit.FolderNotProtected; }", s);
-        Assert.Contains("KeyHelperLocator.SamePath(p.MainModule?.FileName, exePath)", s); // чужие процессы с тем же именем не трогаем
+                Assert.Contains("KeyHelperLocator.SamePath(p.MainModule?.FileName, exePath)", s); // чужие процессы с тем же именем не трогаем
         Assert.Contains("Verb = \"runas\"", s);                                         // согласие в UAC
         Assert.Contains("ex.NativeErrorCode == 1223", s);                               // отказ в UAC — не ошибка
+    }
+
+    [Fact]
+    public void Worker_Does_Not_Log_And_Takes_Helper_From_Its_Own_Folder()
+    {
+        var s = Src("Services/KeyHelperSetup.cs");
+        var worker = s.Substring(s.IndexOf("public static int RunWorker", StringComparison.Ordinal)); // всё, что выполняется повышенным
+        Assert.DoesNotContain("Log.", worker);           // F4: журнал пользовательской папки от администратора — путь к подмене файлов
+        Assert.DoesNotContain("--src", s);                // F6: источник — не аргумент
+        Assert.Contains("var src = SourcePath();", worker);
+        Assert.Contains("private static bool IsProtected(string path)", worker);
+        Assert.Contains("if (!IsProtected(dir)) return SetupExit.FolderNotProtected;", worker);
+        Assert.Contains("if (!IsProtected(dest)) { TryDelete(dest); return SetupExit.FolderNotProtected; }", worker);
+        Assert.Contains("if (KeyHelperSetupRules.IsOwnerTrusted(OwnerOf(path))) return true;", worker); // F5: владелец проверяется
+        Assert.Contains("return KeyHelperSetupRules.IsOwnerTrusted(OwnerOf(path)) && KeyHelperSetupRules.IsFolderProtected(ReadAces(path));", worker); // и после смены владельца
     }
 
     [Fact]
@@ -139,7 +171,7 @@ public class KeyHelperSetupWiringTests
     {
         var p = Src("Program.cs");
         Assert.Contains("case \"helper-setup\":\n                    return KeyHelperSetup.RunWorker(args);", p);
-        Assert.Contains("TryParseArgs(args, out var mode, out var sid, out var src)", Src("Services/KeyHelperSetup.cs"));
+        Assert.Contains("TryParseArgs(args, out var mode, out var sid)", Src("Services/KeyHelperSetup.cs"));
     }
 
     [Fact]
