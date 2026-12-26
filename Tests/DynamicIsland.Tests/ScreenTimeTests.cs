@@ -119,6 +119,19 @@ public class ScreenTimeTests
 
 
     [Fact]
+    public void Cap_Is_Reset_By_Checkpoint_And_Not_Moved_By_Second_Sample()
+    {
+        var t = New(out var log);
+        t.Foreground("A", T0, TimeSpan.Zero, false, false);
+        Assert.False(t.Sample(T0.AddMinutes(6), TimeSpan.FromMinutes(6), false));   // кеп на 5-й минуте
+        Assert.False(t.Sample(T0.AddMinutes(20), TimeSpan.FromMinutes(1), false));  // повторная проверка кеп не двигает
+        t.Checkpoint(T0.AddMinutes(21), TimeSpan.FromMinutes(21), false);
+        Assert.Equal(300, Sec(log, "A", T0));
+        t.Foreground("B", T0.AddMinutes(23), TimeSpan.FromSeconds(1), false, false); // новый отрезок без кепа
+        Assert.Equal(300 + 120, Sec(log, "A", T0));
+    }
+
+    [Fact]
     public void Midnight_Splits_Between_Days()
     {
         var t = New(out var log);
