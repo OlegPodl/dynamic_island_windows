@@ -131,3 +131,14 @@ public sealed class KeyIntercept
         return open ? InterceptAction.SwitcherCancel : InterceptAction.None;
     }
 }
+
+/// <summary>Когда перехват работает: чистые правила (проверяются тестами), чтобы хук не мешал в играх и скрытой пилюле.</summary>
+public static class KeyInterceptPolicy
+{
+    /// <summary>Хук вообще нужен: включён выключатель, пилюля показана, нет игровой сессии TV-111. Полноэкранное окно хук снимает сам (поток хука).</summary>
+    public static bool WantHook(bool enabled, bool pillHidden, bool gameSession) => enabled && !pillHidden && !gameSession;
+
+    /// <summary>Открывать наше окно по Win/Alt+Tab можно, только если спереди не полноэкранное окно (игра): там действуют обычные Win и Alt+Tab.</summary>
+    public static bool AllowAction(InterceptAction a, bool fullscreenForeground) =>
+        !(fullscreenForeground && a is InterceptAction.OpenStart or InterceptAction.OpenSwitcher);
+}

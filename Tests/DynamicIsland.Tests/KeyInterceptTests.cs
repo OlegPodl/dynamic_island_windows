@@ -223,6 +223,28 @@ public class KeyInterceptTests
     }
 }
 
+public class KeyInterceptPolicyTests
+{
+    [Theory]
+    [InlineData(true, false, false, true)]
+    [InlineData(false, false, false, false)]   // выключатель
+    [InlineData(true, true, false, false)]     // пилюля скрыта
+    [InlineData(true, false, true, false)]     // игровая сессия
+    public void WantHook(bool enabled, bool hidden, bool game, bool expected) =>
+        Assert.Equal(expected, KeyInterceptPolicy.WantHook(enabled, hidden, game));
+
+    [Theory]
+    [InlineData(InterceptAction.OpenStart, false, true)]
+    [InlineData(InterceptAction.OpenSwitcher, false, true)]
+    [InlineData(InterceptAction.OpenStart, true, false)]       // игра спереди: обычный Win
+    [InlineData(InterceptAction.OpenSwitcher, true, false)]    // игра спереди: обычный Alt+Tab
+    [InlineData(InterceptAction.None, true, true)]
+    [InlineData(InterceptAction.SwitcherCommit, true, true)]   // закрытие уже открытого не блокируем
+    [InlineData(InterceptAction.SwitcherCancel, true, true)]
+    public void AllowAction(InterceptAction a, bool fs, bool expected) =>
+        Assert.Equal(expected, KeyInterceptPolicy.AllowAction(a, fs));
+}
+
 public class KeyInterceptWiringTests
 {
     private static string Src(string rel, [CallerFilePath] string here = "") => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", rel)));
@@ -261,7 +283,9 @@ public class KeyInterceptWiringTests
         Assert.DoesNotContain("new Timer", svc);
         Assert.DoesNotContain("DispatcherTimer", svc);
         Assert.Contains("new Thread(", svc);
-        Assert.Contains("UnhookWindowsHookEx(hook)", svc);
+        Assert.Contains("UnhookWindowsHookEx(_kb)", svc);
+        Assert.Contains("KeyInterceptPolicy.AllowAction(r.Action, IsFullscreenSafe())", svc); // в игре — обычные Win/Alt+Tab
+        Assert.Contains("private void Reevaluate()", svc); // на смене переднего окна хук снимается/ставится
         // в колбэке нет блокирующих вызовов в UI-поток
         Assert.DoesNotContain("Dispatcher.Invoke(", svc);
         Assert.DoesNotContain(".Wait(", svc.Replace("ready.Wait(2000)", ""));
@@ -280,7 +304,8 @@ public class KeyInterceptWiringTests
     {
         var app = Src("App.xaml.cs");
         Assert.Contains("WireIntercept();", app);
-        Assert.Contains("Settings.InterceptWinTabEnabled && _island != null && !_island.IsHiddenForIntercept && !Session.Active", app);
+        Assert.Contains("KeyInterceptPolicy.WantHook(Settings.InterceptWinTabEnabled, _island == null || _island.IsHiddenForIntercept, Session.Active)", app);
+        Assert.Contains("FullscreenState.Probe(pill, Settings.ShowOverBrowserFullscreen).Hide", app); // игры снимают хук независимо от «тишины в полноэкранном»
         Assert.Contains("_island.HiddenStateChanged += UpdateIntercept;", app);
         Assert.Contains("Intercept?.Dispose();", app);
         Assert.Contains("case InterceptAction.OpenStart: StartRequested?.Invoke();", app);
