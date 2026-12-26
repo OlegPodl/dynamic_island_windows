@@ -60,6 +60,17 @@ public static class MonitorView
     public static string HubCpuLine(int mhz) =>
         mhz <= 0 ? "ЦП …" : "ЦП " + (mhz / 1000.0).ToString("F1", Ru) + " ГГц";
 
+    /// <summary>
+    /// Конец дуги кольца-прогресса: от 12 часов по часовой, длина = процент (0..100, мусор прижимается).
+    /// Full — 100%: дугой окружность не нарисовать (начало = конец), рисуется целое кольцо; Empty — 0%, дуги нет.
+    /// </summary>
+    public static (double X, double Y, bool Large, bool Full, bool Empty) RingArc(double percent, double cx, double cy, double r)
+    {
+        double p = double.IsNaN(percent) ? 0 : Math.Clamp(percent, 0, 100);
+        double a = p / 100.0 * 2 * Math.PI;
+        return (cx + r * Math.Sin(a), cy - r * Math.Cos(a), p > 50, p >= 99.5, p < 0.5);
+    }
+
     /// <summary>«C: 332 ГБ св. из 465 ГБ».</summary>
     public static string Disk(string name, long free, long total) => $"{name} {Bytes(free)} св. из {Bytes(total)}";
 }

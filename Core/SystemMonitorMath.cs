@@ -27,6 +27,13 @@ internal sealed record SystemSnapshot(
 /// <summary>Чистая математика монитора: без обращений к системе, тестируется на числах.</summary>
 internal static class SystemMonitorMath
 {
+    /// <summary>Текущая частота, МГц = базовая × «% Processor Performance» / 100 (на турбо процент выше 100). Мусор → 0; потолок ×6 от базовой.</summary>
+    public static int CpuMhz(int baseMhz, double perfPercent)
+    {
+        if (baseMhz <= 0 || double.IsNaN(perfPercent) || perfPercent <= 0) return 0;
+        return (int)Math.Round(baseMhz * Math.Min(perfPercent, 600) / 100.0);
+    }
+
     public static double Percent(long part, long total) => total <= 0 ? 0 : Math.Clamp(100.0 * part / total, 0, 100);
 
     /// <summary>

@@ -26,6 +26,7 @@ internal sealed class SystemMonitorService : IDisposable
     private readonly object _gate = new();
     private readonly SystemLoad _load = new();
     private readonly GpuLoad _gpu = new();
+    private readonly CpuFrequency _freq = new();
     private readonly History _cpuHistory = new(HistoryPoints);
     private Timer? _timer;
     private long _startTicks;
@@ -70,6 +71,7 @@ internal sealed class SystemMonitorService : IDisposable
             _lastTopAt = 0; _lastNetAt = 0; _tick = 0;
             _load.Sample(); // первый замер CPU — только опорная точка
             if (_gpu.Open()) _gpu.Sample();
+            _freq.Open();
             _timer = new Timer(_ => Tick(), null, TickMs, TickMs);
         }
     }
@@ -79,7 +81,7 @@ internal sealed class SystemMonitorService : IDisposable
         Timer? t;
         lock (_gate) { t = _timer; _timer = null; _prevProc = new(); _topCpu = new(); _topMem = new(); }
         t?.Dispose();
-        lock (_gate) _gpu.Close();
+        lock (_gate) { _gpu.Close(); _freq.Close(); }
     }
 
     public void Dispose() => Stop();
@@ -110,7 +112,7 @@ internal sealed class SystemMonitorService : IDisposable
             if (_plan.Top && now - _lastTopAt >= TopIntervalMs) RefreshTop(now);
             _tick++;
             snap = new SystemSnapshot(cpu, gpu, _cpuHistory.ToArray(), TimeSpan.FromMilliseconds(now), threads, procs,
-                used, total, _disks, down, up, _topCpu, _topMem, SystemStats.CpuMhz());
+                used, total, _disks, down, up, _topCpu, _topMem, _freq.Sample());
         }
         try { Updated?.Invoke(snap); } catch { }
     }

@@ -19,8 +19,8 @@ internal static class SystemStats
         return GetPerformanceInfo(ref p, p.cb) ? ((int)p.ProcessCount, (int)p.ThreadCount) : (0, 0);
     }
 
-    /// <summary>Текущая частота процессора, МГц (среднее по ядрам); 0, если система не ответила. Один лёгкий вызов на тик.</summary>
-    public static int CpuMhz()
+    /// <summary>Базовая (номинальная) частота процессора, МГц: максимум MaxMhz по ядрам; 0, если система не ответила. Читается один раз при старте монитора.</summary>
+    public static int BaseMhz()
     {
         int n = Environment.ProcessorCount;
         int size = Marshal.SizeOf<PROCESSOR_POWER_INFORMATION>();
@@ -28,9 +28,9 @@ internal static class SystemStats
         try
         {
             if (CallNtPowerInformation(11, IntPtr.Zero, 0, buf, (uint)(size * n)) != 0) return 0;
-            long sum = 0;
-            for (int i = 0; i < n; i++) sum += Marshal.PtrToStructure<PROCESSOR_POWER_INFORMATION>(buf + i * size).CurrentMhz;
-            return (int)(sum / n);
+            uint max = 0;
+            for (int i = 0; i < n; i++) max = Math.Max(max, Marshal.PtrToStructure<PROCESSOR_POWER_INFORMATION>(buf + i * size).MaxMhz);
+            return (int)max;
         }
         catch { return 0; }
         finally { Marshal.FreeHGlobal(buf); }

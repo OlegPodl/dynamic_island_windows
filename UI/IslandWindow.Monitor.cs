@@ -48,6 +48,36 @@ public partial class IslandWindow
             catch (Exception ex) { Log.Write($"monitor apply failed: {ex.GetType().Name}"); }
         }));
 
+    private int _hubCpuRing = -1, _hubGpuRing = -1;
+
+    /// <summary>Дуга кольца 38×38 (радиус 16 при толщине 3,5): перерисовка только при смене целого процента.</summary>
+    private static void SetRing(System.Windows.Shapes.Path arc, double percent, ref int last)
+    {
+        int p = (int)Math.Round(double.IsNaN(percent) ? 0 : Math.Clamp(percent, 0, 100));
+        if (p == last) return;
+        last = p;
+        const double c = 19, r = 16;
+        var (ex, ey, large, full, empty) = MonitorView.RingArc(p, c, c, r);
+        if (empty) { arc.Data = Geometry.Empty; return; }
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            if (full)
+            {
+                ctx.BeginFigure(new Point(c, c - r), false, false);
+                ctx.ArcTo(new Point(c, c + r), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
+                ctx.ArcTo(new Point(c, c - r), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
+            }
+            else
+            {
+                ctx.BeginFigure(new Point(c, c - r), false, false);
+                ctx.ArcTo(new Point(ex, ey), new Size(r, r), 0, large, SweepDirection.Clockwise, true, false);
+            }
+        }
+        g.Freeze();
+        arc.Data = g;
+    }
+
     private void ApplyMonitor(SystemSnapshot s)
     {
         if (_currentLayer == HubLayer)
@@ -56,6 +86,8 @@ public partial class IslandWindow
             HubRamText.Text = MonitorView.HubRam(s.RamUsedBytes, s.RamTotalBytes);
             HubCpuSub.Text = MonitorView.HubCpuLine(s.CpuMhz);
             HubGpuText.Text = MonitorView.Percent(s.Gpu);
+            SetRing(HubCpuArc, s.Cpu, ref _hubCpuRing);
+            SetRing(HubGpuArc, s.Gpu, ref _hubGpuRing);
         }
         else if (_currentLayer == MonitorLayer)
         {
