@@ -292,7 +292,7 @@ public partial class App : Application
     private void WireScreenTime()
     {
         ScreenTime = new ScreenTimeService(
-            exe => _media?.Sessions.Any(m => m.IsPlaying && ScreenTimePlayers.Matches(exe, m.AppId)) ?? false,
+            exe => _media?.Sessions.ToArray().Any(m => m.IsPlaying && ScreenTimePlayers.Matches(exe, m.AppId)) ?? false,
             pid => Session.Active && Session.Pid == pid);
         Session.SessionStarted += (_, _) => ScreenTime.OnGameStarted();
         Session.SessionEnded += (name, played) => ScreenTime.OnGameEnded(name, played);

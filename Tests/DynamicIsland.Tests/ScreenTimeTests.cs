@@ -248,6 +248,8 @@ public class ScreenTimeWiringTests
         Assert.Contains("ScreenTime.SetEnabled(Settings.ScreenTimeEnabled);", app);
         Assert.Contains("ScreenTime?.Dispose();", app);
         Assert.Contains("ScreenTimePlayers.Matches(exe, m.AppId)", app);
+        Assert.Contains("Sessions.ToArray()", app); // снимок, не перебор живого списка
+        Assert.Contains("!force && _isPlayer(", Src("Services/ScreenTimeService.cs")); // на блокировке/сне SMTC не трогаем (поток SystemEvents)
     }
 
     [Fact]

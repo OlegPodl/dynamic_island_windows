@@ -176,7 +176,7 @@ public sealed class ScreenTimeService : IDisposable
     {
         var now = DateTime.Now;
         if (!force && (now - _lastSave < SaveEvery)) return;
-        if (_on) _tracker.Checkpoint(now, IdleTime.Get(), _isPlayer(_tracker.Current));
+        if (_on) _tracker.Checkpoint(now, IdleTime.Get(), !force && _isPlayer(_tracker.Current)); // force идёт с потока SystemEvents: SMTC не трогаем
         if (!_tracker.Dirty && !force) return;
         _log.Prune(now);
         Save();
