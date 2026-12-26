@@ -221,6 +221,196 @@ public class KeyInterceptTests
         Down(k, Win);
         Assert.Equal(InterceptAction.OpenStart, Up(k, Win).Action);
     }
+    private InterceptResult DownR(KeyIntercept k, int vk, Func<int, bool> isDown) { _t += 10; return k.OnKey(vk, true, false, _t, null, isDown); }
+
+    [Fact]
+    public void Lost_Win_Up_After_Win_L_Does_Not_Break_Alt_Tab()
+    {
+        var k = new KeyIntercept();
+        Down(k, Win); Down(k, 0x4C); // Win+L, Win-up потерян на экране блокировки
+        DownR(k, Alt, _ => false);
+        Assert.Equal(InterceptAction.OpenSwitcher, Down(k, Tab).Action);
+    }
+
+    [Fact]
+    public void Win_Autorepeat_Resync_Of_Stuck_Alt_Still_Closes_Switcher()
+    {
+        var k = new KeyIntercept();
+        Down(k, Alt); Down(k, Tab); // переключатель открыт
+        DownR(k, Win, vk => vk is Alt or Win);  // Win нажат при зажатом Alt — Alt по железу ещё держат
+        Assert.True(k.SwitcherOpen); // Alt-up потом теряется
+        var r = DownR(k, Win, vk => vk is Win);   // автоповтор Win; Alt по железу отпущен
+        Assert.Equal(InterceptAction.SwitcherCancel, r.Action);
+        Assert.False(k.SwitcherOpen);
+    }
+
+    [Fact]
+    public void Lost_Releases_After_Ctrl_Alt_Del_Do_Not_Break_Win_And_Alt_Tab()
+    {
+        var k = new KeyIntercept();
+        Down(k, Ctrl); Down(k, Alt); // Ctrl+Alt+Del, отпускания потеряны
+        DownR(k, Win, _ => false);
+        Assert.Equal(InterceptAction.OpenStart, Up(k, Win).Action);
+        Up(k, Alt); // всё отпущено по-настоящему
+        DownR(k, Alt, _ => false);
+        Assert.Equal(InterceptAction.OpenSwitcher, Down(k, Tab).Action);
+    }
+
+    [Fact]
+    public void Lost_Tab_Up_Does_Not_Swallow_Next_Plain_Tab_Release()
+    {
+        var k = new KeyIntercept();
+        Down(k, Alt); Assert.True(Down(k, Tab).Swallow); // Tab-up потерян
+        Up(k, Alt);
+        Assert.False(Down(k, Tab).Swallow);             // обычный Tab проходит
+        Assert.False(Up(k, Tab).Swallow);               // и его отпускание тоже
+    }
+
+    [Fact]
+    public void Lost_Esc_Up_Does_Not_Swallow_Next_Plain_Esc_Release()
+    {
+        var k = new KeyIntercept();
+        Down(k, Alt); Down(k, Tab); Assert.True(Down(k, Esc).Swallow); // Esc-up потерян
+        Up(k, Alt);
+        Assert.False(Down(k, Esc).Swallow);
+        Assert.False(Up(k, Esc).Swallow);
+    }
+
+    [Fact]
+    public void Resync_Does_Not_Touch_Key_Of_The_Event_Itself()
+    {
+        var k = new KeyIntercept();
+        Down(k, Alt); Down(k, Tab);
+        // автоповтор Alt-down при реально зажатом Alt: даже если GetAsyncKeyState соврёт «отпущен», переключатель не закрываем
+        Assert.Equal(InterceptAction.None, DownR(k, Alt, _ => false).Action);
+        Assert.True(k.SwitcherOpen);
+    }
+
+}
+
+public class KeyInterceptDefectsTests
+{
+    private const int Win = KeyIntercept.VkLWin, Alt = KeyIntercept.VkLMenu, Tab = KeyIntercept.VkTab, Shift = KeyIntercept.VkLShift;
+    private long _t;
+    private InterceptResult K(KeyIntercept k, int vk, bool down, bool? alt = null, int dt = 10) { _t += dt; return k.OnKey(vk, down, false, _t, alt); }
+
+    [Fact]
+    public void Double_Win_Second_Tap_Is_Also_Intercepted_With_Mask()
+    {
+        var k = new KeyIntercept();
+        K(k, Win, true); Assert.Equal(InterceptAction.OpenStart, K(k, Win, false).Action);
+        K(k, Win, true, null, 300);
+        var u = K(k, Win, false);
+        Assert.Equal(InterceptAction.OpenStart, u.Action); // второй Win закрывает наш Start (App переключает окно)
+        Assert.True(u.InjectMask);                        // и Windows не открывает свой «Пуск»
+        Assert.False(u.Swallow);
+    }
+
+    [Fact]
+    public void Tab_Many_Times_With_Own_Window_In_Front_Keeps_Stepping_And_Commit_Arrives()
+    {
+        var k = new KeyIntercept();
+        K(k, Alt, true);
+        Assert.Equal(InterceptAction.OpenSwitcher, K(k, Tab, true, true).Action);
+        K(k, Tab, false, true);
+        for (int i = 0; i < 6; i++)
+        {
+            var r = K(k, Tab, true, true);
+            Assert.True(r.Swallow); Assert.Equal(InterceptAction.SwitcherNext, r.Action);
+            Assert.True(K(k, Tab, false, true).Swallow);
+        }
+        K(k, Shift, true, true);
+        Assert.Equal(InterceptAction.SwitcherPrev, K(k, Tab, true, true).Action);
+        K(k, Tab, false, true); K(k, Shift, false, true);
+        Assert.Equal(InterceptAction.SwitcherCommit, K(k, Alt, false, false).Action);
+    }
+
+    [Fact]
+    public void Lost_Alt_Up_Is_Detected_By_Event_Flag_And_Switcher_Cancelled()
+    {
+        var k = new KeyIntercept();
+        K(k, Alt, true); K(k, Tab, true, true); K(k, Tab, false, true);
+        // Alt-up потерян: следующая клавиша приходит уже без флага Alt
+        var r = K(k, 0x41, true, false);
+        Assert.Equal(InterceptAction.SwitcherCancel, r.Action);
+        Assert.False(r.Swallow);
+        Assert.False(k.SwitcherOpen);
+        Assert.False(k.ModifierHeld);
+    }
+
+    [Fact]
+    public void Alt_Flag_Without_Our_State_Starts_Alt_Tab_When_Hook_Installed_Late()
+    {
+        var k = new KeyIntercept();
+        Assert.Equal(InterceptAction.OpenSwitcher, K(k, Tab, true, true).Action);
+    }
+
+    [Fact]
+    public void Plain_Tab_Without_Flag_Is_Not_Intercepted()
+    {
+        var k = new KeyIntercept();
+        Assert.Equal(InterceptResult.Pass, K(k, Tab, true, false));
+    }
+
+    [Fact]
+    public void Stuck_Win_Is_Forgotten_After_Silence()
+    {
+        var k = new KeyIntercept();
+        K(k, Win, true);                 // Win-up потерян
+        K(k, Win, true, null, KeyIntercept.StuckMs + 10); // новое нажатие через время — свежее
+        Assert.Equal(InterceptAction.OpenStart, K(k, Win, false).Action);
+    }
+
+    [Fact]
+    public void Win_Auto_Repeat_Within_Silence_Limit_Stays_A_Hold()
+    {
+        var k = new KeyIntercept();
+        K(k, Win, true);
+        for (int i = 0; i < 5; i++) K(k, Win, true, null, 30);
+        Assert.Equal(InterceptResult.Pass, K(k, Win, false));
+    }
+
+    [Fact]
+    public void ModifierHeld_Tracks_Win_And_Alt()
+    {
+        var k = new KeyIntercept();
+        Assert.False(k.ModifierHeld);
+        K(k, Win, true); Assert.True(k.ModifierHeld);
+        K(k, Win, false); Assert.False(k.ModifierHeld);
+        K(k, Alt, true); Assert.True(k.ModifierHeld);
+        K(k, Alt, false); Assert.False(k.ModifierHeld);
+    }
+}
+
+public class LockKeysRawInputTests
+{
+    [Fact]
+    public void Raw_Input_Is_Off_While_Hook_Feeds_And_Returns_After()
+    {
+        int reg = 0, unreg = 0;
+        var s = new DynamicIsland.Services.LockKeysService(System.Windows.Threading.Dispatcher.CurrentDispatcher, _ => { reg++; return true; }, () => unreg++);
+        s.SetEnabled(true);
+        Assert.Equal((1, 0), (reg, unreg));
+        s.SetHookFeeds(true);                    // хук встал: Raw Input снят, иначе хук молчит при своём окне спереди
+        Assert.Equal((1, 1), (reg, unreg));
+        s.SetHookFeeds(false);                   // хук снят: Raw Input вернулся
+        Assert.Equal((2, 1), (reg, unreg));
+        s.Dispose();
+        Assert.Equal((2, 2), (reg, unreg));
+    }
+
+    [Fact]
+    public void Hook_First_Then_Enable_Never_Registers_Raw_Input()
+    {
+        int reg = 0;
+        var s = new DynamicIsland.Services.LockKeysService(System.Windows.Threading.Dispatcher.CurrentDispatcher, _ => { reg++; return true; }, () => { });
+        s.SetHookFeeds(true);
+        s.SetEnabled(true);
+        Assert.Equal(0, reg);
+        s.SetEnabled(false);
+        s.SetHookFeeds(false);                   // индикатор выключен — подписки нет и после снятия хука
+        Assert.Equal(0, reg);
+    }
 }
 
 public class KeyInterceptPolicyTests
@@ -284,9 +474,17 @@ public class KeyInterceptWiringTests
         Assert.DoesNotContain("DispatcherTimer", svc);
         Assert.Contains("new Thread(", svc);
         Assert.Contains("UnhookWindowsHookEx(_kb)", svc);
-        Assert.Contains("if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, IsFullscreenSafe()))", svc); // в игре — обычные Win/Alt+Tab, проба только на Open*
+        Assert.Contains("if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, _fsAtDown))", svc); // в игре — обычные Win/Alt+Tab; решение — по состоянию на нажатии Win/Alt
+        Assert.Contains("if (first) _fsAtDown = IsFullscreenSafe();", svc); // проба только на первом Win/Alt
+        Assert.Contains("modKey ? IsPhysicallyDown : null", svc); // сверка остальных клавиш по железу — только на Win/Alt-down; саму клавишу события Resync пропускает
+        Assert.Contains("LLKHF_ALTDOWN", svc);
+        // о каждой постановке и каждом снятии хука (игра, конец потока) узнаёт индикатор Caps/Num, иначе он остался бы без источника
+        Assert.Equal(1, svc.Split("RaiseHook(true);").Length - 1);
+        Assert.Equal(2, svc.Split("_kb = IntPtr.Zero; RaiseHook(false);").Length - 1);
+        Assert.Equal(2, svc.Split("UnhookWindowsHookEx(_kb)").Length - 1);
+        Assert.Contains("bool fs = ForegroundPid.Get() != Environment.ProcessId && IsFullscreenSafe();", svc); // свои окна не меняют состояние хука
         // IsFullscreenSafe() (Probe) зовётся лишь из Reevaluate и на Open*, не на каждой клавише
-        Assert.Equal(3, svc.Split("IsFullscreenSafe()").Length - 1); // объявление, Reevaluate и одно условие на Open*
+        Assert.Equal(3, svc.Split("IsFullscreenSafe()").Length - 1); // объявление, Reevaluate и первый Win/Alt
         Assert.Contains("if (fs && _kb != IntPtr.Zero)", svc); // в игре клавиатурный хук снимается совсем
         Assert.Contains("else if (!fs && _kb == IntPtr.Zero)", svc); // и возвращается, когда игра ушла
         Assert.Contains("private bool Reevaluate()", svc);
@@ -313,6 +511,9 @@ public class KeyInterceptWiringTests
         Assert.Contains("FullscreenState.Probe(pill, Settings.ShowOverBrowserFullscreen).Hide", app); // игры снимают хук независимо от «тишины в полноэкранном»
         Assert.Contains("_island.HiddenStateChanged += UpdateIntercept;", app);
         Assert.Contains("Intercept?.Dispose();", app);
+        Assert.Contains("_lockKeys?.SetHookFeeds(on)", app);
+        Assert.Contains("_lockKeys.SetHookFeeds(_hookOn)", app);
+        Assert.Contains("_lockKeys?.FeedKey(vk, isBreak)", app);
         Assert.Contains("case InterceptAction.OpenStart: StartRequested?.Invoke();", app);
         Assert.Contains("case InterceptAction.OpenSwitcher: SwitcherRequested?.Invoke();", app);
         var isl = Src("UI/IslandWindow.xaml.cs");
