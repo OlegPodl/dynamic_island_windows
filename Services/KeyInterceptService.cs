@@ -67,6 +67,7 @@ public sealed class KeyInterceptService : IDisposable
     private HookProc? _proc;
     private WinEventProc? _fgProc;
     private volatile bool _startFailed;
+    private volatile int _lastRealPid; // последний передний процесс, не являющийся меню «Пуск» Windows: под ним права и проверяем
     private volatile bool _higherAtDown; // спереди окно с правами выше наших на первом Win/Alt (UIPI): не перехватываем
     private volatile bool _fsAtDown; // полноэкранное было на первом нажатии Win/Alt: решение держим до отпускания (F11 в браузере)
     private IntPtr _kb; // хук клавиатуры: ставится и снимается только на потоке хука
@@ -147,7 +148,9 @@ public sealed class KeyInterceptService : IDisposable
         try
         {
             // свои окна (Start, переключатель, настройки) — не игра: хук не снимаем, а если его ещё нет (включили из настроек) — ставим сразу
-            bool fs = ForegroundPid.Get() != Environment.ProcessId && IsFullscreenSafe();
+            int fgPid = ForegroundPid.Get();
+            try { if (fgPid != 0 && fgPid != Environment.ProcessId && !ForegroundElevation.IsStartHost(fgPid)) _lastRealPid = fgPid; } catch { }
+            bool fs = fgPid != Environment.ProcessId && IsFullscreenSafe();
             if (fs && _kb != IntPtr.Zero)
             {
                 UnhookWindowsHookEx(_kb); _kb = IntPtr.Zero; RaiseHook(false);
@@ -165,9 +168,9 @@ public sealed class KeyInterceptService : IDisposable
         catch (Exception ex) { Log.Write($"key intercept reevaluate failed: {ex.GetType().Name}"); return false; }
     }
 
-    private static bool HigherSafe()
+    private static bool HigherSafe(int lastRealPid)
     {
-        try { return ForegroundElevation.HigherThanUs(); } catch { return false; }
+        try { return ForegroundElevation.HigherThanUs(lastRealPid); } catch { return false; }
     }
 
     private bool IsFullscreenSafe()
@@ -191,7 +194,7 @@ public sealed class KeyInterceptService : IDisposable
                 bool first;
                 lock (_gate) { if (_thread == null) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam); first = modKey && !_auto.ModifierHeld; }
                 if (k.vkCode is LockKeyTracker.VkCapital or LockKeyTracker.VkNumLock) RaiseLock((int)k.vkCode, !down);
-                if (first) { _fsAtDown = IsFullscreenSafe(); _higherAtDown = HigherSafe(); } // Probe и проверка прав — только на первом Win/Alt, не на каждой клавише
+                if (first) { _fsAtDown = IsFullscreenSafe(); _higherAtDown = HigherSafe(_lastRealPid); } // Probe и проверка прав — только на первом Win/Alt, не на каждой клавише
                 lock (_gate)
                 {
                     if (_thread == null) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);

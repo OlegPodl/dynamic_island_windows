@@ -164,6 +164,17 @@ public static class KeyInterceptPolicy
     public static bool WantHook(bool enabled, bool pillHidden, bool gameSession) => enabled && !pillHidden && !gameSession;
 
     /// <summary>Открывать наше окно по Win/Alt+Tab можно, только если спереди не полноэкранное окно (игра): там действуют обычные Win и Alt+Tab.</summary>
+    /// <summary>
+    /// Окна «Пуск»/поиска Windows (Medium), которые открываются поверх админ-окна по одиночному Win. Пока спереди такое окно, права проверяем у окна ПОД ним
+    /// (последнего «настоящего» переднего): иначе второй Win, закрывающий меню Windows, перехватился бы нами и открыл наш Start поверх админ-окна.
+    /// </summary>
+    public static bool IsStartHostExe(string? exePath)
+    {
+        var n = System.IO.Path.GetFileName(exePath ?? "");
+        return n.Equals("StartMenuExperienceHost.exe", StringComparison.OrdinalIgnoreCase) || n.Equals("SearchHost.exe", StringComparison.OrdinalIgnoreCase)
+            || n.Equals("SearchApp.exe", StringComparison.OrdinalIgnoreCase) || n.Equals("ShellExperienceHost.exe", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <param name="foregroundHigher">Спереди окно с правами выше наших (диспетчер задач): UIPI не пустит нашу «маску» Win, Windows открыл бы свой «Пуск» вместе с нашим —
     /// поэтому там не перехватываем, действуют обычные Win и Alt+Tab.</param>
     public static bool AllowAction(InterceptAction a, bool fullscreenForeground, bool foregroundHigher = false) =>

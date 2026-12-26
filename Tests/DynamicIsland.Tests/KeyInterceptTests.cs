@@ -463,12 +463,33 @@ public class KeyInterceptWiringTests
         Assert.Equal(int.MaxValue, DynamicIsland.Interop.ForegroundElevation.IntegrityOf(0xFFFFFFF0)); // нет такого процесса
     }
 
+    [Theory]
+    [InlineData(@"C:\Windows\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe", true)]
+    [InlineData(@"C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe", true)]
+    [InlineData(@"C:\WINDOWS\SystemApps\ShellExperienceHost_cw5n1h2txyewy\shellexperiencehost.EXE", true)]
+    [InlineData(@"C:\Windows\System32\Taskmgr.exe", false)]      // диспетчер задач — не меню «Пуск»
+    [InlineData(@"C:\x\NotSearchHost.exe", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void IsStartHostExe(string? path, bool expected) => Assert.Equal(expected, KeyInterceptPolicy.IsStartHostExe(path));
+
+    [Fact]
+    public void Second_Win_Over_Windows_Start_Takes_Rights_From_Window_Underneath()
+    {
+        var svc = Src("Services/KeyInterceptService.cs");
+        // на смене переднего окна запоминаем «настоящее» окно (не меню Windows)
+        Assert.Contains("if (fgPid != 0 && fgPid != Environment.ProcessId && !ForegroundElevation.IsStartHost(fgPid)) _lastRealPid = fgPid;", svc);
+        var it = Src("Interop/IdleTime.cs");
+        // спереди меню «Пуск» Windows — права берём у запомненного окна под ним (диспетчер задач от админа → не перехватываем второй Win)
+        Assert.Contains("if (lastRealPid > 0 && lastRealPid != Environment.ProcessId && IsStartHost(pid)) pid = lastRealPid;", it);
+    }
+
     [Fact]
     public void Service_Checks_Foreground_Rights_Only_On_First_Win_Alt()
     {
         var svc = Src("Services/KeyInterceptService.cs");
-        Assert.Contains("_higherAtDown = HigherSafe();", svc);
-        Assert.Equal(2, svc.Split("HigherSafe()").Length - 1); // объявление и один вызов на первом Win/Alt
+        Assert.Contains("_higherAtDown = HigherSafe(_lastRealPid);", svc);
+        Assert.Equal(2, svc.Split("HigherSafe(").Length - 1); // объявление и один вызов на первом Win/Alt
     }
 
     private static string Src(string rel, [CallerFilePath] string here = "") => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", rel))).Replace("\r\n", "\n");
@@ -509,14 +530,14 @@ public class KeyInterceptWiringTests
         Assert.Contains("new Thread(", svc);
         Assert.Contains("UnhookWindowsHookEx(_kb)", svc);
         Assert.Contains("if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, _fsAtDown, _higherAtDown))", svc); // в игре — обычные Win/Alt+Tab; решение — по состоянию на нажатии Win/Alt
-        Assert.Contains("if (first) { _fsAtDown = IsFullscreenSafe(); _higherAtDown = HigherSafe(); }", svc); // проба и проверка прав только на первом Win/Alt
+        Assert.Contains("if (first) { _fsAtDown = IsFullscreenSafe(); _higherAtDown = HigherSafe(_lastRealPid); }", svc); // проба и проверка прав только на первом Win/Alt
         Assert.Contains("modKey ? IsPhysicallyDown : null", svc); // сверка остальных клавиш по железу — только на Win/Alt-down; саму клавишу события Resync пропускает
         Assert.Contains("LLKHF_ALTDOWN", svc);
         // о каждой постановке и каждом снятии хука (игра, конец потока) узнаёт индикатор Caps/Num, иначе он остался бы без источника
         Assert.Equal(1, svc.Split("RaiseHook(true);").Length - 1);
         Assert.Equal(2, svc.Split("_kb = IntPtr.Zero; RaiseHook(false);").Length - 1);
         Assert.Equal(2, svc.Split("UnhookWindowsHookEx(_kb)").Length - 1);
-        Assert.Contains("bool fs = ForegroundPid.Get() != Environment.ProcessId && IsFullscreenSafe();", svc); // свои окна не меняют состояние хука
+        Assert.Contains("bool fs = fgPid != Environment.ProcessId && IsFullscreenSafe();", svc); // свои окна не меняют состояние хука
         // IsFullscreenSafe() (Probe) зовётся лишь из Reevaluate и на Open*, не на каждой клавише
         Assert.Equal(3, svc.Split("IsFullscreenSafe()").Length - 1); // объявление, Reevaluate и первый Win/Alt
         Assert.Contains("if (fs && _kb != IntPtr.Zero)", svc); // в игре клавиатурный хук снимается совсем
