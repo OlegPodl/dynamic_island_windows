@@ -16,7 +16,7 @@ public static class WeatherView
         WeatherKind.Clear => isDay ? "☀" : "☾",            // ☀ / ☾
         WeatherKind.PartlyCloudy => isDay ? "⛅" : "☁",     // ⛅ / ☁
         WeatherKind.Cloudy => "☁",                              // ☁
-        WeatherKind.Fog => "▒",                                 // ▒
+        WeatherKind.Fog => "≋",                                 // ≋ (волны; штрихованный блок ▒ выглядел как сломанный значок)
         WeatherKind.Drizzle => "☂",                             // ☂
         WeatherKind.Rain => "☔",                                // ☔
         WeatherKind.Snow => "❄",                                // ❄
