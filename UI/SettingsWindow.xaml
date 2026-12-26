@@ -1,4 +1,4 @@
-<Window x:Class="DynamicIsland.UI.SettingsWindow"
+﻿<Window x:Class="DynamicIsland.UI.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Dynamic Island — настройки"
@@ -985,6 +985,23 @@
                             <TextBlock Text="Одиночная клавиша Win открывает наш поиск, Alt+Tab — наш переключатель окон (вместо системных)" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                             <TextBlock x:Name="InterceptUipiNote" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
                             <TextBlock x:Name="InterceptPrivacyNote" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xEA18;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,14,0" />
+                        <Button x:Name="HelperButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right" MinWidth="110" VerticalAlignment="Top"
+                                Click="Helper_Click" AutomationProperties.Name="Помощник для окон администратора" />
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock x:Name="HelperTitle" Style="{StaticResource RowTitle}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <Ellipse x:Name="HelperDot" Width="8" Height="8" VerticalAlignment="Center" Margin="0,1,7,0" />
+                                <TextBlock x:Name="HelperStatusText" Style="{StaticResource Caption}" Margin="0" />
+                            </StackPanel>
+                            <TextBlock x:Name="HelperSubtitle" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                            <TextBlock x:Name="HelperHint" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                            <TextBlock x:Name="HelperResult" Style="{StaticResource Caption}" Foreground="{DynamicResource Danger}" Margin="0,6,0,0" Visibility="Collapsed" />
                         </StackPanel>
                     </DockPanel>
                 </Border>

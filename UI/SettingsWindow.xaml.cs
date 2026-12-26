@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -79,6 +79,11 @@ public partial class SettingsWindow : Window
         InterceptBox.IsChecked = settings.InterceptWinTabEnabled;
         InterceptUipiNote.Text = KeyInterceptService.UipiNote;
         InterceptPrivacyNote.Text = KeyInterceptService.PrivacyNote;
+        HelperTitle.Text = KeyHelperUiRules.Title;
+        HelperSubtitle.Text = KeyHelperUiRules.Subtitle;
+        HelperHint.Text = KeyHelperUiRules.Hint;
+        RefreshHelper();
+        Activated += (_, _) => RefreshHelper();
         ClipSizeSlider.Value = Math.Clamp(settings.ClipboardHistorySize, 5, 50);
         ClipSizeValue.Text = ((int)ClipSizeSlider.Value).ToString();
         HoverDelaySlider.Value = HoverDelay.Clamp(settings.HoverDelayMs);
@@ -440,6 +445,38 @@ public partial class SettingsWindow : Window
         _settings.InterceptWinTabEnabled = InterceptBox.IsChecked == true;
         ((App)Application.Current).SetInterceptEnabled(_settings.InterceptWinTabEnabled);
         _apply();
+    }
+
+    private HelperStatus _helperStatus;
+    private bool _helperBusy;
+
+    /// <summary>Статус помощника (TV-148): при открытии, возврате в окно и после действия. Быстро, без повышения.</summary>
+    private void RefreshHelper()
+    {
+        _helperStatus = KeyHelperSetup.GetStatus();
+        HelperStatusText.Text = KeyHelperUiRules.StatusText(_helperStatus);
+        HelperDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, KeyHelperUiRules.IsActive(_helperStatus) ? "Success" : "TextSecondary");
+        HelperButton.Content = KeyHelperUiRules.ButtonText(_helperStatus);
+        HelperButton.IsEnabled = !_helperBusy;
+        InterceptUipiNote.Visibility = KeyHelperUiRules.ShowUipiNote(_helperStatus) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void Helper_Click(object sender, RoutedEventArgs e)
+    {
+        if (_helperBusy) return;
+        bool install = _helperStatus == HelperStatus.NotInstalled;
+        _helperBusy = true;
+        HelperButton.IsEnabled = false;
+        HelperResult.Visibility = Visibility.Collapsed;
+        try
+        {
+            var r = install ? await KeyHelperSetup.InstallAsync() : await KeyHelperSetup.UninstallAsync();
+            if (r == SetupResult.Ok) ((App)Application.Current).Intercept?.AttachHelperNow();
+            var msg = KeyHelperUiRules.ResultMessage(r, install);
+            HelperResult.Text = msg;
+            HelperResult.Visibility = msg.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        finally { _helperBusy = false; RefreshHelper(); }
     }
 
     private void ScreenTime_Changed(object sender, RoutedEventArgs e)
