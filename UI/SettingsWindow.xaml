@@ -851,6 +851,56 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="StartHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                MinWidth="120" Click="StartHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                AutomationProperties.Name="Сочетание клавиш: поиск" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Поиск приложений и файлов" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="StartHotkeyHint" Style="{StaticResource Caption}"
+                                       Text="Открыть поиск приложений и файлов" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock x:Name="StartHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="StartHotkeyResetButton" Content="Вернуть Win+Alt+S" Style="{StaticResource LinkButton}"
+                                Click="StartHotkeyReset_Click" Margin="0,0,16,0" />
+                        <Button x:Name="StartHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                Click="StartHotkeyOff_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <TextBlock Text="&#xE737;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,6,14,0" />
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="SwitcherHotkeyButton" Style="{StaticResource FluentButton}" DockPanel.Dock="Right"
+                                MinWidth="120" Click="SwitcherHotkeyButton_Click" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                AutomationProperties.Name="Сочетание клавиш: переключатель окон" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Переключатель окон" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="SwitcherHotkeyHint" Style="{StaticResource Caption}"
+                                       Text="Список открытых окон, переключение и закрытие" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock x:Name="SwitcherHotkeyStatus" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="SwitcherHotkeyResetButton" Content="Вернуть Win+Alt+A" Style="{StaticResource LinkButton}"
+                                Click="SwitcherHotkeyReset_Click" Margin="0,0,16,0" />
+                        <Button x:Name="SwitcherHotkeyOffButton" Content="Выключить сочетание" Style="{StaticResource LinkButton}"
+                                Click="SwitcherHotkeyOff_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="AutoStartBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                           Checked="AutoStart_Changed" Unchecked="AutoStart_Changed"

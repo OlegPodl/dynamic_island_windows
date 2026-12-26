@@ -15,6 +15,10 @@ public enum HotkeySlot
     NextTrack,
     /// <summary>Предыдущий трек.</summary>
     PrevTrack,
+    /// <summary>«Пуск»-поиск.</summary>
+    Start,
+    /// <summary>Переключатель окон.</summary>
+    Switcher,
 }
 
 /// <summary>Одно сочетание на два действия не назначить: Windows отдала бы его только первому.</summary>
@@ -29,6 +33,8 @@ public static class HotkeyConflict
         HotkeySlot.Mic => "Микрофон вкл/выкл",
         HotkeySlot.PlayPause => "Плеер: пауза/плей",
         HotkeySlot.NextTrack => "Плеер: следующий трек",
+        HotkeySlot.Start => "Поиск приложений и файлов",
+        HotkeySlot.Switcher => "Переключатель окон",
         _ => "Плеер: предыдущий трек",
     };
 

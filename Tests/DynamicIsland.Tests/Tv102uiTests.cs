@@ -77,9 +77,10 @@ public class Tv102uiTests
         var body = cs.Substring(cs.IndexOf("string? SavedText"));
         body = body.Substring(0, body.IndexOf("};"));
         foreach (var (slot, prop) in new[] { ("Toggle", "ToggleHotkey"), ("Text", "ScreenTextHotkey"), ("Mic", "MicMuteHotkey"),
-                                              ("PlayPause", "PlayPauseHotkey"), ("NextTrack", "NextTrackHotkey"), ("PrevTrack", "PrevTrackHotkey") })
+                                              ("PlayPause", "PlayPauseHotkey"), ("NextTrack", "NextTrackHotkey"), ("PrevTrack", "PrevTrackHotkey"),
+                                              ("Start", "StartHotkey"), ("Switcher", "SwitcherHotkey") })
             Assert.Contains(prop, body);
-        Assert.Equal(6, System.Enum.GetValues<HotkeySlot>().Length);
+        Assert.Equal(8, System.Enum.GetValues<HotkeySlot>().Length);
     }
 
     [Fact]

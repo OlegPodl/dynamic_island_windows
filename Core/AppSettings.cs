@@ -104,6 +104,12 @@ public sealed class AppSettings
     /// <summary>Глобальное сочетание «текст с экрана». Пусто — выключено.</summary>
     public string ScreenTextHotkey { get; set; } = HotkeyGesture.ScreenTextDefaultText;
 
+    /// <summary>Глобальное сочетание «Пуск»-поиск (приложения и файлы). Пусто — выключено.</summary>
+    public string StartHotkey { get; set; } = HotkeyGesture.StartDefaultText;
+
+    /// <summary>Глобальное сочетание «переключатель окон». Пусто — выключено.</summary>
+    public string SwitcherHotkey { get; set; } = HotkeyGesture.SwitcherDefaultText;
+
     /// <summary>Глобальное сочетание «микрофон вкл/выкл». Пусто — выключено.</summary>
     public string MicMuteHotkey { get; set; } = HotkeyGesture.MicMuteDefaultText;
 
@@ -160,6 +166,8 @@ public sealed class AppSettings
             s.ToggleHotkey ??= ""; // явный null в файле — как «выключено»
             s.ScreenTextHotkey ??= "";
             s.MicMuteHotkey ??= "";
+            s.StartHotkey ??= "";
+            s.SwitcherHotkey ??= "";
             s.PlayPauseHotkey ??= "";
             s.NextTrackHotkey ??= "";
             s.PrevTrackHotkey ??= "";

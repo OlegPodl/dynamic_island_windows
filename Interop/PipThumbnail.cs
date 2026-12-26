@@ -36,7 +36,7 @@ internal sealed class PipThumbnail : IDisposable
     }
 
     /// <summary>Прямоугольник в клиентских пикселях окна-хозяина. visible=false прячет миниатюру.</summary>
-    public bool Update(int left, int top, int width, int height, bool visible)
+    public bool Update(int left, int top, int width, int height, bool visible, bool clientAreaOnly = true)
     {
         if (_thumb == IntPtr.Zero) return false;
         var p = new DWM_THUMBNAIL_PROPERTIES
@@ -45,7 +45,7 @@ internal sealed class PipThumbnail : IDisposable
             rcDestination = new RECT { left = left, top = top, right = left + width, bottom = top + height },
             opacity = 255,
             fVisible = visible,
-            fSourceClientAreaOnly = true, // без рамки и заголовка PiP — только видео
+            fSourceClientAreaOnly = clientAreaOnly, // PiP: без рамки и заголовка — только видео; переключатель окон: окно целиком
         };
         try { return DwmUpdateThumbnailProperties(_thumb, ref p) == 0; }
         catch { return false; }
