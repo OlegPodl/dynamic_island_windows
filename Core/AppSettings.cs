@@ -67,6 +67,9 @@ public sealed class AppSettings
     /// <summary>Экранное время (TV-139): учёт времени по приложениям и играм. По умолчанию включён.</summary>
     public bool ScreenTimeEnabled { get; set; } = true;
 
+    /// <summary>Перехват одиночного Win и Alt+Tab (TV-144): наш Start и наш переключатель. По умолчанию включён; хук стоит, только пока пилюля показана и нет полноэкранного окна.</summary>
+    public bool InterceptWinTabEnabled { get; set; } = true;
+
     /// <summary>Сообщения «сеть пропала / появилась». Выключено - состояние сети всё равно слушается, но ничего не показывается.</summary>
     public bool ShowNetworkAlerts { get; set; } = true;
 

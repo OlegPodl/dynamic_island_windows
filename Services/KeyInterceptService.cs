@@ -1,0 +1,165 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+using DynamicIsland.Core;
+
+namespace DynamicIsland.Services;
+
+/// <summary>
+/// Перехват одиночного Win и Alt+Tab (TV-144) на WH_KEYBOARD_LL. Хук стоит только пока включён выключатель, пилюля показана
+/// и нет полноэкранного окна/игры: SetActive(true/false) зовёт App по событиям, таймеров нет. Хук живёт на своём лёгком потоке
+/// с циклом сообщений (UI-поток занят — лаг всему вводу), поток уходит вместе с хуком.
+/// В колбэке — только разбор кода и автомат (KeyIntercept) и, при необходимости, вставка 0xE8; показ окон идёт через post в UI-поток.
+/// Коды клавиш никуда не пишутся и не логируются; в журнал уходят только фиксированные строки о сбоях.
+/// </summary>
+public sealed class KeyInterceptService : IDisposable
+{
+    public const string UipiNote = "Не работает, пока спереди окно с правами администратора — там действуют обычные Win и Alt+Tab.";
+    public const string PrivacyNote = "Приложение смотрит только Win, Alt, Ctrl, Shift, Tab и Esc: символы, которые вы печатаете, не читаются и нигде не записываются.";
+
+    private const int WH_KEYBOARD_LL = 13;
+    private const int WM_KEYDOWN = 0x0100, WM_SYSKEYDOWN = 0x0104;
+    private const uint LLKHF_INJECTED = 0x10;
+    private const uint WM_QUIT = 0x0012;
+
+    private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KBDLLHOOKSTRUCT { public uint vkCode, scanCode, flags, time; public UIntPtr dwExtraInfo; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public UIntPtr dwExtraInfo; }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct INPUT_UNION { [FieldOffset(0)] public KEYBDINPUT ki; [FieldOffset(0)] public MOUSEINPUT mi; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public UIntPtr dwExtraInfo; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct INPUT { public uint type; public INPUT_UNION u; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MSG { public IntPtr hwnd; public uint message; public UIntPtr wParam; public IntPtr lParam; public uint time; public int x, y; }
+
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr hMod, uint thread);
+    [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
+    [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
+    [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint thread, uint msg, UIntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vk);
+    [DllImport("kernel32.dll")] private static extern IntPtr GetModuleHandle(string? name);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+
+    private readonly Action<Action> _post;
+    private readonly object _gate = new();
+    private KeyIntercept _auto = new();
+    private Thread? _thread;
+    private uint _threadId;
+    private bool _disposed;
+    private HookProc? _proc;
+
+    /// <summary>Запрос действия (приходит через post, то есть на UI-потоке).</summary>
+    public event Action<InterceptAction>? Requested;
+
+    public KeyInterceptService(Action<Action> post) { _post = post; }
+
+    public bool Active { get { lock (_gate) return _thread != null; } }
+
+    /// <summary>Поставить/снять хук (идемпотентно). Снятие закрывает открытый переключатель без выбора.</summary>
+    public void SetActive(bool active)
+    {
+        Thread? toJoin = null;
+        lock (_gate)
+        {
+            if (_disposed || active == (_thread != null)) return;
+            if (active)
+            {
+                _auto = new KeyIntercept();
+                var ready = new ManualResetEventSlim(false);
+                _thread = new Thread(() => Run(ready)) { IsBackground = true, Name = "key-intercept", Priority = ThreadPriority.AboveNormal };
+                _thread.SetApartmentState(ApartmentState.STA);
+                _thread.Start();
+                ready.Wait(2000);
+            }
+            else
+            {
+                toJoin = _thread; _thread = null;
+                if (_threadId != 0) PostThreadMessage(_threadId, WM_QUIT, UIntPtr.Zero, IntPtr.Zero);
+                var a = _auto.Reset();
+                if (a != InterceptAction.None) Raise(a);
+            }
+        }
+        toJoin?.Join(1000);
+    }
+
+    private void Run(ManualResetEventSlim ready)
+    {
+        IntPtr hook = IntPtr.Zero;
+        try
+        {
+            _threadId = GetCurrentThreadId();
+            _proc = Callback;
+            hook = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, GetModuleHandle(null), 0);
+            if (hook == IntPtr.Zero) Log.Write("key intercept: hook failed");
+            ready.Set();
+            if (hook == IntPtr.Zero) return;
+            while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
+        }
+        catch (Exception ex) { Log.Write($"key intercept thread failed: {ex.GetType().Name}"); ready.Set(); }
+        finally
+        {
+            if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook);
+            lock (_gate) { if (_threadId == GetCurrentThreadId()) _threadId = 0; }
+        }
+    }
+
+    private IntPtr Callback(int code, IntPtr wParam, IntPtr lParam)
+    {
+        try
+        {
+            if (code >= 0)
+            {
+                var k = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
+                int msg = (int)wParam;
+                bool down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
+                bool injected = (k.flags & LLKHF_INJECTED) != 0;
+                InterceptResult r;
+                InterceptAction stale = InterceptAction.None;
+                lock (_gate)
+                {
+                    if (_thread == null) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
+                    if (_auto.Busy && !injected) stale = _auto.Resync(vk => (GetAsyncKeyState(vk) & 0x8000) != 0);
+                    r = _auto.OnKey((int)k.vkCode, down, injected, k.time);
+                }
+                if (stale != InterceptAction.None) Raise(stale);
+                if (r.InjectMask) InjectMask();
+                if (r.Action != InterceptAction.None) Raise(r.Action);
+                if (r.Swallow) return (IntPtr)1;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"key intercept callback failed: {ex.GetType().Name}");
+            try { lock (_gate) _auto.Reset(); } catch { }
+        }
+        return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
+    }
+
+    private void Raise(InterceptAction a) => _post(() => { try { if (!_disposed) Requested?.Invoke(a); } catch (Exception ex) { Log.Write($"key intercept action failed: {ex.GetType().Name}"); } });
+
+    /// <summary>Нажать и отпустить не назначенную 0xE8: Windows решит, что Win/Alt были частью сочетания.</summary>
+    private static void InjectMask()
+    {
+        var down = new INPUT { type = 1, u = new INPUT_UNION { ki = new KEYBDINPUT { wVk = KeyIntercept.VkMask } } };
+        var up = new INPUT { type = 1, u = new INPUT_UNION { ki = new KEYBDINPUT { wVk = KeyIntercept.VkMask, dwFlags = 2 } } };
+        SendInput(2, new[] { down, up }, Marshal.SizeOf<INPUT>());
+    }
+
+    public void Dispose()
+    {
+        SetActive(false);
+        lock (_gate) _disposed = true;
+    }
+}

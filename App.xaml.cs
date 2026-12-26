@@ -129,6 +129,7 @@ public partial class App : Application
         _island.Show();
         WireSession();
         WireScreenTime();
+        WireIntercept();
         ApplyFullscreenHide();
         _ = _media.StartAsync();
 
@@ -298,6 +299,44 @@ public partial class App : Application
         Session.SessionEnded += (name, played) => ScreenTime.OnGameEnded(name, played);
         ScreenTime.SetEnabled(Settings.ScreenTimeEnabled);
         _island?.AttachScreenTime(ScreenTime);
+    }
+
+    /// <summary>Перехват Win/Alt+Tab (TV-144): хук стоит только при включённом выключателе, показанной пилюле и без игры/полноэкранного.</summary>
+    public KeyInterceptService? Intercept { get; private set; }
+
+    /// <summary>Alt+Tab открыт нашим переключателем: следующий/предыдущий/подтвердить/отмена. Подписывается экран переключателя (UI-поток).</summary>
+    public event Action<InterceptAction>? SwitcherKey;
+
+    private void WireIntercept()
+    {
+        Intercept = new KeyInterceptService(a => Dispatcher.BeginInvoke(a));
+        Intercept.Requested += a =>
+        {
+            switch (a)
+            {
+                case InterceptAction.OpenStart: StartRequested?.Invoke(); break;
+                case InterceptAction.OpenSwitcher: SwitcherRequested?.Invoke(); break;
+                default: SwitcherKey?.Invoke(a); break;
+            }
+        };
+        if (_island != null) _island.HiddenStateChanged += UpdateIntercept;
+        Session.SessionStarted += (_, _) => UpdateIntercept();
+        Session.Closed += UpdateIntercept;
+        UpdateIntercept();
+    }
+
+    /// <summary>Выключатель из настроек.</summary>
+    public void SetInterceptEnabled(bool enabled)
+    {
+        Settings.InterceptWinTabEnabled = enabled;
+        UpdateIntercept();
+    }
+
+    private void UpdateIntercept()
+    {
+        if (Intercept == null) return;
+        bool want = Settings.InterceptWinTabEnabled && _island != null && !_island.IsHiddenForIntercept && !Session.Active;
+        Intercept.SetActive(want);
     }
 
     private void WireSession()
@@ -493,6 +532,7 @@ public partial class App : Application
         _lockKeys?.Dispose();
         _layout?.Dispose();
         ScreenTime?.Dispose();
+        Intercept?.Dispose();
         _net?.Dispose();
         _powerAlerts?.Dispose();
         _btBattery?.Dispose();
