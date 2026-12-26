@@ -1073,6 +1073,11 @@ public partial class IslandWindow : Window
                 ShowLayer(ClipListLayer);
                 AnimateTo(PanelSize(16 + ListHeaderHeight + _clipRows * ClipRowHeight));
                 return;
+            case IslandScreen.ScreenTime:
+                _clockTimer.Stop();
+                ShowLayer(ScreenTimeLayer);
+                AnimateTo(PanelSize(_screenTimeHeight));
+                return;
             case IslandScreen.Shelf:
                 _clockTimer.Stop();
                 ShowLayer(ShelfListLayer);
@@ -1116,6 +1121,7 @@ public partial class IslandWindow : Window
         UpdateClipButtons();
         UpdateShelfTile();
         UpdateClock();
+        UpdateScreenTile(); // экранное время: итог за сегодня при показе хаба, не на тике
         UpdateBt(); // заряд: при показе хаба и по событию сервиса, не на каждом тике часов
         RefreshRadios(); // Wi-Fi/Bluetooth: перечитать при показе хаба и по событию радио, без опроса
         ApplyHubSlots();
@@ -1143,6 +1149,7 @@ public partial class IslandWindow : Window
                 case IslandScreen.AudioList: _ = RefreshAudioListAsync(); break;
                 case IslandScreen.ClipList: RefreshClipList(); break;
                 case IslandScreen.Shelf: RefreshShelfList(); break;
+                case IslandScreen.ScreenTime: RefreshScreenTime(); break;
                 default: GoHover(); break;
             }
         }
@@ -1330,13 +1337,13 @@ public partial class IslandWindow : Window
         CancelCoverGhost();
         DepthTransition(_currentLayer, target);
         _currentLayer = target;
-        foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HubLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, ClipListLayer, ShelfListLayer, CommandsListLayer, MonitorLayer, NotifLayer })
+        foreach (UIElement layer in new UIElement[] { CompactLayer, CompactMediaLayer, HubLayer, MediaLayer, MediaListLayer, NotifListLayer, AudioListLayer, ClipListLayer, ShelfListLayer, ScreenTimeLayer, CommandsListLayer, MonitorLayer, NotifLayer })
         {
             bool on = layer == target;
             // Кликабельные элементы есть у раскрытых видов; в свёрнутом и в уведомлении клик ловит сама пилюля
             layer.IsHitTestVisible = on && (layer == HubLayer || layer == MediaLayer
                                             || layer == MediaListLayer || layer == NotifListLayer
-                                            || layer == AudioListLayer || layer == ClipListLayer || layer == ShelfListLayer || layer == CommandsListLayer || layer == MonitorLayer);
+                                            || layer == AudioListLayer || layer == ClipListLayer || layer == ShelfListLayer || layer == ScreenTimeLayer || layer == CommandsListLayer || layer == MonitorLayer);
             if (on)
             {
                 layer.Visibility = Visibility.Visible;

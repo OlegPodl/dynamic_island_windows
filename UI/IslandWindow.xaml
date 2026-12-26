@@ -557,6 +557,13 @@
                             <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock x:Name="BtRadioText" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
                         </StackPanel>
                     </Border>
+                    <Border x:Name="HubScreenTile" Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubScreen_Click"
+                            AutomationProperties.AutomationId="HubScreenButton" AutomationProperties.Name="Экранное время">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE823;" FontSize="20" HorizontalAlignment="Center" />
+                            <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock x:Name="HubScreenText" Text="Экран" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
+                        </StackPanel>
+                    </Border>
                 <!-- Конец страницы инструментов -->
                 </Grid>
 
@@ -693,6 +700,23 @@
                 <Button AutomationProperties.AutomationId="ClipClearButton" AutomationProperties.Name="Очистить историю" Style="{StaticResource IslandButton}" Content="&#xE74D;" HorizontalAlignment="Right"
                         Click="ClipClear_Click" ToolTip="Очистить историю" />
                 <StackPanel x:Name="ClipListPanel" Grid.Row="1" VerticalAlignment="Top" />
+            </Grid>
+
+            <!-- экранное время: итог, список приложений и игр; строки создаются в коде, только текст -->
+            <Grid x:Name="ScreenTimeLayer" Opacity="0" Visibility="Hidden" IsHitTestVisible="False" Margin="16,8,12,8"
+                  Background="Transparent">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Button AutomationProperties.AutomationId="ScreenTimeBackButton" AutomationProperties.Name="Назад" Style="{StaticResource BackPlate}" Click="Back_Click" ToolTip="Назад в хаб" VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72B;" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" /><TextBlock Text="Экранное время" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" /></StackPanel>
+                </Button>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="ScreenTimeTodayButton" AutomationProperties.AutomationId="ScreenTimeTodayButton" AutomationProperties.Name="Сегодня" Style="{StaticResource IslandButton}" Content="Сегодня" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12" Click="ScreenTimeDay_Click" Tag="1" Margin="0,0,4,0" />
+                    <Button x:Name="ScreenTimeWeekButton" AutomationProperties.AutomationId="ScreenTimeWeekButton" AutomationProperties.Name="Неделя" Style="{StaticResource IslandButton}" Content="Неделя" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12" Click="ScreenTimeDay_Click" Tag="7" />
+                </StackPanel>
+                <StackPanel x:Name="ScreenTimePanel" Grid.Row="1" VerticalAlignment="Top" />
             </Grid>
 
             <!-- полка файлов (только пути); строки создаются в коде, вытаскиваются как FileDrop -->

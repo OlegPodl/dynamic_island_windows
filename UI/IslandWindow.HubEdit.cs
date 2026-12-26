@@ -33,7 +33,7 @@ public partial class IslandWindow
         ["pomo"] = HubPomoTile, ["commands"] = HubCommandsTile, ["bell"] = HubBellTile, ["audio"] = HoverAudioButton,
         ["bt"] = HubBtTile, ["screenshot"] = HubScreenshotTile, ["shelf"] = HubShelfTile, ["picker"] = HubPickerTile,
         ["screentext"] = HubScreenTextTile, ["settings"] = HubSettingsTile,
-        ["wifi"] = HubWifiTile, ["btradio"] = HubBtRadioTile,
+        ["wifi"] = HubWifiTile, ["btradio"] = HubBtRadioTile, ["screen"] = HubScreenTile,
     };
 
     private void AttachHubEdit()

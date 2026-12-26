@@ -5,14 +5,14 @@ using System.Linq;
 namespace DynamicIsland.Core;
 
 /// <summary>
-/// Раскладка плиток хаба по ячейкам: 4 места на главной и 15 ячеек (5×3) на странице инструментов; плиток 16,
+/// Раскладка плиток хаба по ячейкам: 4 места на главной и 15 ячеек (5×3) на странице инструментов; плиток 17,
 /// остальные ячейки инструментов пустые — плитку можно ставить с пропусками. Плеер/PiP сюда не входят.
 /// Старый формат (список из 14 id по порядку) читается без потерь: первые 4 — главная, следующие 10 — первые ячейки инструментов.
 /// </summary>
 public sealed class HubTileLayout
 {
     public const int MainSlots = 4;
-    public const int ToolSlots = 12;
+    public const int ToolSlots = 13;
     public const int Total = MainSlots + ToolSlots;
     public const int ToolCells = 15, ToolColumns = 5;
     public const int CellCount = MainSlots + ToolCells;
@@ -21,11 +21,11 @@ public sealed class HubTileLayout
     public static readonly string[] DefaultOrder =
     {
         "clock", "clip", "load", "claude",
-        "pomo", "commands", "bell", "audio", "screenshot", "shelf", "picker", "screentext", "settings", "wifi", "btradio", "bt", // «bt» (нет устройства — скрыта) последней: пропуск не оставляет дыры посреди страницы
+        "pomo", "commands", "bell", "audio", "screenshot", "shelf", "picker", "screentext", "settings", "wifi", "btradio", "screen", "bt", // «bt» (нет устройства — скрыта) последней: пропуск не оставляет дыры посреди страницы
     };
 
     /// <summary>Плитки, появившиеся позже (TV-138): в сохранённой раскладке без них они встают в первые свободные ячейки, а не сбрасывают расстановку.</summary>
-    private static readonly string[] AddedLater = { "wifi", "btradio" };
+    private static readonly string[] AddedLater = { "wifi", "btradio", "screen" };
 
     private readonly string?[] _cells;
 
@@ -100,7 +100,7 @@ public sealed class HubTileLayout
     /// <summary>Все ячейки: 0..3 главная, дальше инструменты по строкам; null — пусто.</summary>
     public IReadOnlyList<string?> Cells => _cells;
 
-    /// <summary>Плитки по порядку ячеек, без пустых (16 штук).</summary>
+    /// <summary>Плитки по порядку ячеек, без пустых (17 штук).</summary>
     public IReadOnlyList<string> Order => _cells.Where(c => c != null).Select(c => c!).ToArray();
 
     /// <summary>Плитки страницы по ячейкам: 0 — главная, 1 — инструменты (пустые пропущены).</summary>

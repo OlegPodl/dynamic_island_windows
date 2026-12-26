@@ -594,6 +594,38 @@
 
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <TextBlock Text="&#xE823;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                <CheckBox x:Name="ScreenTimeBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                          Checked="ScreenTime_Changed" Unchecked="ScreenTime_Changed"
+                          AutomationProperties.Name="Считать экранное время" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Считать экранное время" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="Какие приложения были на переднем плане и сколько. Хранится только на этом компьютере, 30 дней" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                <StackPanel x:Name="ScreenTimeClearButton" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button Content="Очистить…" Style="{StaticResource FluentButton}" MinWidth="110" Click="ScreenTimeClear_Click"
+                            AutomationProperties.Name="Очистить статистику экранного времени" />
+                </StackPanel>
+                <StackPanel x:Name="ScreenTimeClearConfirm" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                    <Button Content="Да, очистить" Style="{StaticResource FluentButton}" Click="ScreenTimeClearYes_Click" Margin="0,0,8,0"
+                            AutomationProperties.Name="Подтвердить очистку экранного времени" />
+                    <Button Content="Отмена" Style="{StaticResource FluentButton}" Click="ScreenTimeClearNo_Click" />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock x:Name="ScreenTimeClearTitle" Text="Очистить статистику" Style="{StaticResource RowTitle}" />
+                    <TextBlock x:Name="ScreenTimeClearHint" Text="Удалит весь журнал экранного времени" Style="{StaticResource Caption}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
                 <TextBlock Text="&#xE77F;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                 <CheckBox x:Name="ClipboardBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                           Checked="Clipboard_Changed" Unchecked="Clipboard_Changed"

@@ -74,6 +74,7 @@ public partial class SettingsWindow : Window
         NetworkBox.IsChecked = settings.ShowNetworkAlerts;
         ClipboardBox.IsChecked = settings.ClipboardHistoryEnabled;
         HubClipTextBox.IsChecked = settings.ShowHubClipText;
+        ScreenTimeBox.IsChecked = settings.ScreenTimeEnabled;
         ClipSizeSlider.Value = Math.Clamp(settings.ClipboardHistorySize, 5, 50);
         ClipSizeValue.Text = ((int)ClipSizeSlider.Value).ToString();
         HoverDelaySlider.Value = HoverDelay.Clamp(settings.HoverDelayMs);
@@ -312,6 +313,34 @@ public partial class SettingsWindow : Window
         if (!_ready) return;
         _settings.ShowHubClipText = HubClipTextBox.IsChecked == true;
         _apply();
+    }
+
+    private void ScreenTime_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.ScreenTimeEnabled = ScreenTimeBox.IsChecked == true;
+        App.ScreenTime?.SetEnabled(_settings.ScreenTimeEnabled);
+        _apply();
+    }
+
+    /// <summary>«Очистить…» только открывает подтверждение; журнал стирает «Да, очистить».</summary>
+    private void ScreenTimeClear_Click(object sender, RoutedEventArgs e) => ShowScreenTimeConfirm(true);
+
+    private void ScreenTimeClearNo_Click(object sender, RoutedEventArgs e) => ShowScreenTimeConfirm(false);
+
+    private void ScreenTimeClearYes_Click(object sender, RoutedEventArgs e)
+    {
+        App.ScreenTime?.Clear();
+        ShowScreenTimeConfirm(false);
+        ScreenTimeClearHint.Text = "Журнал очищен";
+    }
+
+    private void ShowScreenTimeConfirm(bool ask)
+    {
+        ScreenTimeClearConfirm.Visibility = ask ? Visibility.Visible : Visibility.Collapsed;
+        ScreenTimeClearButton.Visibility = ask ? Visibility.Collapsed : Visibility.Visible;
+        ScreenTimeClearTitle.Text = ask ? "Удалить весь журнал?" : "Очистить статистику";
+        ScreenTimeClearHint.Text = ask ? "Это нельзя отменить" : "Удалит весь журнал экранного времени";
     }
 
     private void HoverDelay_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)

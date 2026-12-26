@@ -7,14 +7,14 @@ namespace DynamicIsland.Tests;
 public class HubCellsTests
 {
     [Fact]
-    public void Default_FirstTwelveToolCellsFilled_LastThreeEmpty()
+    public void Default_FirstThirteenToolCellsFilled_LastTwoEmpty()
     {
         var l = new HubTileLayout();
         Assert.Equal(HubTileLayout.CellCount, l.Cells.Count);
         Assert.Equal(HubTileLayout.ToolCells, l.ToolPage.Count);
         Assert.Equal("pomo", l.ToolPage[0]);
-        Assert.Equal("bt", l.ToolPage[11]);
-        Assert.All(l.ToolPage.Skip(12), c => Assert.Null(c));
+        Assert.Equal("bt", l.ToolPage[12]);
+        Assert.All(l.ToolPage.Skip(13), c => Assert.Null(c));
         Assert.True(l.IsDefault);
     }
 
@@ -25,17 +25,17 @@ public class HubCellsTests
         var l = HubTileLayout.From(legacy);
         Assert.Equal(legacy, l.Order);                       // тот же порядок
         Assert.Equal(legacy.Take(4), l.Page(0));             // главная — первые 4
-        Assert.Equal(legacy.Skip(4), l.ToolPage.Take(12));   // инструменты — первые 12 ячеек
-        Assert.All(l.ToolPage.Skip(12), c => Assert.Null(c));
+        Assert.Equal(legacy.Skip(4), l.ToolPage.Take(13));   // инструменты — первые 13 ячеек
+        Assert.All(l.ToolPage.Skip(13), c => Assert.Null(c));
     }
 
     [Fact]
     public void MoveToTool_IntoEmptyCell_LeavesHoleBehind()
     {
         var l = new HubTileLayout();
-        Assert.True(l.MoveToTool("pomo", 12));
+        Assert.True(l.MoveToTool("pomo", 14));
         Assert.Null(l.ToolPage[0]);
-        Assert.Equal("pomo", l.ToolPage[12]);
+        Assert.Equal("pomo", l.ToolPage[14]);
         Assert.False(l.IsDefault);
         Assert.Equal(HubTileLayout.Total, l.Order.Count);
     }
@@ -67,10 +67,10 @@ public class HubCellsTests
     public void Swap_KeepsHoles()
     {
         var l = new HubTileLayout();
-        l.MoveToTool("pomo", 12);
+        l.MoveToTool("pomo", 14);
         Assert.True(l.Swap("commands", "pomo"));
         Assert.Equal("pomo", l.ToolPage[1]);
-        Assert.Equal("commands", l.ToolPage[12]);
+        Assert.Equal("commands", l.ToolPage[14]);
         Assert.Null(l.ToolPage[0]);
     }
 

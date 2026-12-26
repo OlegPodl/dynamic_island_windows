@@ -19,10 +19,10 @@ public class Tv138uiTests
     public void Default_HasBothRadioTiles_OnToolPage()
     {
         var l = new HubTileLayout();
-        Assert.Equal(16, HubTileLayout.Total);
+        Assert.Equal(17, HubTileLayout.Total);
         Assert.Equal(1, l.PageOf("wifi"));
         Assert.Equal(1, l.PageOf("btradio"));
-        Assert.Equal(16, l.Order.Distinct().Count());
+        Assert.Equal(17, l.Order.Distinct().Count());
     }
 
     [Fact]
@@ -39,8 +39,9 @@ public class Tv138uiTests
         Assert.Equal("commands", l.ToolPage[2]);
         Assert.Equal("wifi", l.ToolPage[1]);       // первые пустые
         Assert.Equal("btradio", l.ToolPage[4]);
+        Assert.Equal("screen", l.ToolPage[12]);   // третья новая — в следующую пустую
         Assert.Equal("bt", l.ToolPage[11]);
-        Assert.Equal(16, l.Order.Count);
+        Assert.Equal(17, l.Order.Count);
     }
 
     [Fact]
@@ -48,7 +49,7 @@ public class Tv138uiTests
     {
         var legacy = Old14.Reverse().ToArray();
         var l = HubTileLayout.From(legacy);
-        Assert.Equal(legacy.Concat(new[] { "wifi", "btradio" }), l.Order);
+        Assert.Equal(legacy.Concat(new[] { "wifi", "btradio", "screen" }), l.Order);
         Assert.Equal(legacy.Take(4), l.Page(0));
     }
 

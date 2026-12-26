@@ -14,6 +14,7 @@ public enum IslandScreen
     AudioList,
     ClipList,
     Shelf,
+    ScreenTime,
 }
 
 /// <summary>

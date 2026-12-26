@@ -297,6 +297,7 @@ public partial class App : Application
         Session.SessionStarted += (_, _) => ScreenTime.OnGameStarted();
         Session.SessionEnded += (name, played) => ScreenTime.OnGameEnded(name, played);
         ScreenTime.SetEnabled(Settings.ScreenTimeEnabled);
+        _island?.AttachScreenTime(ScreenTime);
     }
 
     private void WireSession()
