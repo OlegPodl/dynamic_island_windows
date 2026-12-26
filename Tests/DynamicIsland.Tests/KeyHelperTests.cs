@@ -228,3 +228,51 @@ public class KeyHelperWiringTests
         Assert.DoesNotContain("new Timer", s);
     }
 }
+
+
+public class BenchInjectTests
+{
+    private const ulong M = BenchInject.QaMarker;
+
+    [Fact] public void AllFiveConditions_Accept() => Assert.True(BenchInject.IsQaKey(true, M, true, "1", true));
+
+    [Theory]
+    [InlineData(false, M, true, "1", true)]    // не программный ввод
+    [InlineData(true, 0UL, true, "1", true)]   // без метки
+    [InlineData(true, 0xE8UL, true, "1", true)]// метка не наша (например маска пилюли)
+    [InlineData(true, M, false, "1", true)]    // не стенд
+    [InlineData(true, M, true, null, true)]    // нет флага
+    [InlineData(true, M, true, "0", true)]
+    [InlineData(true, M, true, "true", true)]
+    [InlineData(true, M, true, "1", false)]    // Release
+    public void AnyMissingCondition_Rejects(bool inj, ulong extra, bool bench, string? flag, bool debug) =>
+        Assert.False(BenchInject.IsQaKey(inj, extra, bench, flag, debug));
+
+    [Fact]
+    public void Marker_Is_QABENCH1()
+    {
+        var b = BitConverter.GetBytes(BenchInject.QaMarker);
+        Assert.Equal("QABENCH1", System.Text.Encoding.ASCII.GetString(b));
+    }
+
+    [Fact]
+    public void Only_Debug_Own_Hook_Reads_It_Helper_And_Release_Never()
+    {
+        var svc = Src("Services/KeyInterceptService.cs").Replace("\r\n", "\n");
+        // и поле, и вызов — только внутри #if DEBUG … #endif
+        Assert.Contains("#if DEBUG\n                if (QaInject && BenchInject.IsQaKey(injected, (ulong)k.dwExtraInfo, true, \"1\", true)) injected = false;", svc);
+        Assert.Contains("#if DEBUG\n    private static readonly bool QaInject = BenchMode.IsOn && Environment.GetEnvironmentVariable(BenchInject.Variable) == \"1\";\n#endif", svc);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(svc, "BenchInject\\.IsQaKey").Count);
+        // в помощнике (Program Files, NativeAOT) нет ни флага, ни метки
+        var h = Src("KeyHelper/Program.cs");
+        Assert.DoesNotContain("BENCH_INJECT", h);
+        Assert.DoesNotContain("BenchInject", h);
+        Assert.DoesNotContain("QaMarker", h);
+        Assert.DoesNotContain("BenchInject", Src("Services/KeyHelperClient.cs"));
+        // и больше нигде в рабочем коде
+        foreach (var f in new[] { "Services/KeyHelperSetup.cs", "Interop/WindowList.cs", "Core/KeyIntercept.cs", "Core/KeyHelperProtocol.cs" })
+            Assert.DoesNotContain("BenchInject", Src(f));
+    }
+
+    private static string Src(string rel, [CallerFilePath] string here = "") => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", rel))).Replace("\r\n", "\n");
+}

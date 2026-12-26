@@ -285,6 +285,10 @@ public sealed class KeyInterceptService : IDisposable
         try { return _isFullscreen(); } catch { return false; }
     }
 
+#if DEBUG
+    private static readonly bool QaInject = BenchMode.IsOn && Environment.GetEnvironmentVariable(BenchInject.Variable) == "1";
+#endif
+
     private IntPtr Callback(int code, IntPtr wParam, IntPtr lParam)
     {
         try
@@ -295,6 +299,9 @@ public sealed class KeyInterceptService : IDisposable
                 int msg = (int)wParam;
                 bool down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
                 bool injected = (k.flags & LLKHF_INJECTED) != 0;
+#if DEBUG
+                if (QaInject && BenchInject.IsQaKey(injected, (ulong)k.dwExtraInfo, true, "1", true)) injected = false; // TV-149: только стенд Debug, флаг и метка qa
+#endif
                 InterceptResult r;
                 bool altCtx = (k.flags & LLKHF_ALTDOWN) != 0;
                 bool modKey = !injected && down && (k.vkCode is 0x5B or 0x5C or 0xA4 or 0xA5 or 0x12);
