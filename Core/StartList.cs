@@ -10,7 +10,8 @@ public sealed record StartEntry(string Title, string Sub, bool IsApp, bool IsFol
 /// <summary>Сборка списка результатов и шаг выбора — без UI, чтобы проверять тестами.</summary>
 public static class StartList
 {
-    public const int MaxRows = 12;
+    /// <summary>Сколько всего находим (приложения + файлы) и сколько строк видно сразу: остальное — прокруткой стрелками, окно не растёт (TV-150).</summary>
+    public const int MaxApps = 20, MaxFiles = 30, MaxRows = MaxApps + MaxFiles, VisibleRows = 12;
 
     /// <summary>Сначала приложения, затем файлы; всего не больше <paramref name="max"/>. Подпись файла — путь, папки — «Папка · путь».</summary>
     public static IReadOnlyList<StartEntry> Build(IEnumerable<StartApp> apps, IEnumerable<StartFile> files, int max = MaxRows) =>
@@ -24,5 +25,20 @@ public static class StartList
         if (count <= 0) return -1;
         int c = Math.Clamp(current, 0, count - 1);
         return ((c + delta) % count + count) % count;
+    }
+
+    /// <summary>
+    /// Первая видимая строка окна из <paramref name="visible"/> строк, чтобы выделенная <paramref name="selected"/> была видна:
+    /// если она уже в окне — остаёмся, выше — подтягиваем её к верху, ниже — к низу. Результат всегда в [0, count - visible].
+    /// </summary>
+    public static int FirstVisible(int selected, int first, int count, int visible = VisibleRows)
+    {
+        if (count <= visible || visible <= 0) return 0;
+        int max = count - visible;
+        int f = Math.Clamp(first, 0, max);
+        int s = Math.Clamp(selected, 0, count - 1);
+        if (s < f) f = s;
+        else if (s >= f + visible) f = s - visible + 1;
+        return Math.Clamp(f, 0, max);
     }
 }

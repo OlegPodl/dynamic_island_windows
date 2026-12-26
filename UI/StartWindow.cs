@@ -12,7 +12,7 @@ using DynamicIsland.Services;
 namespace DynamicIsland.UI;
 
 /// <summary>
-/// Окно «Пуск»-поиска (TV-130): строка ввода и до 12 результатов — приложения, затем файлы. Живёт, только пока открыто:
+/// Окно «Пуск»-поиска (TV-130): строка ввода и до 50 результатов (видно 12, остальные листаются стрелками) — приложения, затем файлы. Живёт, только пока открыто:
 /// постоянных потоков и таймеров нет, поиск запускается на каждый ввод и отменяет предыдущий. Enter — открыть выбранное,
 /// стрелки — выбор, Esc или потеря фокуса — закрыть. Само окно ничего не запускает: только вызывает StartService.Launch/OpenFile,
 /// а те проверяют id и путь по последнему результату.
@@ -25,6 +25,10 @@ internal sealed class StartWindow : Window
     private readonly StartService _service;
     private readonly TextBox _box = new();
     private readonly StackPanel _list = new();
+    private readonly System.Windows.Controls.ScrollViewer _scroll = new();
+    private readonly List<Border> _cells = new();
+    private const double RowHeight = 48;
+    private int _first;
     private readonly TextBlock _empty = new();
     private readonly List<StartEntry> _items = new();
     private CancellationTokenSource? _cts;
@@ -91,7 +95,12 @@ internal sealed class StartWindow : Window
         body.Children.Add(head);
         body.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x26, 255, 255, 255)) });
         _list.Margin = new Thickness(8, 6, 8, 8);
-        body.Children.Add(_list);
+        // окно не растёт: видно VisibleRows строк, остальные листаются стрелками (полосы нет)
+        _scroll.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Hidden;
+        _scroll.HorizontalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled;
+        _scroll.MaxHeight = StartList.VisibleRows * RowHeight + 14;
+        _scroll.Content = _list;
+        body.Children.Add(_scroll);
         body.Children.Add(_empty);
 
         Content = new Border
@@ -124,7 +133,7 @@ internal sealed class StartWindow : Window
         if (q.Length == 0) { Render(Array.Empty<StartEntry>()); return; }
         try
         {
-            var r = await _service.SearchAsync(q, 6, 6, cts.Token);
+            var r = await _service.SearchAsync(q, StartList.MaxApps, StartList.MaxFiles, cts.Token);
             if (cts.IsCancellationRequested || _closing) return;
             var items = StartList.Build(r.Apps, r.Files, Rows);
             Render(items, q);
@@ -138,14 +147,17 @@ internal sealed class StartWindow : Window
         _items.Clear();
         _items.AddRange(items);
         _selected = 0;
+        _first = 0;
         _empty.Text = query == null ? "Начните вводить название приложения или файла" : "Ничего не найдено";
         _empty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Paint();
     }
 
+    /// <summary>Строки строятся один раз на результат; стрелки только перекрашивают выделение и двигают окно прокрутки.</summary>
     private void Paint()
     {
         _list.Children.Clear();
+        _cells.Clear();
         for (int i = 0; i < _items.Count; i++)
         {
             int index = i;
@@ -168,13 +180,24 @@ internal sealed class StartWindow : Window
             row.Children.Add(texts);
             var cell = new Border
             {
-                Child = row, Padding = new Thickness(10, 6, 10, 6), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand,
+                Child = row, Height = RowHeight, Padding = new Thickness(10, 0, 10, 0), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand,
                 Background = index == _selected ? new SolidColorBrush(Color.FromArgb(0x33, 255, 255, 255)) : Brushes.Transparent,
             };
             System.Windows.Automation.AutomationProperties.SetName(cell, e.Title);
             cell.MouseLeftButtonUp += (_, ev) => { _selected = index; ev.Handled = true; Open(); };
             _list.Children.Add(cell);
+            _cells.Add(cell);
         }
+        Highlight();
+    }
+
+    private static readonly Brush SelectedBrush = new SolidColorBrush(Color.FromArgb(0x33, 255, 255, 255));
+
+    private void Highlight()
+    {
+        for (int i = 0; i < _cells.Count; i++) _cells[i].Background = i == _selected ? SelectedBrush : Brushes.Transparent;
+        _first = StartList.FirstVisible(_selected, _first, _items.Count);
+        _scroll.ScrollToVerticalOffset(_first * RowHeight);
     }
 
     private void OnKey(object sender, KeyEventArgs e)
@@ -184,6 +207,8 @@ internal sealed class StartWindow : Window
             case Key.Escape: e.Handled = true; CloseNow(); break;
             case Key.Down: e.Handled = true; Move(+1); break;
             case Key.Up: e.Handled = true; Move(-1); break;
+            case Key.PageDown: e.Handled = true; Jump(+StartList.VisibleRows); break;
+            case Key.PageUp: e.Handled = true; Jump(-StartList.VisibleRows); break;
             case Key.Enter: e.Handled = true; Open(); break;
         }
     }
@@ -192,7 +217,15 @@ internal sealed class StartWindow : Window
     {
         if (_items.Count == 0) return;
         _selected = StartList.Step(_selected, _items.Count, delta);
-        Paint();
+        Highlight();
+    }
+
+    /// <summary>Страница вверх/вниз без круга: упираемся в края.</summary>
+    private void Jump(int delta)
+    {
+        if (_items.Count == 0) return;
+        _selected = Math.Clamp(_selected + delta, 0, _items.Count - 1);
+        Highlight();
     }
 
     private void Open()
