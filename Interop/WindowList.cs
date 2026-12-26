@@ -105,18 +105,31 @@ internal static class WindowList
         if (!Verify(w)) return false;
         var h = new IntPtr(w.Handle);
         if (IsIconic(h)) ShowWindowAsync(h, SwRestore);
-        if (SetForegroundWindow(h) && GetForegroundWindow() == h) return true;
+        // Смена переднего окна применяется асинхронно: сразу после удачного SetForegroundWindow GetForegroundWindow может ещё показывать старое окно.
+        // Живой замер (TV-148): из-за этого лишний «толчок» уходил уже в НОВОЕ окно и первый символ после Alt+Tab пропадал — поэтому сначала ждём применения.
+        if (SetForegroundWindow(h) && WaitForeground(h)) return true;
         // Вывод окна вперёд разрешён только процессу, получившему последний ввод. Когда клавиши ловит помощник (TV-148), право идёт ему,
         // и без «толчка» окно не выходит вперёд — его кнопка на панели лишь мигает. Сначала толчок неназначенной клавишей (0xE8), затем,
         // если не хватило, Alt, но ТОЛЬКО под «маской»: одиночный Alt включает меню окна, и первый напечатанный символ пропадает.
         Tap(KeyMask);
-        if (SetForegroundWindow(h) && GetForegroundWindow() == h) { Log.Write("switch: foreground after nudge"); return true; }
+        if (SetForegroundWindow(h) && WaitForeground(h)) { Log.Write("switch: foreground after nudge"); return true; }
         keybd_event(KeyAlt, 0, 0, UIntPtr.Zero);
         Tap(KeyMask);
         keybd_event(KeyAlt, 0, KeyUp, UIntPtr.Zero);
-        var ok = SetForegroundWindow(h) && GetForegroundWindow() == h;
+        var ok = SetForegroundWindow(h) && WaitForeground(h);
         Log.Write(ok ? "switch: foreground after masked Alt" : "switch: foreground denied");
         return ok;
+    }
+
+    /// <summary>Ждёт, пока окно станет передним (до ~80 мс): смена применяется не мгновенно.</summary>
+    private static bool WaitForeground(IntPtr h)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            if (GetForegroundWindow() == h) return true;
+            System.Threading.Thread.Sleep(10);
+        }
+        return GetForegroundWindow() == h;
     }
 
     private static void Tap(byte vk)

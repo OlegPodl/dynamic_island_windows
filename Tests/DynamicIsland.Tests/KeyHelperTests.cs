@@ -150,10 +150,21 @@ public class KeyHelperWiringTests
     public void Pill_Activation_Nudges_Input_When_Foreground_Is_Denied()
     {
         var w = Src("Interop/WindowList.cs");
-        Assert.Contains("if (SetForegroundWindow(h) && GetForegroundWindow() == h) return true;", w);
-        Assert.Contains("Tap(KeyMask);\n        if (SetForegroundWindow(h) && GetForegroundWindow() == h) { Log.Write(\"switch: foreground after nudge\"); return true; }", w.Replace("\r\n", "\n")); // сначала толчок 0xE8 и проверка
+        Assert.Contains("if (SetForegroundWindow(h) && WaitForeground(h)) return true;", w);
+        Assert.Contains("Tap(KeyMask);\n        if (SetForegroundWindow(h) && WaitForeground(h)) { Log.Write(\"switch: foreground after nudge\"); return true; }", w.Replace("\r\n", "\n")); // сначала толчок 0xE8 и проверка
         Assert.Contains("keybd_event(vk, 0, KeyUp, UIntPtr.Zero);", w);
         Assert.Contains("private static readonly byte KeyMask = (byte)KeyIntercept.VkMask;", w);
+    }
+
+    [Fact]
+    public void Pill_Activation_Waits_For_Foreground_Before_Any_Nudge()
+    {
+        // живой замер (keywatch): первый SetForegroundWindow удавался, но GetForegroundWindow сразу показывал старое окно → лишний толчок 0xE8 шёл в НОВОЕ окно
+        var w = Src("Interop/WindowList.cs");
+        Assert.Contains("private static bool WaitForeground(IntPtr h)", w);
+        Assert.Contains("if (GetForegroundWindow() == h) return true;\n            System.Threading.Thread.Sleep(10);", w.Replace("\r\n", "\n"));
+        // сразу после SetForegroundWindow нет мгновенного сравнения (оно и вызывало ложный толчок)
+        Assert.DoesNotContain("SetForegroundWindow(h) && GetForegroundWindow() == h", w);
     }
 
     [Fact]
