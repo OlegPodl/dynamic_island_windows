@@ -188,10 +188,15 @@ public partial class IslandWindow : Window
     /// Скрыть или показать пилюлю (горячая клавиша, трей). Скрытая — окно не видно, анимации,
     /// опрос загрузки и таймеры стоят, уведомления копятся в очереди.
     /// </summary>
+    /// <summary>Пилюля скрыта (вручную или полноэкранным): перехват Win/Alt+Tab (TV-144) в это время снят.</summary>
+    public bool IsHiddenForIntercept => _userHidden || _autoHidden;
+    public event Action? HiddenStateChanged;
+
     public void SetUserHidden(bool hidden)
     {
         if (_userHidden == hidden) return;
         _userHidden = hidden;
+        HiddenStateChanged?.Invoke();
         if (hidden)
             HideWindowCore();
         else if (!AutoActive || _state == IslandState.Notification)
@@ -206,6 +211,7 @@ public partial class IslandWindow : Window
     {
         if (_autoHidden == hidden) return;
         _autoHidden = hidden;
+        HiddenStateChanged?.Invoke();
         if (!hidden) _autoShown = false;
         if (_userHidden) return;
         if (hidden)
