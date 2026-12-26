@@ -445,6 +445,24 @@ public class KeyInterceptPolicyTests
 
 public class KeyInterceptWiringTests
 {
+    [Theory]
+    [InlineData(0x3000, 0x2000, true)]            // диспетчер задач (High) при нашем Medium
+    [InlineData(0x2000, 0x2000, false)]
+    [InlineData(0x1000, 0x2000, false)]
+    [InlineData(0x2000, 0x3000, false)]           // мы сами от администратора
+    [InlineData(0x3000, 0x3000, false)]           // окно High без повышения при нашем High — не выше
+    [InlineData(int.MaxValue, 0x2000, true)]      // не удалось узнать — считаем выше
+    public void IntegrityRule_Higher_Only_When_Foreground_Is_Above_Us(int fg, int self, bool expected) =>
+        Assert.Equal(expected, DynamicIsland.Interop.IntegrityRule.IsHigher(fg, self));
+
+    [Fact]
+    public void IntegrityOf_Reads_Own_Level_And_Unknown_Pid_Is_Higher()
+    {
+        int own = DynamicIsland.Interop.ForegroundElevation.IntegrityOf((uint)Environment.ProcessId);
+        Assert.InRange(own, 0x1000, 0x4000);                                                       // настоящее RID (Medium/High), а не «не знаем»
+        Assert.Equal(int.MaxValue, DynamicIsland.Interop.ForegroundElevation.IntegrityOf(0xFFFFFFF0)); // нет такого процесса
+    }
+
     [Fact]
     public void Service_Checks_Foreground_Rights_Only_On_First_Win_Alt()
     {
