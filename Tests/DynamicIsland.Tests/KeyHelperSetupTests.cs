@@ -183,3 +183,39 @@ public class KeyHelperSetupWiringTests
         Assert.DoesNotContain("--install", h);
     }
 }
+
+
+public class PowerShellScriptEncodingTests
+{
+    // Windows PowerShell 5.1 читает .ps1 без BOM в ANSI: кириллица превращается в мусор и скрипт не разбирается (TV-152: владелец не смог собрать)
+    [Fact]
+    public void Every_NonAscii_Ps1_Starts_With_Utf8_Bom()
+    {
+        var root = RepoRoot();
+        var bad = new System.Collections.Generic.List<string>();
+        int seen = 0;
+        foreach (var f in Directory.EnumerateFiles(root, "*.ps1", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(root, f).Replace('\\', '/');
+            if (rel.StartsWith("bin/") || rel.StartsWith("obj/") || rel.Contains("/bin/") || rel.Contains("/obj/") || rel.StartsWith(".git/")) continue;
+            seen++;
+            var b = File.ReadAllBytes(f);
+            bool nonAscii = b.Any(c => c > 127);
+            bool bom = b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF;
+            if (nonAscii && !bom) bad.Add(rel);
+        }
+        Assert.True(seen >= 3, "скрипты не найдены — тест не проверяет ничего");
+        Assert.Empty(bad);
+    }
+
+    [Fact]
+    public void The_Known_Scripts_Are_Covered()
+    {
+        var root = RepoRoot();
+        foreach (var f in new[] { "publish.ps1", "publish-keyhelper.ps1", "register-package.ps1", "Tests/QaScripts/send-qa-keys.ps1" })
+            Assert.True(File.Exists(Path.Combine(root, f)), f);
+    }
+
+    private static string RepoRoot([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
+}

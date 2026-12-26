@@ -1,4 +1,4 @@
-# Собирает помощника перехвата Win/Alt+Tab (TV-148) в один маленький exe (NativeAOT) в папку keyhelper-publish.
+﻿# Собирает помощника перехвата Win/Alt+Tab (TV-148) в один маленький exe (NativeAOT) в папку keyhelper-publish.
 # Нужны Visual Studio Build Tools (C++); vswhere.exe добавляем в PATH сами.
 # Запуск: powershell -ExecutionPolicy Bypass -File .\publish-keyhelper.ps1
 $ErrorActionPreference = 'Stop'

@@ -1,4 +1,4 @@
-<#
+﻿<#
   TV-149: программные нажатия для проверки Win и Alt+Tab на СТЕНДЕ (Debug-сборка пилюли, DYNAMICISLAND_BENCH=1, DYNAMICISLAND_BENCH_INJECT=1).
   Нажатия идут с меткой qa (dwExtraInfo = 0x3148434E45424151); пилюля стенда считает их настоящими. Обычная пилюля и помощник их игнорируют.
   Примеры:   .\send-qa-keys.ps1 -Keys WinTap

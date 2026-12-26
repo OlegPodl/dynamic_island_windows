@@ -1,4 +1,4 @@
-# Собирает Dynamic Island в один exe в папке publish.
+﻿# Собирает Dynamic Island в один exe в папке publish.
 # Запуск: powershell -ExecutionPolicy Bypass -File .\publish.ps1
 #   -SelfContained — включить .NET внутрь exe (работает без установленного .NET 8, но весит ~170 МБ в exe, в zip около 70)
 #   -Register      — сразу привязать пакет (доступ к уведомлениям) к папке publish
