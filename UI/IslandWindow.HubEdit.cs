@@ -172,7 +172,15 @@ public partial class IslandWindow
     /// <summary>Положить удержанную плитку в пустое место под точкой: инструменты — пустая ячейка сетки, главная — свободное место плитки.</summary>
     private bool TryPutOnEmpty(string held, object page, Point p)
     {
-        if (page == HubToolsPage && _hubPager.Page == 1) return _tileLayout.MoveToTool(held, ToolCellAt(p));
+        if (page == HubToolsPage && _hubPager.Page == 1)
+        {
+            int cell = ToolCellAt(p);
+            if (cell < 0) return false;
+            var at = _tileLayout.ToolPage[cell];
+            if (at == null) return _tileLayout.MoveToTool(held, cell);
+            // ячейка занята скрытой плиткой (её не видно — выглядит пустой): обмен, скрытая уезжает на место удержанной
+            return at != held && IsTileHidden(at) && _tileLayout.Swap(held, at);
+        }
         if (page != HubMainPage || _hubPager.Page != 0 || _tileLayout.PageOf(held) == 0) return false;
         if (EmptyMainPlaces().All(r => !r.Contains(p))) return false;
         int free = _tileLayout.FirstFreeMainCell();
@@ -181,6 +189,8 @@ public partial class IslandWindow
         var hidden = _tileLayout.Page(0).FirstOrDefault(i => !IsFixedSection(i) && TileById[i].Visibility != Visibility.Visible);
         return hidden != null && _tileLayout.Swap(held, hidden);
     }
+
+    private bool IsTileHidden(string id) => TileById.TryGetValue(id, out var el) && el.Visibility != Visibility.Visible;
 
     /// <summary>Свободные места плиток на главной (в координатах HubMainPage): видимые плитки идут подряд, остальное из двух мест пустое.</summary>
     private List<Rect> EmptyMainPlaces()
@@ -255,10 +265,8 @@ public partial class IslandWindow
         {
             double cw = HubToolsPage.ActualWidth / HubTileLayout.ToolColumns, ch = HubToolsPage.ActualHeight / 3;
             var origin = HubToolsPage.TranslatePoint(new Point(0, 0), HubEditOverlay);
-            var cells = _tileLayout.ToolPage;
-            for (int i = 0; i < cells.Count; i++)
+            foreach (int i in _tileLayout.LooksEmptyToolCells(IsTileHidden))
             {
-                if (cells[i] != null) continue;
                 AddEmptySlot(new Rect(origin.X + (i % HubTileLayout.ToolColumns) * cw + 4, origin.Y + (i / HubTileLayout.ToolColumns) * ch + 4, cw - 8, ch - 8), c);
             }
         }

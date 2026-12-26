@@ -126,7 +126,8 @@ public class HubCellsTests
         var c = System.IO.File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(here, "..", "..", "UI", "IslandWindow.HubEdit.cs")));
         Assert.Contains("s.HubTileCells != null ? HubTileLayout.FromCells(s.HubTileCells) : HubTileLayout.From(s.HubTileOrder)", c);
         Assert.Contains("_settings.HubTileCells = _tileLayout.IsDefault ? null", c);
-        Assert.Contains("_tileLayout.MoveToTool(held, ToolCellAt(p))", c);
+        Assert.Contains("_tileLayout.MoveToTool(held, cell)", c);
+        Assert.Contains("int cell = ToolCellAt(p);", c);
         Assert.Contains("TryPutOnEmpty(_heldTile, sender,", c);
     }
 
@@ -176,6 +177,28 @@ public class HubCellsTests
         Assert.Contains("TextWrapping=\"Wrap\" LineHeight=\"14\"", x); // подсказка переносится на вторую строку, не налезает на точки страниц
         Assert.Contains("MaxWidth=\"200\"", x);
         Assert.Contains("Тапните плитку, затем другую плитку или пустое место", x);
+    }
+
+    [Fact]
+    public void LooksEmptyToolCells_CountsNullAndHiddenTiles()
+    {
+        var l = new HubTileLayout();   // инструменты: 13 плиток в ячейках 0..12, 13 и 14 пусты
+        Assert.Equal(new[] { 13, 14 }, l.LooksEmptyToolCells(_ => false).ToArray());
+        // скрытые плитки (нет устройства) тоже выглядят пустыми и должны обводиться
+        var hidden = new[] { "bt", "bell" };
+        var got = l.LooksEmptyToolCells(id => hidden.Contains(id)).ToArray();
+        Assert.Equal(new[] { 2, 12, 13, 14 }.OrderBy(x => x), got.OrderBy(x => x));   // bell = ячейка 2, bt = ячейка 12
+        Assert.Empty(new HubTileLayout().LooksEmptyToolCells(_ => false).Except(new[] { 13, 14 }));
+    }
+
+    [Fact]
+    public void Ui_DrawsEveryLookEmptyToolCell_AndSwapsWithHidden()
+    {
+        var here = System.IO.Path.GetDirectoryName(Here())!;
+        var c = System.IO.File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(here, "..", "..", "UI", "IslandWindow.HubEdit.cs"))).Replace("\r\n", "\n");
+        Assert.Contains("_tileLayout.LooksEmptyToolCells(IsTileHidden)", c);
+        Assert.Contains("at != held && IsTileHidden(at) && _tileLayout.Swap(held, at)", c);
+        Assert.DoesNotContain("if (cells[i] != null) continue;", c);
     }
 
     private static string Here([System.Runtime.CompilerServices.CallerFilePath] string p = "") => p;

@@ -141,6 +141,21 @@ public sealed class HubTileLayout
         return true;
     }
 
+    /// <summary>
+    /// Ячейки страницы инструментов (0..14), которые выглядят пустыми: пустые и занятые скрытой плиткой (нет устройства/данных — её не видно).
+    /// Пунктиром обводятся все такие ячейки, и в любую можно поставить плитку (в скрытой — обменом: скрытая уезжает на место удержанной).
+    /// </summary>
+    public IReadOnlyList<int> LooksEmptyToolCells(Func<string, bool> isHidden)
+    {
+        var list = new List<int>();
+        for (int i = 0; i < ToolCells; i++)
+        {
+            var id = _cells[MainSlots + i];
+            if (id == null || isHidden(id)) list.Add(i);
+        }
+        return list;
+    }
+
     /// <summary>Первая пустая ячейка главной (0..3); -1 — свободных нет.</summary>
     public int FirstFreeMainCell() => Array.FindIndex(_cells, 0, MainSlots, c => c == null);
 
