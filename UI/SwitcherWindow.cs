@@ -4,8 +4,11 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using System.Windows.Media;
 using DynamicIsland.Core;
+using DynamicIsland.Interop;
 using DynamicIsland.Services;
 
 namespace DynamicIsland.UI;
@@ -15,6 +18,8 @@ namespace DynamicIsland.UI;
 /// Tab/↓/→ — следующее, Shift+Tab/↑/← — предыдущее, Enter или клик — перейти, Delete — закрыть окно, Esc или потеря фокуса — выйти.
 /// Повторное сочетание, пока окно открыто, листает дальше. Список строится при открытии (EnumWindows), потом ничего не работает:
 /// таймеров, потоков и хуков нет, окно существует только пока открыто.
+/// Миниатюры окон (TV-137) рисует DWM: регистрируются при открытии, снимаются при закрытии окна переключателя, по Delete и при смене списка;
+/// свёрнутые окна и те, что не отдали миниатюру, остаются с иконкой. Окно без прозрачности WPF — иначе DWM не рисует миниатюру.
 /// </summary>
 internal sealed class SwitcherWindow : Window
 {
@@ -25,6 +30,11 @@ internal sealed class SwitcherWindow : Window
     private readonly StackPanel _list = new();
     private readonly ScrollViewer _scroll = new();
     private readonly Brush _text;
+    private readonly List<PipThumbnail?> _thumbs = new();
+    private readonly List<Border> _slots = new();
+    private const double ThumbW = 96, ThumbH = 54;
+    private IntPtr _hwnd;
+    private bool _syncQueued;
     private int _selected;
     private bool _closing;
 
@@ -46,8 +56,8 @@ internal sealed class SwitcherWindow : Window
         _text = text;
         _selected = WindowSwitch.InitialIndex(rows.Count);
         WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
-        Background = Brushes.Transparent;
+        AllowsTransparency = false; // слой WPF-прозрачности гасит DWM-миниатюры
+        Background = new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x10));
         Topmost = true;
         ShowInTaskbar = false;
         ResizeMode = ResizeMode.NoResize;
@@ -69,17 +79,71 @@ internal sealed class SwitcherWindow : Window
         body.Children.Add(_scroll);
         Content = new Border
         {
-            CornerRadius = new CornerRadius(22),
-            Background = new SolidColorBrush(Color.FromArgb(0xF5, 0x10, 0x10, 0x10)),
+            Background = new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x10)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x33, 255, 255, 255)),
             BorderThickness = new Thickness(1),
             Child = body,
         };
+        _scroll.ScrollChanged += (_, _) => QueueSync();
+        _hwnd = new WindowInteropHelper(this).EnsureHandle();
+        PipThumbnail.RoundCorners(_hwnd); // Win11: скруглённые углы окна; на Win10 останутся прямыми
+        foreach (var r in _rows) _thumbs.Add(Register(r.Window));
         Paint();
 
         PreviewKeyDown += OnKey;
         Deactivated += (_, _) => CloseNow();
-        Closed += (_, _) => { if (_current == this) _current = null; };
+        Closed += (_, _) => { ReleaseThumbs(); if (_current == this) _current = null; };
+    }
+
+    private PipThumbnail? Register(SwitchWindow w)
+    {
+        if (!SwitcherThumbs.WantsThumb(w.Minimized)) return null;
+        var t = new PipThumbnail();
+        try
+        {
+            if (t.Register(_hwnd, (IntPtr)w.Handle) && t.TryGetSourceSize(out var sw, out var sh) && SwitcherThumbs.Fit(sw, sh, ThumbW, ThumbH) != null) return t;
+        }
+        catch (Exception ex) { Log.Write($"switcher thumb failed: {ex.GetType().Name}"); }
+        t.Dispose();
+        return null;
+    }
+
+    private void ReleaseThumbs()
+    {
+        foreach (var t in _thumbs) t?.Dispose();
+        _thumbs.Clear();
+    }
+
+    private void QueueSync()
+    {
+        if (_syncQueued) return;
+        _syncQueued = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => { _syncQueued = false; SyncThumbs(); }));
+    }
+
+    /// <summary>Ставит миниатюры на места рамок; единожды на открытие/шаг/прокрутку, без таймера.</summary>
+    private void SyncThumbs()
+    {
+        if (_closing || _hwnd == IntPtr.Zero) return;
+        double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        try
+        {
+            var view = _scroll.TransformToAncestor(this).TransformBounds(new Rect(0, 0, _scroll.ViewportWidth, _scroll.ViewportHeight));
+            for (int i = 0; i < _thumbs.Count && i < _slots.Count; i++)
+            {
+                var t = _thumbs[i];
+                if (t == null) continue;
+                var box = _slots[i].TransformToAncestor(this).TransformBounds(new Rect(0, 0, ThumbW, ThumbH));
+                bool vis = SwitcherThumbs.FullyVisible(box.Top, box.Bottom, view.Top, view.Bottom);
+                t.TryGetSourceSize(out var sw, out var sh);
+                var f = SwitcherThumbs.Fit(sw, sh, ThumbW, ThumbH);
+                if (f == null) { t.Update(0, 0, 1, 1, false, false); continue; }
+                var (fx, fy, fw, fh) = f.Value;
+                t.Update((int)Math.Round((box.Left + fx) * dpi), (int)Math.Round((box.Top + fy) * dpi),
+                         (int)Math.Round(fw * dpi), (int)Math.Round(fh * dpi), vis, false);
+            }
+        }
+        catch (Exception ex) { Log.Write($"switcher thumb layout failed: {ex.GetType().Name}"); }
     }
 
     private void CloseNow()
@@ -98,15 +162,25 @@ internal sealed class SwitcherWindow : Window
     private void Paint()
     {
         _list.Children.Clear();
+        _slots.Clear();
         for (int i = 0; i < _rows.Count; i++)
         {
             int index = i;
             var r = _rows[i];
+            bool hasThumb = index < _thumbs.Count && _thumbs[index] != null;
             var icon = new TextBlock
             {
-                Text = "\uE737", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 17,
-                Foreground = _text, Width = 28, VerticalAlignment = VerticalAlignment.Center, Opacity = r.Window.Minimized ? 0.5 : 1,
+                Text = "\uE737", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = hasThumb ? 22 : 17,
+                Foreground = _text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Opacity = r.Window.Minimized ? 0.5 : 1, Visibility = hasThumb ? Visibility.Collapsed : Visibility.Visible,
             };
+            // Рамка под миниатюру: DWM рисует поверх неё; без миниатюры в рамке иконка
+            var slot = new Border
+            {
+                Width = ThumbW, Height = ThumbH, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 12, 0),
+                Background = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)), Child = icon,
+            };
+            _slots.Add(slot);
             var t = new TextBlock { Text = r.Title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = _text, TextTrimming = TextTrimming.CharacterEllipsis };
             var sub = new TextBlock { Text = r.Sub, FontSize = 11, Foreground = _text, Opacity = 0.55, TextTrimming = TextTrimming.CharacterEllipsis };
             var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -115,7 +189,7 @@ internal sealed class SwitcherWindow : Window
             var row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(icon);
+            row.Children.Add(slot);
             Grid.SetColumn(texts, 1);
             row.Children.Add(texts);
             var cell = new Border
@@ -128,6 +202,7 @@ internal sealed class SwitcherWindow : Window
             _list.Children.Add(cell);
             if (index == _selected) cell.BringIntoView();
         }
+        QueueSync();
     }
 
     private void OnKey(object sender, KeyEventArgs e)
@@ -164,6 +239,7 @@ internal sealed class SwitcherWindow : Window
         if (!ok) return; // администраторское окно или уже закрыто — строку не трогаем
         int removed = _selected;
         _rows.RemoveAt(removed);
+        if (removed < _thumbs.Count) { _thumbs[removed]?.Dispose(); _thumbs.RemoveAt(removed); }
         _selected = SwitcherList.SelectionAfterRemove(removed, _rows.Count);
         if (_selected < 0) { CloseNow(); return; }
         Paint();
