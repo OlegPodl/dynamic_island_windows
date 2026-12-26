@@ -56,9 +56,9 @@ public static class MonitorView
     /// <summary>Плитка хаба: «ОЗУ 6,9 ГБ из 15,9 ГБ».</summary>
     public static string HubRam(long used, long total) => $"ОЗУ {Bytes(used)} из {Bytes(total)}";
 
-    /// <summary>Плитка хаба: строка про процессор в количестве («потоков 3 100 · процессов 210»). Легко заменить (напр. на частоту).</summary>
-    public static string HubCpuLine(int threads, int processes) =>
-        $"ЦП: потоков {threads.ToString("N0", Ru)} · процессов {processes.ToString("N0", Ru)}";
+    /// <summary>Плитка хаба: частота процессора — «ЦП 3,6 ГГц»; 0 (система не ответила) — «ЦП …».</summary>
+    public static string HubCpuLine(int mhz) =>
+        mhz <= 0 ? "ЦП …" : "ЦП " + (mhz / 1000.0).ToString("F1", Ru) + " ГГц";
 
     /// <summary>«C: 332 ГБ св. из 465 ГБ».</summary>
     public static string Disk(string name, long free, long total) => $"{name} {Bytes(free)} св. из {Bytes(total)}";

@@ -19,6 +19,31 @@ internal static class SystemStats
         return GetPerformanceInfo(ref p, p.cb) ? ((int)p.ProcessCount, (int)p.ThreadCount) : (0, 0);
     }
 
+    /// <summary>Текущая частота процессора, МГц (среднее по ядрам); 0, если система не ответила. Один лёгкий вызов на тик.</summary>
+    public static int CpuMhz()
+    {
+        int n = Environment.ProcessorCount;
+        int size = Marshal.SizeOf<PROCESSOR_POWER_INFORMATION>();
+        IntPtr buf = Marshal.AllocHGlobal(size * n);
+        try
+        {
+            if (CallNtPowerInformation(11, IntPtr.Zero, 0, buf, (uint)(size * n)) != 0) return 0;
+            long sum = 0;
+            for (int i = 0; i < n; i++) sum += Marshal.PtrToStructure<PROCESSOR_POWER_INFORMATION>(buf + i * size).CurrentMhz;
+            return (int)(sum / n);
+        }
+        catch { return 0; }
+        finally { Marshal.FreeHGlobal(buf); }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROCESSOR_POWER_INFORMATION
+    {
+        public uint Number, MaxMhz, CurrentMhz, MhzLimit, MaxIdleState, CurrentIdleState;
+    }
+
+    [DllImport("powrprof.dll")] private static extern int CallNtPowerInformation(int level, IntPtr input, uint inLen, IntPtr output, uint outLen);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct MEMORYSTATUSEX
     {

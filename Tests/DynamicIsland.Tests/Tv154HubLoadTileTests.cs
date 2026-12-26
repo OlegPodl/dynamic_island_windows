@@ -16,12 +16,11 @@ public class Tv154HubLoadTileTests
     }
 
     [Fact]
-    public void HubCpuLine_ShowsCounts()
+    public void HubCpuLine_ShowsGhz()
     {
-        var t = MonitorView.HubCpuLine(3100, 210);
-        Assert.Contains("потоков", t);
-        Assert.Contains("210", t);
-        Assert.DoesNotContain("%", t);
+        Assert.Equal("ЦП 3,6 ГГц", MonitorView.HubCpuLine(3600));
+        Assert.Equal("ЦП 4,0 ГГц", MonitorView.HubCpuLine(3960));
+        Assert.Equal("ЦП …", MonitorView.HubCpuLine(0));
     }
 
     [Fact]

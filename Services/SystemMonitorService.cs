@@ -110,7 +110,7 @@ internal sealed class SystemMonitorService : IDisposable
             if (_plan.Top && now - _lastTopAt >= TopIntervalMs) RefreshTop(now);
             _tick++;
             snap = new SystemSnapshot(cpu, gpu, _cpuHistory.ToArray(), TimeSpan.FromMilliseconds(now), threads, procs,
-                used, total, _disks, down, up, _topCpu, _topMem);
+                used, total, _disks, down, up, _topCpu, _topMem, SystemStats.CpuMhz());
         }
         try { Updated?.Invoke(snap); } catch { }
     }

@@ -54,7 +54,7 @@ public partial class IslandWindow
         {
             HubCpuText.Text = MonitorView.Percent(s.Cpu);
             HubRamText.Text = MonitorView.HubRam(s.RamUsedBytes, s.RamTotalBytes);
-            HubCpuSub.Text = MonitorView.HubCpuLine(s.Threads, s.Processes);
+            HubCpuSub.Text = MonitorView.HubCpuLine(s.CpuMhz);
             HubGpuText.Text = MonitorView.Percent(s.Gpu);
         }
         else if (_currentLayer == MonitorLayer)

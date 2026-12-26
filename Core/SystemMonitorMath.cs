@@ -18,7 +18,7 @@ internal sealed record SystemSnapshot(
     double Cpu, double Gpu, IReadOnlyList<double> CpuHistory, TimeSpan Uptime, int Threads, int Processes,
     long RamUsedBytes, long RamTotalBytes, IReadOnlyList<DiskUsage> Disks,
     long NetDownBytesPerSec, long NetUpBytesPerSec,
-    IReadOnlyList<AppUsage> TopCpu, IReadOnlyList<AppUsage> TopMem)
+    IReadOnlyList<AppUsage> TopCpu, IReadOnlyList<AppUsage> TopMem, int CpuMhz = 0)
 {
     /// <summary>Занятая память в процентах 0..100.</summary>
     public double RamPercent => SystemMonitorMath.Percent(RamUsedBytes, RamTotalBytes);
