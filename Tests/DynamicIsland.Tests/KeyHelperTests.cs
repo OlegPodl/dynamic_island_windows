@@ -146,12 +146,13 @@ public class KeyHelperWiringTests
         Assert.Contains("_clientPid = 0;", h);                                              // после отключения права никому
     }
 
+    private static string WindowListSrc() => Src("Interop/WindowList.cs").Replace("\r\n", "\n");
+
     [Fact]
     public void Pill_Activation_Nudges_Input_When_Foreground_Is_Denied()
     {
-        var w = Src("Interop/WindowList.cs");
-        Assert.Contains("if (SetForegroundWindow(h) && WaitForeground(h)) return true;", w);
-        Assert.Contains("Tap(KeyMask);\n        if (SetForegroundWindow(h) && WaitForeground(h)) { Log.Write(\"switch: foreground after nudge\"); return true; }", w.Replace("\r\n", "\n")); // сначала толчок 0xE8 и проверка
+        var w = WindowListSrc();
+        Assert.Contains("Tap(KeyMask);\n            if (SetForegroundWindow(h) && await WaitForeground(h, gen, sw, 80)) { Log.Write(\"switch: foreground after nudge\"); return; }", w); // сначала толчок 0xE8 и проверка
         Assert.Contains("keybd_event(vk, 0, KeyUp, UIntPtr.Zero);", w);
         Assert.Contains("private static readonly byte KeyMask = (byte)KeyIntercept.VkMask;", w);
     }
@@ -160,11 +161,38 @@ public class KeyHelperWiringTests
     public void Pill_Activation_Waits_For_Foreground_Before_Any_Nudge()
     {
         // живой замер (keywatch): первый SetForegroundWindow удавался, но GetForegroundWindow сразу показывал старое окно → лишний толчок 0xE8 шёл в НОВОЕ окно
-        var w = Src("Interop/WindowList.cs");
-        Assert.Contains("private static bool WaitForeground(IntPtr h)", w);
-        Assert.Contains("if (GetForegroundWindow() == h) return true;\n            System.Threading.Thread.Sleep(10);", w.Replace("\r\n", "\n"));
-        // сразу после SetForegroundWindow нет мгновенного сравнения (оно и вызывало ложный толчок)
-        Assert.DoesNotContain("SetForegroundWindow(h) && GetForegroundWindow() == h", w);
+        var w = WindowListSrc();
+        Assert.Contains("if (firstOk && await WaitForeground(h, gen, sw, 50)) return;", w);
+        Assert.Contains("if (GetForegroundWindow() == h) return true;\n            if (gen != Volatile.Read(ref _activations) || sw.ElapsedMilliseconds >= untilMs) return GetForegroundWindow() == h;\n            await Task.Delay(10);", w);
+    }
+
+    [Fact]
+    public void Pill_Activation_Never_Blocks_The_UI_Thread()
+    {
+        // TV-151: на потоке UI — один быстрый SetForegroundWindow; ожидание и толчки — в фоне, без Sleep/Wait/Result и без отдельного потока
+        var w = WindowListSrc();
+        var activate = w.Substring(w.IndexOf("public static bool Activate(SwitchWindow w)", StringComparison.Ordinal));
+        activate = activate.Substring(0, activate.IndexOf("private static int _activations", StringComparison.Ordinal));
+        Assert.Contains("bool ok = SetForegroundWindow(h);\n        if (ok && GetForegroundWindow() == h) return true;\n        _ = Settle(h, ok, gen);\n        return true;", activate);
+        Assert.DoesNotContain("Thread.Sleep", w);
+        Assert.DoesNotContain(".Wait(", w);
+        Assert.DoesNotContain(".Result", w);
+        Assert.DoesNotContain("GetAwaiter().GetResult", w);
+        Assert.DoesNotContain("new Thread", w);
+        Assert.DoesNotContain("Task.Run", w);
+        Assert.DoesNotContain("Tap(", activate);                 // толчки не на потоке UI
+        Assert.DoesNotContain("keybd_event", activate);
+    }
+
+    [Fact]
+    public void Pill_Activation_Budget_Is_Small_And_A_Newer_Activation_Cancels_The_Old_One()
+    {
+        Assert.True(DynamicIsland.Interop.WindowList.BudgetMs <= 100);
+        var w = WindowListSrc();
+        Assert.Contains("var ok = SetForegroundWindow(h) && await WaitForeground(h, gen, sw, BudgetMs);", w);   // последний шаг упирается в общий бюджет
+        Assert.Contains("var gen = Interlocked.Increment(ref _activations);", w);
+        // каждый шаг фоновой задачи сверяет «поколение»: запрошено другое окно — чужую активацию не портим
+        Assert.True(System.Text.RegularExpressions.Regex.Matches(w, "gen != Volatile\\.Read\\(ref _activations\\)").Count >= 3);
     }
 
     [Fact]
