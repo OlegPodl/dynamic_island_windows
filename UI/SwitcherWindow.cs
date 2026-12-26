@@ -41,21 +41,24 @@ internal sealed class SwitcherWindow : Window
     private int _selected;
     private bool _closing;
 
-    public static void Toggle(SwitcherService service, double topOffset, Brush text, Brush background, Brush accent)
+    /// <param name="byHook">Открыто по Alt+Tab через перехватчик (TV-144): окно НЕ активируем — клавиши и отпускание Alt приходят хуком, а смена переднего окна при зажатом Alt сбрасывает его автомат (лента оставалась открытой).</param>
+    public static void Toggle(SwitcherService service, double topOffset, Brush text, Brush background, Brush accent, bool byHook = false)
     {
         if (_current != null) { _current.Step(false); return; }
         var rows = SwitcherList.Rows(service.Snapshot()).ToList();
         if (rows.Count == 0) return;
-        _current = new SwitcherWindow(service, rows, topOffset, text, background, accent);
+        _current = new SwitcherWindow(service, rows, topOffset, text, background, accent, byHook);
         var w = _current;
         w.Show();
         if (w._closing || !w.IsVisible) return; // потеряли фокус прямо при показе и закрылись — Activate на закрытом окне бросает
+        if (byHook) return; // фокус не берём: передний план остаётся у окна пользователя
         w.Activate();
         w.Focus();
     }
 
-    private SwitcherWindow(SwitcherService service, List<SwitcherRow> rows, double topOffset, Brush text, Brush background, Brush accent)
+    private SwitcherWindow(SwitcherService service, List<SwitcherRow> rows, double topOffset, Brush text, Brush background, Brush accent, bool byHook)
     {
+        ShowActivated = !byHook;
         _service = service;
         _rows = rows;
         _text = text;
