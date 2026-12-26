@@ -11,7 +11,9 @@
   (Win без нашей метки или без флага — открывается обычный Пуск Windows).
 #>
 param(
-    [ValidateSet('WinTap', 'AltTab')][string]$Keys = 'WinTap',
+    [ValidateSet('WinTap', 'AltTab', 'Type', 'AltTabType')][string]$Keys = 'WinTap',
+    [string]$Text = 'abc',          # для Type и AltTabType: A-Z, 0-9, пробел; уходят КОДЫ клавиш, символ зависит от раскладки (в русской «abc» → «фис»)
+    [int]$TypeDelayMs = 30,         # для AltTabType: пауза между Alt-up и первой буквой (как быстро печатает человек после Alt+Tab)
     [int]$Tabs = 1,
     [int]$HoldMs = 120
 )
@@ -35,15 +37,27 @@ $marker = [uint64]0x3148434E45424151
 function Send-Key([int]$vk, [bool]$up) {
     if ([Qa.Kb]::Key([uint16]$vk, $up, $marker) -ne 1) { throw "SendInput не отправил клавишу $vk" }
 }
+# набор текста: буквы/цифры/пробел с меткой qa (отпускаются сразу; если ошибка между down и up — finally ниже отпустит)
+function Type-Text([string]$t) {
+    if ($t -notmatch '^[A-Za-z0-9 ]+$') { throw "Type: допустимы только A-Z, 0-9 и пробел (проверяется до отправки первой клавиши)" }
+    foreach ($ch in $t.ToUpperInvariant().ToCharArray()) {
+        if ($ch -notmatch '^[A-Z0-9 ]$') { throw "Type: допустимы только A-Z, 0-9 и пробел, получено '$ch'" }
+        $vk = [int][char]$ch
+        Send-Key $vk $false; $script:down += $vk; Start-Sleep -Milliseconds 15; Send-Key $vk $true
+        $script:down = @($script:down | Where-Object { $_ -ne $vk }); Start-Sleep -Milliseconds 25
+    }
+}
 $down = @()
 try {
     switch ($Keys) {
         'WinTap' { Send-Key 0x5B $false; $down += 0x5B; Start-Sleep -Milliseconds $HoldMs; Send-Key 0x5B $true; $down = @() }
-        'AltTab' {
+        { $_ -in 'AltTab', 'AltTabType' } {
             Send-Key 0xA4 $false; $down += 0xA4; Start-Sleep -Milliseconds $HoldMs
             for ($n = 0; $n -lt $Tabs; $n++) { Send-Key 0x09 $false; $down += 0x09; Start-Sleep -Milliseconds 40; Send-Key 0x09 $true; $down = @($down | Where-Object { $_ -ne 0x09 }); Start-Sleep -Milliseconds $HoldMs }
             Send-Key 0xA4 $true; $down = @()
+            if ($Keys -eq 'AltTabType') { Start-Sleep -Milliseconds $TypeDelayMs; Type-Text $Text }
         }
+        'Type' { Type-Text $Text }
     }
 }
 finally { foreach ($vk in $down) { Send-Key $vk $true } }
