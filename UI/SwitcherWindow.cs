@@ -33,6 +33,7 @@ internal sealed class SwitcherWindow : Window
     private readonly Brush _text, _accent;
     private readonly int _radius;
     private readonly List<PipThumbnail?> _thumbs = new();
+    private readonly List<ImageSource?> _icons = new(); // значки программ: копии картинок, живут только пока открыто окно
     private readonly List<(int Index, Border Slot, double W, double H)> _slots = new();
     private IntPtr _hwnd;
     private bool _syncQueued;
@@ -99,6 +100,7 @@ internal sealed class SwitcherWindow : Window
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
         PipThumbnail.RoundCorners(_hwnd); // Win11: скруглённые углы окна; на Win10 останутся прямыми
         foreach (var r in _rows) _thumbs.Add(Register(r.Window));
+        foreach (var r in _rows) _icons.Add(SwitcherThumbs.WantsIcon(r.Window.Elevated) ? WindowIcon.Get((IntPtr)r.Window.Handle, r.Window.ExePath) : null);
         Paint();
 
         PreviewKeyDown += OnKey;
@@ -106,6 +108,7 @@ internal sealed class SwitcherWindow : Window
         Closed += (_, _) =>
         {
             ReleaseThumbs();
+            _icons.Clear();
             if (_current == this) _current = null;
             // Окно и его дерево — мусор: один раз собираем сразу после закрытия, а не ждём сброс раз в 15 минут (без таймера: после очереди ввода)
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => GC.Collect(2, GCCollectionMode.Forced, true, true)));
@@ -202,9 +205,15 @@ internal sealed class SwitcherWindow : Window
                 Background = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)), Child = icon,
             };
             _slots.Add((i, slot, bw, bh));
+            // Значок программы — в полосе под рамкой справа: DWM рисует миниатюру поверх всего, что внутри рамки
+            double iconSize = selected ? 24 : 16;
+            var panel = new StackPanel();
+            panel.Children.Add(slot);
+            if (i < _icons.Count && _icons[i] != null)
+                panel.Children.Add(new Image { Source = _icons[i], Width = iconSize, Height = iconSize, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 4, 4, 0) });
             var cell = new Border
             {
-                Child = slot, Padding = new Thickness(4), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand,
+                Child = panel, Padding = new Thickness(4), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand,
                 Margin = new Thickness(i == first ? 0 : SwitcherStrip.Gap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Bottom,
                 BorderThickness = new Thickness(2), BorderBrush = selected ? _accent : Brushes.Transparent,
                 Opacity = selected ? 1 : 0.7,
@@ -257,6 +266,7 @@ internal sealed class SwitcherWindow : Window
         int removed = _selected;
         _rows.RemoveAt(removed);
         if (removed < _thumbs.Count) { _thumbs[removed]?.Dispose(); _thumbs.RemoveAt(removed); }
+        if (removed < _icons.Count) _icons.RemoveAt(removed);
         _selected = SwitcherList.SelectionAfterRemove(removed, _rows.Count);
         if (_selected < 0) { CloseNow(); return; }
         Paint();

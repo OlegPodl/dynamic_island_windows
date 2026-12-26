@@ -93,3 +93,40 @@ public class Tv143Tests
         Assert.Contains("Color.FromRgb(c.R, c.G, c.B)", s);                      // альфу срезаем: окно непрозрачное
     }
 }
+
+public class Tv143IconTests
+{
+    private static string Here([CallerFilePath] string p = "") => p;
+    private static string Src(string dir, string file) =>
+        File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", dir, file))).Replace("\r\n", "\n");
+
+    [Fact]
+    public void WantsIcon_NotForElevated() { Assert.True(SwitcherThumbs.WantsIcon(false)); Assert.False(SwitcherThumbs.WantsIcon(true)); }
+
+    [Fact]
+    public void WindowIcon_OnlyHicon_WithTimeout_WindowIconsNotDestroyed_FileIconDestroyed()
+    {
+        var s = Src("Interop", "WindowIcon.cs");
+        Assert.Contains("SMTO_ABORTIFHUNG", s);                                   // зависшее окно не вешает переключатель
+        Assert.Contains("ToImage(h, destroy: false)", s);                         // значок окна — чужой, не уничтожаем
+        Assert.Contains("ToImage(info.hIcon, destroy: true)", s);                 // значок файла — наш, уничтожаем
+        Assert.Contains("finally { if (destroy) DestroyIcon(hIcon); }", s);
+        Assert.Contains("src.Freeze();", s);                                      // копия пикселей, без дескриптора
+        Assert.Contains("GCLP_HICON", s);
+        Assert.Contains("SHGFI_ICON", s);
+        Assert.DoesNotContain("LoadLibrary", s);                                  // чужой код не загружаем
+        Assert.DoesNotContain("ExtractIcon", s);
+        Assert.DoesNotContain("Process.Start", s);
+    }
+
+    [Fact]
+    public void Window_IconsOnlyForNonElevated_ClearedOnClose_DroppedOnDelete_PlacedOutsideThumbnail()
+    {
+        var s = Src("UI", "SwitcherWindow.cs");
+        Assert.Contains("SwitcherThumbs.WantsIcon(r.Window.Elevated) ? WindowIcon.Get(", s);
+        Assert.Contains("ReleaseThumbs();\n            _icons.Clear();", s);
+        Assert.Contains("if (removed < _icons.Count) _icons.RemoveAt(removed);", s);
+        Assert.Contains("panel.Children.Add(slot);", s);                          // значок рядом с рамкой, не внутри неё (DWM рисует поверх)
+        Assert.DoesNotContain("DispatcherTimer", s);
+    }
+}
