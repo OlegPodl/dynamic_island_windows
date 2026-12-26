@@ -10,6 +10,7 @@ namespace DynamicIsland;
 ///   DynamicIsland.exe claude-hook            — хук Claude Code (JSON события приходит в stdin)
 ///   DynamicIsland.exe notify "Заголовок" ["Текст"] ["Приложение"] — показать своё уведомление
 ///   DynamicIsland.exe install-claude-hooks   — прописать хуки в %USERPROFILE%\.claude\settings.json
+///   DynamicIsland.exe helper-setup install|uninstall --sid S-… [--src путь] — только повышенный запуск из настроек (TV-148)
 /// </summary>
 public static class Program
 {
@@ -28,6 +29,8 @@ public static class Program
                     return Core.StatusLineCommand.Run();
                 case "install-claude-hooks":
                     return ClaudeHooksInstaller.Install();
+                case "helper-setup":
+                    return KeyHelperSetup.RunWorker(args); // повышенный запуск установки помощника перехвата (TV-148)
             }
         }
 

@@ -131,6 +131,22 @@ public sealed class KeyInterceptService : IDisposable
         toJoin?.Join(1000);
     }
 
+    /// <summary>Помощник только что установили/запустили: подключиться сразу, не ждя повторных попыток. true — перехват ведёт помощник.</summary>
+    public bool AttachHelperNow()
+    {
+        Thread? toJoin = null;
+        lock (_gate)
+        {
+            if (_disposed || !_wanted) return false;
+            if (_client != null) return true;
+            if (!TryAttachHelperLocked()) return false;
+            CancelRetryLocked();
+            toJoin = StopOwnHookLocked(); // помощник взял перехват — свой хук снимаем, иначе будет два Start
+        }
+        toJoin?.Join(1000);
+        return true;
+    }
+
     private bool TryAttachHelperLocked()
     {
         if (_client != null) return true;

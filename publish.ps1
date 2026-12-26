@@ -1,4 +1,4 @@
-﻿# Собирает Dynamic Island в один exe в папке publish.
+# Собирает Dynamic Island в один exe в папке publish.
 # Запуск: powershell -ExecutionPolicy Bypass -File .\publish.ps1
 #   -SelfContained — включить .NET внутрь exe (работает без установленного .NET 8, но весит ~170 МБ в exe, в zip около 70)
 #   -Register      — сразу привязать пакет (доступ к уведомлениям) к папке publish
@@ -35,6 +35,13 @@ dotnet publish (Join-Path $PSScriptRoot 'Hook\DynamicIsland.Hook.csproj') -c Rel
     -p:DebugType=None `
     -o $out
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# Помощник перехвата Win/Alt+Tab (TV-148, NativeAOT) рядом с пилюлей: из него настройки ставят помощника в Program Files (с UAC).
+# Нужны VS Build Tools (C++); нет их — публикация пилюли не ломается, просто без помощника.
+$vsInstaller = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
+if (Test-Path $vsInstaller) { $env:PATH += ";$vsInstaller" }
+dotnet publish (Join-Path $PSScriptRoot 'KeyHelper\DynamicIsland.KeyHelper.csproj') -c Release -o $out
+if ($LASTEXITCODE -ne 0) { Write-Warning 'Помощник перехвата не собрался: пилюля соберётся без него (перехват своим хуком, без админ-окон).' }
 
 $exe = Join-Path $out 'DynamicIsland.exe'
 Write-Host ("Готово: {0} ({1:N1} МБ)" -f $exe, ((Get-Item $exe).Length / 1MB))

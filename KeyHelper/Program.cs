@@ -6,7 +6,7 @@ using System.Threading;
 using DynamicIsland.Core;
 using DynamicIsland.Interop;
 
-[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)] // библиотеки только из System32, даже если exe запущен не из Program Files
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)] // библиотеки только из System32, даже если exe запущен не из своей защищённой папки
 
 namespace DynamicIsland.KeyHelper;
 
