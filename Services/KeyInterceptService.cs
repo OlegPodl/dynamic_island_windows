@@ -175,7 +175,7 @@ public sealed class KeyInterceptService : IDisposable
                     r = _auto.OnKey((int)k.vkCode, down, injected, k.time);
                 }
                 if (stale != InterceptAction.None) Raise(stale);
-                if (!KeyInterceptPolicy.AllowAction(r.Action, IsFullscreenSafe()))
+                if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, IsFullscreenSafe())) // Probe только на самом перехвате, не на каждой клавише
                 {
                     // полноэкранное окно (игра) спереди: пусть работают обычные Win и Alt+Tab
                     lock (_gate) _auto.Reset();

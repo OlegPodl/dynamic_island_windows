@@ -284,7 +284,9 @@ public class KeyInterceptWiringTests
         Assert.DoesNotContain("DispatcherTimer", svc);
         Assert.Contains("new Thread(", svc);
         Assert.Contains("UnhookWindowsHookEx(_kb)", svc);
-        Assert.Contains("KeyInterceptPolicy.AllowAction(r.Action, IsFullscreenSafe())", svc); // в игре — обычные Win/Alt+Tab
+        Assert.Contains("if (r.Action is InterceptAction.OpenStart or InterceptAction.OpenSwitcher && !KeyInterceptPolicy.AllowAction(r.Action, IsFullscreenSafe()))", svc); // в игре — обычные Win/Alt+Tab, проба только на Open*
+        // IsFullscreenSafe() (Probe) зовётся лишь из Reevaluate и на Open*, не на каждой клавише
+        Assert.Equal(3, svc.Split("IsFullscreenSafe()").Length - 1); // объявление, Reevaluate и одно условие на Open*
         Assert.Contains("if (fs && _kb != IntPtr.Zero)", svc); // в игре клавиатурный хук снимается совсем
         Assert.Contains("else if (!fs && _kb == IntPtr.Zero)", svc); // и возвращается, когда игра ушла
         Assert.Contains("private bool Reevaluate()", svc);
