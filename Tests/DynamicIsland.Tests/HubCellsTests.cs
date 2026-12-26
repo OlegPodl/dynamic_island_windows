@@ -7,14 +7,14 @@ namespace DynamicIsland.Tests;
 public class HubCellsTests
 {
     [Fact]
-    public void Default_FirstTenToolCellsFilled_LastFiveEmpty()
+    public void Default_FirstTwelveToolCellsFilled_LastThreeEmpty()
     {
         var l = new HubTileLayout();
         Assert.Equal(HubTileLayout.CellCount, l.Cells.Count);
         Assert.Equal(HubTileLayout.ToolCells, l.ToolPage.Count);
         Assert.Equal("pomo", l.ToolPage[0]);
-        Assert.Equal("bt", l.ToolPage[9]);
-        Assert.All(l.ToolPage.Skip(10), c => Assert.Null(c));
+        Assert.Equal("bt", l.ToolPage[11]);
+        Assert.All(l.ToolPage.Skip(12), c => Assert.Null(c));
         Assert.True(l.IsDefault);
     }
 
@@ -25,8 +25,8 @@ public class HubCellsTests
         var l = HubTileLayout.From(legacy);
         Assert.Equal(legacy, l.Order);                       // тот же порядок
         Assert.Equal(legacy.Take(4), l.Page(0));             // главная — первые 4
-        Assert.Equal(legacy.Skip(4), l.ToolPage.Take(10));   // инструменты — первые 10 ячеек
-        Assert.All(l.ToolPage.Skip(10), c => Assert.Null(c));
+        Assert.Equal(legacy.Skip(4), l.ToolPage.Take(12));   // инструменты — первые 12 ячеек
+        Assert.All(l.ToolPage.Skip(12), c => Assert.Null(c));
     }
 
     [Fact]

@@ -14,11 +14,11 @@ public class Tv94Tests
         File.ReadAllText(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", a, b));
 
     [Fact]
-    public void Default_IsFourOnMain_TenOnTools_AsBefore()
+    public void Default_IsFourOnMain_TwelveOnTools()
     {
         var l = new HubTileLayout();
         Assert.Equal(new[] { "clock", "clip", "load", "claude" }, l.Page(0));
-        Assert.Equal(10, l.Page(1).Count());
+        Assert.Equal(12, l.Page(1).Count());
         Assert.Equal("pomo", l.Page(1).First());
         Assert.Equal("bt", l.Page(1).Last());
         Assert.True(l.IsDefault);

@@ -1117,6 +1117,7 @@ public partial class IslandWindow : Window
         UpdateShelfTile();
         UpdateClock();
         UpdateBt(); // заряд: при показе хаба и по событию сервиса, не на каждом тике часов
+        RefreshRadios(); // Wi-Fi/Bluetooth: перечитать при показе хаба и по событию радио, без опроса
         ApplyHubSlots();
         RenderHubNotifs();
         RenderHubClip();

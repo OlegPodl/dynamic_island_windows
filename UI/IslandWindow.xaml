@@ -543,6 +543,20 @@
                             <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock Text="Настройки" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
                         </StackPanel>
                     </Border>
+                    <Border x:Name="HubWifiTile" Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubWifi_Click" Visibility="Collapsed"
+                            AutomationProperties.AutomationId="HubWifiButton" AutomationProperties.Name="Wi-Fi">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock x:Name="WifiGlyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE701;" FontSize="20" HorizontalAlignment="Center" Opacity="0.55" />
+                            <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock x:Name="WifiText" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="HubBtRadioTile" Style="{StaticResource ToolTile}" MouseLeftButtonUp="HubBtRadio_Click" Visibility="Collapsed"
+                            AutomationProperties.AutomationId="HubBtRadioButton" AutomationProperties.Name="Bluetooth">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock x:Name="BtRadioGlyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE702;" FontSize="20" HorizontalAlignment="Center" Opacity="0.55" />
+                            <Viewbox StretchDirection="DownOnly" Margin="0,6,0,0" HorizontalAlignment="Center"><TextBlock x:Name="BtRadioText" FontSize="12" HorizontalAlignment="Center" /></Viewbox>
+                        </StackPanel>
+                    </Border>
                 <!-- Конец страницы инструментов -->
                 </Grid>
 

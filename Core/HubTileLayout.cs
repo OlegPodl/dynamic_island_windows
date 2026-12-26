@@ -5,14 +5,14 @@ using System.Linq;
 namespace DynamicIsland.Core;
 
 /// <summary>
-/// Раскладка плиток хаба по ячейкам: 4 места на главной и 15 ячеек (5×3) на странице инструментов; плиток 14,
+/// Раскладка плиток хаба по ячейкам: 4 места на главной и 15 ячеек (5×3) на странице инструментов; плиток 16,
 /// остальные ячейки инструментов пустые — плитку можно ставить с пропусками. Плеер/PiP сюда не входят.
 /// Старый формат (список из 14 id по порядку) читается без потерь: первые 4 — главная, следующие 10 — первые ячейки инструментов.
 /// </summary>
 public sealed class HubTileLayout
 {
     public const int MainSlots = 4;
-    public const int ToolSlots = 10;
+    public const int ToolSlots = 12;
     public const int Total = MainSlots + ToolSlots;
     public const int ToolCells = 15, ToolColumns = 5;
     public const int CellCount = MainSlots + ToolCells;
@@ -21,8 +21,11 @@ public sealed class HubTileLayout
     public static readonly string[] DefaultOrder =
     {
         "clock", "clip", "load", "claude",
-        "pomo", "commands", "bell", "audio", "screenshot", "shelf", "picker", "screentext", "settings", "bt", // «bt» (нет устройства — скрыта) последней: пропуск не оставляет дыры посреди страницы
+        "pomo", "commands", "bell", "audio", "screenshot", "shelf", "picker", "screentext", "settings", "wifi", "btradio", "bt", // «bt» (нет устройства — скрыта) последней: пропуск не оставляет дыры посреди страницы
     };
+
+    /// <summary>Плитки, появившиеся позже (TV-138): в сохранённой раскладке без них они встают в первые свободные ячейки, а не сбрасывают расстановку.</summary>
+    private static readonly string[] AddedLater = { "wifi", "btradio" };
 
     private readonly string?[] _cells;
 
@@ -41,6 +44,9 @@ public sealed class HubTileLayout
     public static HubTileLayout From(IEnumerable<string>? saved)
     {
         var list = saved?.ToArray();
+        // Старый список без Wi-Fi/Bluetooth-тумблеров: новые плитки в конец инструментов
+        if (list != null && list.Length == Total - AddedLater.Length && list.All(id => id != null && DefaultOrder.Contains(id) && !AddedLater.Contains(id)))
+            list = list.Concat(AddedLater).ToArray();
         if (list == null || list.Length != Total) return new HubTileLayout();
         if (list.Any(id => id == null) || list.Distinct().Count() != Total) return new HubTileLayout();
         if (!list.All(id => DefaultOrder.Contains(id))) return new HubTileLayout();
@@ -52,15 +58,30 @@ public sealed class HubTileLayout
     {
         var list = saved?.Select(c => string.IsNullOrEmpty(c) ? null : c).ToArray();
         if (list == null || list.Length != CellCount) return new HubTileLayout();
+        PlaceAddedLater(list);
         var ids = list.Where(c => c != null).Select(c => c!).ToList();
         if (ids.Count != Total || ids.Distinct().Count() != Total || !ids.All(id => DefaultOrder.Contains(id))) return new HubTileLayout();
         return new HubTileLayout(list);
     }
 
+    /// <summary>Сохранение до TV-138 не знает про новые плитки: ставим их в первые пустые ячейки инструментов (если без них раскладка целая).</summary>
+    private static void PlaceAddedLater(string?[] cells)
+    {
+        var ids = cells.Where(c => c != null).Select(c => c!).ToList();
+        var missing = AddedLater.Where(a => !ids.Contains(a)).ToList();
+        if (missing.Count == 0 || ids.Count != Total - missing.Count) return;
+        foreach (var id in missing)
+        {
+            int free = Array.FindIndex(cells, MainSlots, c => c == null);
+            if (free < 0) return;
+            cells[free] = id;
+        }
+    }
+
     /// <summary>Все ячейки: 0..3 главная, дальше инструменты по строкам; null — пусто.</summary>
     public IReadOnlyList<string?> Cells => _cells;
 
-    /// <summary>Плитки по порядку ячеек, без пустых (14 штук).</summary>
+    /// <summary>Плитки по порядку ячеек, без пустых (16 штук).</summary>
     public IReadOnlyList<string> Order => _cells.Where(c => c != null).Select(c => c!).ToArray();
 
     /// <summary>Плитки страницы по ячейкам: 0 — главная, 1 — инструменты (пустые пропущены).</summary>

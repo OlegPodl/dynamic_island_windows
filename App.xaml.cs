@@ -28,6 +28,7 @@ public partial class App : Application
     private NetworkAlertsService? _net;
     private PowerAlertsService? _powerAlerts;
     private BtBatteryService? _btBattery;
+    private RadioService? _radios;
     private ClipboardHistoryService? _clipboard;
     private CaptureIndicatorService? _capture;
     private WeatherService? _weather;
@@ -157,6 +158,9 @@ public partial class App : Application
         _btBattery = new BtBatteryService(Queue, () => Settings.ShowPowerAlerts, Dispatcher, () => Settings.GamepadBatteryEnabled);
         _btBattery.Start();
         _island.AttachBt(_btBattery);
+        var radioToggles = new RadioToggles();
+        _radios = new RadioService(radioToggles);
+        _island.AttachRadios(radioToggles, _radios);
         Pomodoro.Configure(PomodoroLimits.ToSpan(Settings.PomodoroWorkMinutes), PomodoroLimits.ToSpan(Settings.PomodoroBreakMinutes));
         _powerAlerts.Start(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
         _clipboard = new ClipboardHistoryService(Dispatcher, Settings.ClipboardHistorySize);
@@ -435,6 +439,7 @@ public partial class App : Application
         _net?.Dispose();
         _powerAlerts?.Dispose();
         _btBattery?.Dispose();
+        _radios?.Dispose();
         _clipboard?.Dispose();
         _capture?.Dispose();
         _weather?.Dispose();
