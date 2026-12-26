@@ -32,6 +32,7 @@ public sealed class ScreenTimeService : IDisposable
     private DateTime _lastSave = DateTime.MinValue;
     private bool _on, _disposed;
     private int _curPid;
+    private System.Threading.Timer? _idleTimer;
 
     /// <param name="isPlayer">Идёт ли воспроизведение в окне этого exe (SMTC Playing у его приложения или полноэкранное видео) — тогда простой без ввода считается.</param>
     /// <param name="isGamePid">Окно этого процесса — активная игровая сессия TV-111 (время игры берётся из сессии).</param>
@@ -54,11 +55,11 @@ public sealed class ScreenTimeService : IDisposable
     /// <summary>Рейтинг приложений или игр за days дней (1 — сегодня, 7 — неделя).</summary>
     public System.Collections.Generic.List<ScreenTimeRow> Top(int days, bool games, int top)
     {
-        lock (_gate) { if (_on) _tracker.Checkpoint(DateTime.Now, IdleTime.Get(), _isPlayer(_tracker.Current)); return _log.Top(DateTime.Now, days, games, top); }
+        lock (_gate) { if (_on) _tracker.Checkpoint(DateTime.Now, IdleTime.Get(), _isPlayer(_tracker.Current)); ArmIdle(); return _log.Top(DateTime.Now, days, games, top); }
     }
 
     /// <summary>Всего секунд за days дней.</summary>
-    public long Total(int days) { lock (_gate) { if (_on) _tracker.Checkpoint(DateTime.Now, IdleTime.Get(), _isPlayer(_tracker.Current)); return _log.Total(DateTime.Now, days); } }
+    public long Total(int days) { lock (_gate) { if (_on) _tracker.Checkpoint(DateTime.Now, IdleTime.Get(), _isPlayer(_tracker.Current)); ArmIdle(); return _log.Total(DateTime.Now, days); } }
 
     /// <summary>Включить/выключить учёт (по умолчанию включён). Выключение закрывает отрезок и снимает хук и подписки.</summary>
     public void SetEnabled(bool enabled)
@@ -77,7 +78,7 @@ public sealed class ScreenTimeService : IDisposable
                 SystemEvents.PowerModeChanged += OnPower;
                 var fg = ForegroundPid.Get();
                 _curPid = fg;
-                _tracker.Resume(NameOf(fg), DateTime.Now, fg > 0 && _isGamePid(fg));
+                _tracker.Resume(NameOf(fg), DateTime.Now, fg > 0 && _isGamePid(fg)); ArmIdle();
             }
             else
             {
@@ -90,7 +91,7 @@ public sealed class ScreenTimeService : IDisposable
     /// <summary>Игровая сессия началась (App: Session.SessionStarted).</summary>
     public void OnGameStarted()
     {
-        lock (_gate) { if (_on) _tracker.MarkGame(DateTime.Now, IdleTime.Get(), false); }
+        lock (_gate) { if (_on) _tracker.MarkGame(DateTime.Now, IdleTime.Get(), false); ArmIdle(); }
     }
 
     /// <summary>Игровая сессия закончилась (App: Session.SessionEnded).</summary>
@@ -111,7 +112,7 @@ public sealed class ScreenTimeService : IDisposable
         {
             _log.Clear();
             Save();
-            if (_on) _tracker.Checkpoint(DateTime.Now, IdleTime.Get(), false);
+            if (_on) _tracker.Checkpoint(DateTime.Now, IdleTime.Get(), false); ArmIdle();
         }
     }
 
@@ -127,7 +128,7 @@ public sealed class ScreenTimeService : IDisposable
             {
                 if (!_on || _disposed) return;
                 var now = DateTime.Now;
-                _tracker.Foreground(name, now, IdleTime.Get(), _isPlayer(_tracker.Current), pid > 0 && _isGamePid(pid));
+                _tracker.Foreground(name, now, IdleTime.Get(), _isPlayer(_tracker.Current), pid > 0 && _isGamePid(pid)); ArmIdle();
                 _curPid = pid;
                 Flush(false);
             }
@@ -143,9 +144,9 @@ public sealed class ScreenTimeService : IDisposable
             {
                 if (!_on || _disposed) return;
                 if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect)
-                { _tracker.Pause(DateTime.Now, IdleTime.Get(), false); Flush(true); }
+                { _tracker.Pause(DateTime.Now, IdleTime.Get(), false); DisarmIdle(); Flush(true); }
                 else if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
-                { int fg = ForegroundPid.Get(); _curPid = fg; _tracker.Resume(NameOf(fg), DateTime.Now, fg > 0 && _isGamePid(fg)); }
+                { int fg = ForegroundPid.Get(); _curPid = fg; _tracker.Resume(NameOf(fg), DateTime.Now, fg > 0 && _isGamePid(fg)); ArmIdle(); }
             }
         }
         catch (Exception ex) { Log.Write($"screentime session failed: {ex.GetType().Name}"); }
@@ -158,11 +159,37 @@ public sealed class ScreenTimeService : IDisposable
             lock (_gate)
             {
                 if (!_on || _disposed) return;
-                if (e.Mode == PowerModes.Suspend) { _tracker.Pause(DateTime.Now, IdleTime.Get(), false); Flush(true); }
-                else if (e.Mode == PowerModes.Resume) { int fg = ForegroundPid.Get(); _curPid = fg; _tracker.Resume(NameOf(fg), DateTime.Now, fg > 0 && _isGamePid(fg)); }
+                if (e.Mode == PowerModes.Suspend) { _tracker.Pause(DateTime.Now, IdleTime.Get(), false); DisarmIdle(); Flush(true); }
+                else if (e.Mode == PowerModes.Resume) { int fg = ForegroundPid.Get(); _curPid = fg; _tracker.Resume(NameOf(fg), DateTime.Now, fg > 0 && _isGamePid(fg)); ArmIdle(); }
             }
         }
         catch (Exception ex) { Log.Write($"screentime power failed: {ex.GetType().Name}"); }
+    }
+
+    /// <summary>
+    /// Одноразовый таймер на IdleLimit, пока окно спереди: единственное, что видит простой до клика (клик обнуляет GetLastInputInfo).
+    /// Не опрос: на смене окна и сохранении переустанавливается, при простое и паузе не повторяется. Под _gate.
+    /// </summary>
+    private void ArmIdle()
+    {
+        if (!_on || _disposed || _tracker.Current == null) return; // на паузе (блокировка/сон) таймер не нужен
+        _idleTimer ??= new System.Threading.Timer(_ => OnIdleTick(), null, System.Threading.Timeout.InfiniteTimeSpan, System.Threading.Timeout.InfiniteTimeSpan);
+        _idleTimer.Change(ScreenTimeTracker.IdleLimit, System.Threading.Timeout.InfiniteTimeSpan);
+    }
+
+    private void DisarmIdle() => _idleTimer?.Change(System.Threading.Timeout.InfiniteTimeSpan, System.Threading.Timeout.InfiniteTimeSpan);
+
+    private void OnIdleTick()
+    {
+        try
+        {
+            lock (_gate)
+            {
+                if (!_on || _disposed) return;
+                if (_tracker.Sample(DateTime.Now, IdleTime.Get(), _isPlayer(_tracker.Current))) ArmIdle();
+            }
+        }
+        catch (Exception ex) { Log.Write($"screentime idle failed: {ex.GetType().Name}"); }
     }
 
     private static string? NameOf(int pid)
@@ -176,7 +203,7 @@ public sealed class ScreenTimeService : IDisposable
     {
         var now = DateTime.Now;
         if (!force && (now - _lastSave < SaveEvery)) return;
-        if (_on) _tracker.Checkpoint(now, IdleTime.Get(), !force && _isPlayer(_tracker.Current)); // force идёт с потока SystemEvents: SMTC не трогаем
+        if (_on) _tracker.Checkpoint(now, IdleTime.Get(), !force && _isPlayer(_tracker.Current)); ArmIdle(); // force идёт с потока SystemEvents: SMTC не трогаем
         if (!_tracker.Dirty && !force) return;
         _log.Prune(now);
         Save();
@@ -211,9 +238,10 @@ public sealed class ScreenTimeService : IDisposable
     {
         if (_hook != IntPtr.Zero) { Native.UnhookWinEvent(_hook); _hook = IntPtr.Zero; }
         _proc = null;
+        _idleTimer?.Dispose(); _idleTimer = null;
         SystemEvents.SessionSwitch -= OnSession;
         SystemEvents.PowerModeChanged -= OnPower;
-        _tracker.Pause(DateTime.Now, IdleTime.Get(), false);
+        _tracker.Pause(DateTime.Now, IdleTime.Get(), false); DisarmIdle();
     }
 
     public void Dispose()

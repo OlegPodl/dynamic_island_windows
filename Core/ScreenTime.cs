@@ -129,6 +129,8 @@ public sealed class ScreenTimeTracker
     private string? _cur;
     private bool _curGame;
     private DateTime _since;
+    /// <summary>Конец засчитываемого времени текущего отрезка, если проверка простоя (Sample) нашла простой; null — простоя не видели.</summary>
+    private DateTime? _capEnd;
 
     public ScreenTimeTracker(ScreenTimeLog log) { _log = log; }
 
@@ -142,6 +144,7 @@ public sealed class ScreenTimeTracker
         _cur = name == null ? ScreenTimeLog.OtherName : name;
         _since = now;
         _curGame = isGame;
+        _capEnd = null;
     }
 
     /// <summary>Игровая сессия началась на текущем окне: хвост до этого момента — обычное приложение, дальше окно считается игрой.</summary>
@@ -151,6 +154,7 @@ public sealed class ScreenTimeTracker
         Close(now, idle, player);
         _since = now;
         _curGame = true;
+        _capEnd = null;
     }
 
     /// <summary>Блокировка, сон, выключение учёта: закрыть отрезок, дальше не считаем до Resume.</summary>
@@ -166,6 +170,7 @@ public sealed class ScreenTimeTracker
         _cur = name == null ? ScreenTimeLog.OtherName : name;
         _since = now;
         _curGame = isGame;
+        _capEnd = null;
     }
 
     /// <summary>Закрыть отрезок и сразу открыть тот же (перед сохранением на диск).</summary>
@@ -174,6 +179,7 @@ public sealed class ScreenTimeTracker
         if (_cur == null) return;
         Close(now, idle, player);
         _since = now;
+        _capEnd = null;
     }
 
     /// <summary>Игровая сессия кончилась: её длительность — игре.</summary>
@@ -187,6 +193,21 @@ public sealed class ScreenTimeTracker
 
     public void MarkClean() => Dirty = false;
 
+    /// <summary>
+    /// Проверка простоя по одноразовому таймеру, пока окно спереди (раз в IdleLimit): ввод на смене окна (клик) обнуляет idle
+    /// и скрыл бы долгое ожидание до него. true — пользователь на месте (или идёт плеер), проверку надо повторить;
+    /// false — простой найден (засчитываем до последний ввод + IdleLimit) или окна/игры нет.
+    /// </summary>
+    public bool Sample(DateTime now, TimeSpan idle, bool player)
+    {
+        if (_cur == null || _curGame || _capEnd != null) return false;
+        if (player || idle < IdleLimit) return true;
+        var lastInput = now - idle;
+        var end = lastInput + IdleLimit;
+        _capEnd = end < _since ? _since : (end > now ? now : end);
+        return false;
+    }
+
     private void Close(DateTime now, TimeSpan idle, bool player)
     {
         if (_cur == null || _curGame) return;
@@ -194,10 +215,17 @@ public sealed class ScreenTimeTracker
         if (elapsed <= TimeSpan.Zero) return;
         if (elapsed > MaxInterval) elapsed = MaxInterval;
         TimeSpan credited = elapsed;
-        if (!player)
+        var lastInput = now - (idle < TimeSpan.Zero ? TimeSpan.Zero : idle);
+        if (!player && _capEnd is { } cap)
+        {
+            // простой нашла проверка: до конца льготы — засчитано; после — только время после нового ввода (хвост до now от него)
+            credited = cap - _since;
+            if (lastInput > cap) credited += now - lastInput < IdleLimit ? now - lastInput : IdleLimit;
+            if (credited > elapsed) credited = elapsed;
+        }
+        else if (!player)
         {
             // последний ввод был в now - idle; после него засчитываем не больше IdleLimit
-            var lastInput = now - (idle < TimeSpan.Zero ? TimeSpan.Zero : idle);
             var allowed = lastInput + IdleLimit - _since;
             if (allowed < credited) credited = allowed;
         }

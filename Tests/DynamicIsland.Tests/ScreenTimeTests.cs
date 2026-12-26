@@ -65,6 +65,60 @@ public class ScreenTimeTests
     }
 
     [Fact]
+    public void Idle_Then_Click_Counts_Only_Until_Idle_Limit()
+    {
+        // окно A, 380 с без ввода (проверка на 300-й секунде видит простой), потом клик (idle 3 с) и смена окна
+        var t = New(out var log);
+        t.Foreground("A", T0, TimeSpan.Zero, false, false);
+        Assert.False(t.Sample(T0.AddSeconds(300), TimeSpan.FromSeconds(300), false)); // простой найден
+        t.Foreground("B", T0.AddSeconds(380), TimeSpan.FromSeconds(3), false, false);
+        Assert.Equal(303, Sec(log, "A", T0)); // 300 с до конца льготы + 3 с от нового ввода
+    }
+
+    [Fact]
+    public void Active_User_Keeps_Sampling_And_Is_Counted_Fully()
+    {
+        var t = New(out var log);
+        t.Foreground("A", T0, TimeSpan.Zero, false, false);
+        Assert.True(t.Sample(T0.AddMinutes(5), TimeSpan.FromSeconds(10), false));
+        Assert.True(t.Sample(T0.AddMinutes(10), TimeSpan.FromSeconds(20), false));
+        t.Foreground("B", T0.AddMinutes(12), TimeSpan.FromSeconds(1), false, false);
+        Assert.Equal(720, Sec(log, "A", T0));
+    }
+
+    [Fact]
+    public void Player_Without_Input_Is_Counted_Fully_Across_Samples()
+    {
+        var t = New(out var log);
+        t.Foreground("vlc", T0, TimeSpan.Zero, true, false);
+        Assert.True(t.Sample(T0.AddMinutes(5), TimeSpan.FromMinutes(5), true));
+        Assert.True(t.Sample(T0.AddMinutes(10), TimeSpan.FromMinutes(10), true));
+        t.Foreground("code", T0.AddMinutes(45), TimeSpan.FromSeconds(2), true, false);
+        Assert.Equal(2700, Sec(log, "vlc", T0));
+    }
+
+    [Fact]
+    public void Idle_Found_By_Sample_Counts_From_Last_Input_Not_From_Start()
+    {
+        var t = New(out var log);
+        t.Foreground("A", T0, TimeSpan.Zero, false, false);
+        // ввод был на 4-й минуте, проверка на 10-й видит простой 6 мин: засчитано 4 + 5 = 9 мин
+        Assert.False(t.Sample(T0.AddMinutes(10), TimeSpan.FromMinutes(6), false));
+        t.Pause(T0.AddMinutes(30), TimeSpan.FromMinutes(26), false);
+        Assert.Equal(540, Sec(log, "A", T0));
+    }
+
+    [Fact]
+    public void Sample_Does_Nothing_Without_Window_Or_For_Game_Or_After_Cap()
+    {
+        var t = New(out _);
+        Assert.False(t.Sample(T0, TimeSpan.FromHours(1), false)); // нет окна
+        t.Foreground("g", T0, TimeSpan.Zero, false, true);
+        Assert.False(t.Sample(T0.AddMinutes(5), TimeSpan.FromHours(1), false)); // игра считается сессией
+    }
+
+
+    [Fact]
     public void Midnight_Splits_Between_Days()
     {
         var t = New(out var log);
@@ -256,7 +310,10 @@ public class ScreenTimeWiringTests
     public void Service_Has_No_Timers_And_One_Hook()
     {
         var svc = Src("Services/ScreenTimeService.cs");
-        Assert.DoesNotContain("new Timer", svc);
+        Assert.Equal(1, svc.Split("new System.Threading.Timer(").Length - 1); // один одноразовый таймер простоя (TV-139 idle)
+        Assert.DoesNotContain("new Timer(", svc);
+        Assert.DoesNotContain("Timeout.Infinite, ", svc);
+        Assert.Contains("ScreenTimeTracker.IdleLimit, System.Threading.Timeout.InfiniteTimeSpan", svc); // период — никогда: одноразовый
         Assert.DoesNotContain("DispatcherTimer", svc);
         Assert.DoesNotContain("Task.Delay", svc);
         Assert.DoesNotContain("new Thread", svc);
