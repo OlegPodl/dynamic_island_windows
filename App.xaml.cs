@@ -128,6 +128,7 @@ public partial class App : Application
 
         _island.Show();
         WireSession();
+        WireScreenTime();
         ApplyFullscreenHide();
         _ = _media.StartAsync();
 
@@ -284,6 +285,19 @@ public partial class App : Application
 
     /// <summary>Игровая сессия: ведётся от того же замера полноэкранного, отдельного таймера нет.</summary>
     public GameSession Session { get; } = new();
+
+    /// <summary>Экранное время (TV-139): плеер — по SMTC Playing у приложения окна (без опроса), игра — по активной сессии TV-111.</summary>
+    public ScreenTimeService? ScreenTime { get; private set; }
+
+    private void WireScreenTime()
+    {
+        ScreenTime = new ScreenTimeService(
+            exe => _media?.Sessions.Any(m => m.IsPlaying && ScreenTimePlayers.Matches(exe, m.AppId)) ?? false,
+            pid => Session.Active && Session.Pid == pid);
+        Session.SessionStarted += (_, _) => ScreenTime.OnGameStarted();
+        Session.SessionEnded += (name, played) => ScreenTime.OnGameEnded(name, played);
+        ScreenTime.SetEnabled(Settings.ScreenTimeEnabled);
+    }
 
     private void WireSession()
     {
@@ -477,6 +491,7 @@ public partial class App : Application
         _shots?.Dispose();
         _lockKeys?.Dispose();
         _layout?.Dispose();
+        ScreenTime?.Dispose();
         _net?.Dispose();
         _powerAlerts?.Dispose();
         _btBattery?.Dispose();

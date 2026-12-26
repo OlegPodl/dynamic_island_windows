@@ -1,5 +1,7 @@
 using System;
+using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using DynamicIsland.Core;
 using Xunit;
 
@@ -197,5 +199,56 @@ public class ScreenTimeTests
         var log = new ScreenTimeLog();
         log.Add(ScreenTimeLog.DayKey(T0), "a", -50, false);
         Assert.True(log.IsEmpty);
+    }
+}
+
+public class ScreenTimePlayersTests
+{
+    [Theory]
+    [InlineData("chrome", "chrome.exe", true)]
+    [InlineData("Spotify", "Spotify.exe", true)]
+    [InlineData("vlc", "VLC.EXE", true)]
+    [InlineData("ZuneMusic", "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", true)]
+    [InlineData("chrome.exe", "chrome", true)]
+    [InlineData("code", "chrome.exe", false)]
+    [InlineData("", "chrome.exe", false)]
+    [InlineData("chrome", null, false)]
+    [InlineData("a", "banana.exe", false)]
+    public void Matches_Player_App(string exe, string? appId, bool expected) =>
+        Assert.Equal(expected, ScreenTimePlayers.Matches(exe, appId));
+}
+
+public class ScreenTimeWiringTests
+{
+    private static string Src(string rel, [CallerFilePath] string here = "") => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", rel)));
+
+    [Fact]
+    public void App_Wires_Sessions_Settings_And_Dispose()
+    {
+        var app = Src("App.xaml.cs");
+        Assert.Contains("WireScreenTime();", app);
+        Assert.Contains("Session.SessionStarted += (_, _) => ScreenTime.OnGameStarted();", app);
+        Assert.Contains("Session.SessionEnded += (name, played) => ScreenTime.OnGameEnded(name, played);", app);
+        Assert.Contains("ScreenTime.SetEnabled(Settings.ScreenTimeEnabled);", app);
+        Assert.Contains("ScreenTime?.Dispose();", app);
+        Assert.Contains("ScreenTimePlayers.Matches(exe, m.AppId)", app);
+    }
+
+    [Fact]
+    public void Service_Has_No_Timers_And_One_Hook()
+    {
+        var svc = Src("Services/ScreenTimeService.cs");
+        Assert.DoesNotContain("new Timer", svc);
+        Assert.DoesNotContain("DispatcherTimer", svc);
+        Assert.DoesNotContain("Task.Delay", svc);
+        Assert.DoesNotContain("new Thread", svc);
+        Assert.Equal(1, svc.Split("SetWinEventHook(").Length - 1);
+        Assert.DoesNotContain("GetWindowText", svc); // заголовки окон не читаются
+    }
+
+    [Fact]
+    public void Enabled_By_Default()
+    {
+        Assert.True(new DynamicIsland.Core.AppSettings().ScreenTimeEnabled);
     }
 }
