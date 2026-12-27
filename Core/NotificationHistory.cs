@@ -5,7 +5,11 @@ using System.Linq;
 namespace DynamicIsland.Core;
 
 /// <summary>Одна запись списка «Уведомления» в хабе. Тексты уже очищены, код подтверждения замаскирован.</summary>
-public sealed record NotificationRecord(string AppName, string Title, string Body, DateTime AtUtc, uint? Id = null);
+public sealed record NotificationRecord(string AppName, string Title, string Body, DateTime AtUtc, uint? Id = null, string? AppId = null)
+{
+    /// <summary>Второй тап открывает приложение только если известен и номер уведомления, и приложение.</summary>
+    public bool CanOpen => Id != null && !string.IsNullOrEmpty(AppId);
+}
 
 /// <summary>
 /// Последние уведомления для хаба. Только память процесса: на диск и в журнал не пишется, при выходе исчезает.
@@ -26,13 +30,13 @@ public sealed class NotificationHistory
     /// <summary>Вызывается с любого потока, чужие строки очищаются здесь.</summary>
     public event Action? Changed;
 
-    public void Add(string? appName, string? title, string? body, uint? id = null)
+    public void Add(string? appName, string? title, string? body, uint? id = null, string? appId = null)
     {
         var t = SafeText.Clean(title, MaxTitle);
         var b = SafeText.Clean(body, MaxBody);
         if (t.Length == 0 && b.Length == 0) return;
         if (OtpCode.Find(t, b) != null) { t = MaskDigits(t); b = MaskDigits(b); }
-        var rec = new NotificationRecord(SafeText.Clean(appName, SafeText.MaxAppName), t, b, _now(), id);
+        var rec = new NotificationRecord(SafeText.Clean(appName, SafeText.MaxAppName), t, b, _now(), id, SafeText.Clean(appId, SafeText.MaxAppId));
         lock (_lock)
         {
             _items.AddFirst(rec);

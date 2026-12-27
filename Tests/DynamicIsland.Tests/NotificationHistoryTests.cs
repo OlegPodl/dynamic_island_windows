@@ -8,6 +8,32 @@ namespace DynamicIsland.Tests;
 public class NotificationHistoryTests
 {
     [Fact]
+    public void CanOpen_NeedsBothIdAndAppId()
+    {
+        var h = new NotificationHistory();
+        h.Add("A", "t1", "b", 5, "tg.app");
+        h.Add("A", "t2", "b", 6, null);
+        h.Add("A", "t3", "b", null, "tg.app");
+        h.Add("A", "t4", "b");
+        var s = h.Snapshot();
+        Assert.False(s[0].CanOpen); // t4
+        Assert.False(s[1].CanOpen); // t3: без Id
+        Assert.False(s[2].CanOpen); // t2: без AppId
+        Assert.True(s[3].CanOpen);  // t1
+        Assert.Equal("tg.app", s[3].AppId);
+    }
+
+    [Fact]
+    public void AppId_IsCleaned()
+    {
+        var h = new NotificationHistory();
+        h.Add("A", "t", "b", 1, "x\u0007y" + new string('z', 600));
+        var id = h.Snapshot().Single().AppId!;
+        Assert.DoesNotContain('\u0007', id);
+        Assert.True(id.Length <= SafeText.MaxAppId);
+    }
+
+    [Fact]
     public void NewestFirst_AndCapped()
     {
         var h = new NotificationHistory();

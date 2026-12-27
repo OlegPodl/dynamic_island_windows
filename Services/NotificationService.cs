@@ -330,7 +330,7 @@ public sealed class NotificationService : IDisposable
         var entry = await ToEntryAsync(n);
         Log.Write(NotificationPolicy.SeenLine(n.Id, entry.AppName, entry.AppId));
         try { Otp?.Consider(entry.AppName, entry.Title, entry.Body); } catch (Exception ex) { Log.Write("otp failed: " + ex.GetType().Name); }
-        try { History?.Add(entry.AppName, entry.Title, entry.Body, n.Id); } catch (Exception ex) { Log.Write("history failed: " + ex.GetType().Name); }
+        try { History?.Add(entry.AppName, entry.Title, entry.Body, n.Id, entry.AppId); } catch (Exception ex) { Log.Write("history failed: " + ex.GetType().Name); }
 
         _queue.Enqueue(new IslandItem
         {

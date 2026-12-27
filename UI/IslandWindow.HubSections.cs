@@ -49,6 +49,16 @@ public partial class IslandWindow
         RenderHubNotifs();
     }
 
+    private void OpenHubNotif(NotificationRecord r)
+    {
+        try
+        {
+            _notifService?.Open(new NotificationEntry { Id = r.Id!.Value, AppId = r.AppId!, AppName = r.AppName, Title = r.Title, Body = r.Body });
+        }
+        catch (Exception ex) { Log.Write("hub notif open failed: " + ex.GetType().Name); }
+        RenderHubNotifs();
+    }
+
     private void RenderHubNotifs()
     {
         var items = _history?.Snapshot() ?? Array.Empty<NotificationRecord>();
@@ -66,7 +76,14 @@ public partial class IslandWindow
             text.Children.Add(HubLine(HubSections.NotifTitle(r.AppName, r.Title), 12, 1, FontWeights.SemiBold));
             if (r.Body.Length > 0) text.Children.Add(HubLine(r.Body, 11, 0.7));
             row.Children.Add(text);
-            row.MouseLeftButtonUp += (_, e) => { e.Handled = true; ToggleNotifRow(row, text); };
+            var rec = r;
+            row.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                // первый тап раскрывает, второй (по раскрытой) открывает приложение как клик по уведомлению Windows; открыть нельзя — сворачивает
+                if (RowOpen(row) && rec.CanOpen) OpenHubNotif(rec);
+                else ToggleNotifRow(row, text);
+            };
             var age = HubLine(NotificationHistory.Age(r.AtUtc, now), 11, 0.5);
             age.Margin = new Thickness(8, 0, 0, 0);
             age.VerticalAlignment = VerticalAlignment.Center;
