@@ -964,6 +964,16 @@ public partial class IslandWindow : Window
     {
         _hovered = true;
         _collapseTimer.Stop();
+        if (HoverPolicy.OpenHubOverNotification(_state == IslandState.Notification, _otpActive, _hudActive))
+        {
+            // обычное уведомление при наведении уступает хабу; оно уже в плитке «Уведомления», очередь покажется после ухода курсора
+            _notifTimer.Stop();
+            _pendingFinish = false;
+            _current = null;
+            ResetHud();
+            GoHover();
+            return;
+        }
         if (_state != IslandState.Compact) return;
         if (HoverDelay.IsImmediate(_hoverDelayMs)) { GoHover(); return; }
         // Ждём: пилюля клики не принимает, они идут в окно под ней. Одноразовый таймер, не опрос.
