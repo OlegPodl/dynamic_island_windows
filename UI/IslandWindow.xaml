@@ -372,8 +372,12 @@
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                         <Grid>
                             <TextBlock x:Name="HubNotifHeader" Text="Уведомления" FontSize="12" FontWeight="SemiBold" Opacity="0.8" VerticalAlignment="Center" />
-                            <Button x:Name="HubNotifBack" Style="{StaticResource IslandButton}" Width="40" Height="24" HorizontalAlignment="Right" FontSize="13"
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="HubNotifClear" Style="{StaticResource IslandButton}" Width="40" Height="24" FontSize="13" Content="&#xE74D;" Click="HubNotifClear_Click"
+                                        ToolTip="Очистить все" AutomationProperties.AutomationId="HubNotifClear" AutomationProperties.Name="Очистить все уведомления" />
+                            <Button x:Name="HubNotifBack" Style="{StaticResource IslandButton}" Width="40" Height="24" FontSize="13"
                                     Content="&#xE8D6;" Click="HubNotifToggle_Click" Visibility="Collapsed" AutomationProperties.AutomationId="HubNotifBack" AutomationProperties.Name="К плееру" />
+                            </StackPanel>
                         </Grid>
                         <StackPanel x:Name="HubNotifList" Grid.Row="1" Margin="0,4,0,0" />
                     </Grid>

@@ -41,10 +41,19 @@ public partial class IslandWindow
         RenderHubNotifs();
     }
 
+    private void HubNotifClear_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        try { _notifService?.ClearAll(); } catch (Exception ex) { Log.Write("hub notif clear failed: " + ex.GetType().Name); }
+        _history?.Clear(); // Changed перерисует список; без этого записи жили бы до следующего опроса
+        RenderHubNotifs();
+    }
+
     private void RenderHubNotifs()
     {
         var items = _history?.Snapshot() ?? Array.Empty<NotificationRecord>();
         HubNotifHeader.Text = HubSections.NotifHeader(items.Count);
+        HubNotifClear.IsEnabled = HubSections.NotifClearEnabled(items.Count);
         HubNotifBack.Visibility = _media != null ? Visibility.Visible : Visibility.Collapsed;
         HubNotifList.Children.Clear();
         var now = DateTime.UtcNow;

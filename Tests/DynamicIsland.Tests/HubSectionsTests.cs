@@ -6,6 +6,13 @@ namespace DynamicIsland.Tests;
 
 public class HubSectionsTests
 {
+    [Fact]
+    public void NotifClearEnabled_OnlyWhenAny()
+    {
+        Assert.False(HubSections.NotifClearEnabled(0));
+        Assert.True(HubSections.NotifClearEnabled(1));
+    }
+
     [Theory]
     [InlineData(0, "Уведомления")]
     [InlineData(1, "Уведомления · 1")]

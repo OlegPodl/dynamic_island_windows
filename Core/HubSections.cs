@@ -38,6 +38,8 @@ public static class HubSections
         return new(false, false);
     }
 
+    public static bool NotifClearEnabled(int count) => count > 0;
+
     public static string NotifHeader(int count) => count == 0 ? "Уведомления" : "Уведомления · " + count;
 
     /// <summary>«Приложение · заголовок»; пустой заголовок или приложение не оставляют лишний разделитель.</summary>
