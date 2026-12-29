@@ -12,3 +12,9 @@ public class Tv166Tests
     [Fact] public void CombineLevel_NaNIgnored() => Assert.Equal(0.4f, AppVolumeMatch.CombineLevel(new[] { float.NaN, 0.4f }));
     [Fact] public void CombineLevel_AllNaN_Zero() => Assert.Equal(0f, AppVolumeMatch.CombineLevel(new[] { float.NaN }));
 }
+
+public class AttachLineTests
+{
+    [Fact] public void AttachLine_Ok() => Assert.Equal("volume attach app=ru.yandex.desktop.music ok=True", AppVolumeMatch.AttachLine("ru.yandex.desktop.music", true));
+    [Fact] public void AttachLine_Fail() => Assert.Equal("volume attach app=Spotify.exe ok=False", AppVolumeMatch.AttachLine("Spotify.exe", false));
+}

@@ -98,6 +98,9 @@ internal static class AppVolumeMatch
     /// <summary>Громкость приложения из нескольких сессий (у браузера их несколько): самая громкая, как слышит человек.</summary>
     internal static float Combine(IReadOnlyList<float> volumes) => volumes.Count == 0 ? 0f : Math.Clamp(volumes.Max(), 0f, 1f);
 
+    /// <summary>Строка журнала про привязку громкости: приложение (AUMID) и результат. Одна на попытку привязки, без опроса.</summary>
+    internal static string AttachLine(string aumid, bool ok) => $"volume attach app={aumid} ok={ok}";
+
     /// <summary>Уровень звука приложения из пиков его сессий: самый громкий, зажатый в 0..1; мусор (NaN, отрицательное) — 0.</summary>
     internal static float CombineLevel(IReadOnlyList<float> peaks)
     {

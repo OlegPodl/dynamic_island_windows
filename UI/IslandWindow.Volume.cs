@@ -61,6 +61,7 @@ public partial class IslandWindow
             _appVolume.Changed += OnAppVolumeChanged;
             _volumeAumid = want;
             bool ok = _appVolume.Attach(want, out _, out _);
+            Log.Write(AppVolumeMatch.AttachLine(want, ok));
             if (!ok) SetVolumeBarsVisible(false);
             else ShowVolume();
         }
