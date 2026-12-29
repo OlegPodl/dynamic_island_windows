@@ -60,6 +60,7 @@ public partial class SettingsWindow : Window
         BuildNotifApps();
         PomodoroQuietBox.IsChecked = settings.PomodoroQuiet;
         CalmMotionBox.IsChecked = settings.CalmMotion;
+        MusicAnimBox.IsChecked = settings.MusicAnimations;
         AutoStartBox.IsChecked = settings.AutoStart;
         UsageStatsBox.IsChecked = settings.UsageStatsEnabled;
         SystemNotifBox.IsChecked = settings.ShowSystemNotifications;
@@ -210,6 +211,13 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.MutedNotificationApps = MergeSecondsInput.Toggle(_settings.MutedNotificationApps, id, enabled);
+    }
+
+    private void MusicAnim_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.MusicAnimations = MusicAnimBox.IsChecked == true;
+        _apply();
     }
 
     private void CalmMotion_Changed(object sender, RoutedEventArgs e)

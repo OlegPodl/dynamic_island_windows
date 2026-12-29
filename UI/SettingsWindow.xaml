@@ -425,6 +425,18 @@
                 </Border>
                 <Border Style="{StaticResource Card}">
                     <DockPanel>
+                        <TextBlock Text="&#xE8D6;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="MusicAnimBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="MusicAnim_Changed" Unchecked="MusicAnim_Changed"
+                                  AutomationProperties.Name="Анимации музыки" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Анимации музыки" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Дыхание обложки, фон плеера из размытой обложки, эквалайзер в такт. Выключено — плоский фон и спокойная обложка" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
                         <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                         <CheckBox x:Name="CalmMotionBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                                   Checked="CalmMotion_Changed" Unchecked="CalmMotion_Changed"

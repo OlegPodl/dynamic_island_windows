@@ -43,7 +43,7 @@ public class Tv142Tests
         var all = new[] { "Appearance", "Pill", "Notif", "Events", "Hub", "Tools", "Keys", "System" }.SelectMany(p => PageCards(x, p)).ToArray();
         Assert.Equal(all.Length, all.Distinct().Count());                                   // нет дублей
         Assert.Equal(3, PageCards(x, "Appearance").Length);
-        Assert.Equal(new[] { "Задержка перед разворачиванием", "Спокойная анимация", "Прятать пилюлю в полноэкранном", "Не прятать над браузером", "Трек в полноэкранном" }, PageCards(x, "Pill"));
+        Assert.Equal(new[] { "Задержка перед разворачиванием", "Анимации музыки", "Спокойная анимация", "Прятать пилюлю в полноэкранном", "Не прятать над браузером", "Трек в полноэкранном" }, PageCards(x, "Pill"));
         Assert.Equal(7, PageCards(x, "Notif").Length);
         Assert.Equal(8, PageCards(x, "Events").Length);
         Assert.Contains("Считать экранное время", PageCards(x, "Hub"));

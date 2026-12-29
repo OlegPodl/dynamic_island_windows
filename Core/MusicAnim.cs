@@ -1,0 +1,55 @@
+using System;
+
+namespace DynamicIsland.Core;
+
+/// <summary>Источник уровня звука плеера (TV-166); реализует backend через IAudioMeterInformation. Пока заглушка: уровня нет.</summary>
+public interface IAudioLevelSource
+{
+    /// <summary>Пик 0..1; отрицательное — уровня нет (нет сессии/пауза).</summary>
+    double Level { get; }
+}
+
+public sealed class NoAudioLevel : IAudioLevelSource
+{
+    public double Level => -1;
+}
+
+/// <summary>Анимации музыки (TV-166): когда они работают и во что превращается уровень звука. Всё под одним выключателем.</summary>
+public static class MusicAnim
+{
+    public const int CoverBlurPixels = 16;      // обложка сжимается до 16 px по длинной стороне и растягивается — размытие без BlurEffect, один раз на трек
+    public const double BreathScale = 1.03;     // «дыхание» обложки 1.00 ↔ 1.03
+    public const int BreathPeriodMs = 3000;
+    public const int BreathFps = 8;
+    public const int CoverFadeMs = 250;
+    public const double BgDim = 0.55;           // затемнение размытой обложки под текст
+
+    /// <summary>Дыхание — только пока играет музыка, виден плеер хаба, окно не спит, анимации разрешены и включён выключатель.</summary>
+    public static bool ShouldBreathe(bool enabled, bool playing, bool hubPlayerVisible, bool dormant, bool motionInstant) =>
+        enabled && playing && hubPlayerVisible && !dormant && !motionInstant;
+
+    /// <summary>Фон плитки плеера — размытая обложка, если выключатель включён и обложка есть.</summary>
+    public static bool ShowCoverBackground(bool enabled, bool hasCover) => enabled && hasCover;
+
+    /// <summary>Размер сжатой обложки: длинная сторона = <see cref="CoverBlurPixels"/>, не меньше 1; нулевые размеры — 1x1.</summary>
+    public static (int W, int H) BlurSize(int w, int h)
+    {
+        if (w <= 0 || h <= 0) return (1, 1);
+        double k = (double)CoverBlurPixels / Math.Max(w, h);
+        return (Math.Max(1, (int)Math.Round(w * k)), Math.Max(1, (int)Math.Round(h * k)));
+    }
+
+    /// <summary>
+    /// Высоты 4 полосок эквалайзера (0.2..1) по уровню звука; у каждой свой вес, чтобы не двигались строем.
+    /// Уровня нет (отрицательный, NaN) — null: остаётся прежняя анимация без уровня.
+    /// </summary>
+    public static double[]? EqBars(double level)
+    {
+        if (double.IsNaN(level) || level < 0) return null;
+        double l = Math.Min(1, level);
+        var weights = new[] { 0.8, 1.0, 0.65, 0.9 };
+        var r = new double[4];
+        for (int i = 0; i < 4; i++) r[i] = 0.2 + 0.8 * Math.Min(1, l * weights[i]);
+        return r;
+    }
+}

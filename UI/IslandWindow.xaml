@@ -317,7 +317,13 @@
                         AutomationProperties.AutomationId="HubPlayerTile" AutomationProperties.Name="Плеер" MouseLeftButtonUp="HubPlayer_Click">
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <Border x:Name="HubCoverBox" Width="84" Height="84" CornerRadius="12" Background="#26FFFFFF" VerticalAlignment="Top" Margin="0,2,12,0">
+                        <!-- TV-166: фон из сжатой (размытой) обложки; рисуется один раз на трек, без BlurEffect -->
+                        <Border x:Name="HubPlayerBg" Grid.ColumnSpan="2" Margin="-10,-6" CornerRadius="15" IsHitTestVisible="False" Visibility="Collapsed">
+                            <Border.Background><ImageBrush x:Name="HubPlayerBgBrush" Stretch="UniformToFill" /></Border.Background>
+                            <Border x:Name="HubPlayerBgDim" CornerRadius="15" Background="#8C000000" />
+                        </Border>
+                        <Border x:Name="HubCoverBox" Width="84" Height="84" CornerRadius="12" Background="#26FFFFFF" VerticalAlignment="Top" Margin="0,2,12,0" RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform><ScaleTransform x:Name="HubCoverScale" ScaleX="1" ScaleY="1" /></Border.RenderTransform>
                             <Grid>
                                 <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8D6;" FontSize="24" Opacity="0.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 <Border CornerRadius="12"><Border.Background><ImageBrush x:Name="HubCoverBrush" Stretch="UniformToFill" /></Border.Background></Border>

@@ -312,6 +312,9 @@ public partial class IslandWindow : Window
         Resources["IslandText"] = text;
         _calmMotion = s.CalmMotion;
         _trackToastInFullscreen = s.TrackToastInFullscreen;
+        bool musicAnimChanged = _musicAnim != s.MusicAnimations;
+        _musicAnim = s.MusicAnimations;
+        if (musicAnimChanged) { UpdateHubMedia(); RefreshAnimations(); }
         Resources["IslandPlayGlyph"] = Frozen(PlayGlyph.For(text.Color.R, text.Color.G, text.Color.B));
         _themeAccent = text;
         SetAccent(_coverAccentBrush ?? _themeAccent);
@@ -1447,6 +1450,7 @@ public partial class IslandWindow : Window
     {
         bool media = AnimationPolicy.MarqueeRuns(_currentLayer == CompactMediaLayer, Dormant);
         SetEqualizer(media && IsMusicPlaying);
+        UpdateCoverBreath();
         SetMarquee(media); // остановка (сон, скрытие, другой слой) возвращает строку в начало
         UpdateLoadTimer();
         UpdateProgress();

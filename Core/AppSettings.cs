@@ -110,6 +110,9 @@ public sealed class AppSettings
     /// <summary>Спокойный режим: пилюля меняет размер без «пружины», короче. Системное «без анимаций» главнее.</summary>
     public bool CalmMotion { get; set; }
 
+    /// <summary>«Анимации музыки» (TV-166): дыхание обложки, фон плитки плеера из размытой обложки, эквалайзер в такт. Выключено — плоский фон, без дыхания.</summary>
+    public bool MusicAnimations { get; set; } = true;
+
     /// <summary>Цвет текста пилюли, например "#FFFFFF"; он же выбирает тему — фон подбирается к нему (PillThemes).</summary>
     public string TextColor { get; set; } = "#FFFFFF";
 

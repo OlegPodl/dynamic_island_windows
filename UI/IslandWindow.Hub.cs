@@ -125,6 +125,7 @@ public partial class IslandWindow
         var m = _media;
         HubCoverBrush.ImageSource = m?.Cover;
         HubWideCoverBrush.ImageSource = m?.Cover;
+        ApplyMusicVisuals(m?.Cover);
         var title = string.IsNullOrEmpty(m?.Title) ? "Нет названия" : m!.Title;
         HubMediaApp.Text = m?.AppName ?? "";
         HubMediaTitle.Text = title;
