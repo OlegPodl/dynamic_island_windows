@@ -146,6 +146,7 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.UsageStatsEnabled = UsageStatsBox.IsChecked == true; // счётчик читает настройку при каждом событии
+        if (!_settings.UsageStatsEnabled) ((App)System.Windows.Application.Current).UseStats?.Clear(); // выключили — накопленное стираем
     }
 
     private void AutoStart_Changed(object sender, RoutedEventArgs e)

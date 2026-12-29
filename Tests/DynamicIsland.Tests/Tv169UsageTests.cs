@@ -54,4 +54,18 @@ public class Tv169UsageTests
         for (int i = 0; i < UsageCounter.MaxKeys + 20; i++) u.Hit("k" + i);
         Assert.Equal(UsageCounter.MaxKeys, u.Snapshot().Count);
     }
+
+    [Fact]
+    public void Clear_RemovesFile_AndNothingIsWrittenAfter()
+    {
+        var p = Tmp();
+        using var u = new UsageCounter(p, () => true);
+        u.Hit("tile:load"); u.Flush();
+        Assert.True(File.Exists(p));
+        u.Clear();
+        Assert.False(File.Exists(p));
+        Assert.Empty(u.Snapshot());
+        u.Flush();                                   // ничего не дописывается
+        Assert.False(File.Exists(p));
+    }
 }

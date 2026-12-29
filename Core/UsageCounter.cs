@@ -87,5 +87,19 @@ public sealed class UsageCounter : IDisposable
         catch (Exception ex) { Log.Write("usage save failed: " + ex.GetType().Name); }
     }
 
+    /// <summary>Выключили подсчёт: накопленное стирается и в памяти, и в файле (при выходе ничего не допишется).</summary>
+    public void Clear()
+    {
+        lock (_lock)
+        {
+            _timer?.Dispose();
+            _timer = null;
+            _counts.Clear();
+            _dirty = false;
+        }
+        try { if (File.Exists(_path)) File.Delete(_path); }
+        catch (Exception ex) { Log.Write("usage clear failed: " + ex.GetType().Name); }
+    }
+
     public void Dispose() => Flush();
 }
