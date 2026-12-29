@@ -29,6 +29,17 @@ internal static class AppVolumeMatch
         ["Firefox"] = "firefox",
     };
 
+    // Классические приложения с AUMID вида reverse-DNS (задаётся приложением, у окна и процесса его нет): имя exe другое.
+    // Яндекс Музыка: SMTC отдаёт "ru.yandex.desktop.music", процесс — "Яндекс Музыка.exe" (Electron, звук в дочернем процессе).
+    private static readonly Dictionary<string, string[]> KnownAumidExe = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ru.yandex.desktop.music"] = new[] { "яндекс музыка", "yandexmusic", "yandex music" },
+    };
+
+    /// <summary>Известные имена exe (без расширения, нижним регистром) для AUMID, не равного имени exe; пусто — AUMID не из таблицы.</summary>
+    internal static IReadOnlyList<string> KnownExeStems(string aumid) =>
+        KnownAumidExe.TryGetValue((aumid ?? "").Trim(), out var l) ? l : Array.Empty<string>();
+
     /// <summary>Имя exe без расширения, нижним регистром; пустая строка — AUMID не даёт имени (упакованное приложение).</summary>
     internal static string ExeStem(string aumid)
     {
@@ -63,6 +74,10 @@ internal static class AppVolumeMatch
         var pf = PackageFamily(aumid);
         if (pf != null)
             return string.Equals(p.PackageFamily, pf, StringComparison.OrdinalIgnoreCase);
+
+        var known = KnownExeStems(aumid);
+        if (known.Count > 0)
+            return known.Contains(Stem(p.Exe)) || known.Contains(Stem(p.RootExe));
 
         var stem = ExeStem(aumid);
         if (stem.Length == 0) return false;
