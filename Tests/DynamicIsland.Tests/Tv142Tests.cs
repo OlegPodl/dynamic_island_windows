@@ -44,7 +44,7 @@ public class Tv142Tests
         Assert.Equal(all.Length, all.Distinct().Count());                                   // нет дублей
         Assert.Equal(3, PageCards(x, "Appearance").Length);
         Assert.Equal(new[] { "Задержка перед разворачиванием", "Спокойная анимация", "Прятать пилюлю в полноэкранном", "Не прятать над браузером" }, PageCards(x, "Pill"));
-        Assert.Equal(6, PageCards(x, "Notif").Length);
+        Assert.Equal(7, PageCards(x, "Notif").Length);
         Assert.Equal(8, PageCards(x, "Events").Length);
         Assert.Contains("Считать экранное время", PageCards(x, "Hub"));
         Assert.Contains("Таймер Pomodoro", PageCards(x, "Tools"));

@@ -49,6 +49,7 @@ public partial class SettingsWindow : Window
         TopSlider.Value = settings.TopOffset;
         DurationSlider.Value = settings.NotificationSeconds;
         MergeBox.Text = settings.NotificationMergeSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        ChatCooldownBox.Text = settings.ChatCooldownSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         BuildNotifApps();
         PomodoroQuietBox.IsChecked = settings.PomodoroQuiet;
         CalmMotionBox.IsChecked = settings.CalmMotion;
@@ -144,6 +145,13 @@ public partial class SettingsWindow : Window
         if (!_ready) return;
         _settings.AutoStart = AutoStartBox.IsChecked == true;
         AutoStartService.Sync(_settings.AutoStart);
+    }
+
+    private void ChatCooldown_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        if (MergeSecondsInput.Parse(ChatCooldownBox.Text) is int n) _settings.ChatCooldownSeconds = n; // читается при каждом показе
+        ChatCooldownBox.Text = _settings.ChatCooldownSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private void MergeBox_LostFocus(object sender, RoutedEventArgs e)

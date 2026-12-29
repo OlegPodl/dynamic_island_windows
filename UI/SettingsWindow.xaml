@@ -515,6 +515,20 @@
                     </DockPanel>
                 </Border>
                 <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE8F2;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <TextBox x:Name="ChatCooldownBox" Style="{StaticResource FluentTextBox}" Width="56" MaxLength="3" TextAlignment="Center"
+                                     LostFocus="ChatCooldown_LostFocus" AutomationProperties.Name="Не показывать один чат чаще чем раз в столько секунд, 0 — выключить" />
+                            <TextBlock Text=" с" Style="{StaticResource Value}" MinWidth="0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Тихий чат" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="После показа уведомления от чата следующие от него собираются и показываются одной строкой «×N» не чаще, чем раз в столько секунд. 0 — выключить" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="Показывать уведомления от приложений" Style="{StaticResource RowTitle}" />
                         <TextBlock x:Name="NotifAppsHint" Style="{StaticResource Caption}" TextWrapping="Wrap"
