@@ -64,7 +64,7 @@ public class Tv85uiTests
     {
         var a = Src("App.xaml.cs");
         Assert.Contains("GlobalHotkey.ScreenTextId);", a);
-        Assert.Contains("_textHotkey.Pressed += () => _island?.StartScreenText();", a);
+        Assert.Contains("_textHotkey.Pressed += () => { UseStats?.Hit(\"hotkey:screentext\"); _island?.StartScreenText(); };", a); // + счётчик использования (TV-169)
         Assert.Contains("_textHotkey.Set(HotkeyGesture.Parse(Settings.ScreenTextHotkey));", a);
         Assert.Contains("_textHotkey?.Dispose();", a);
         Assert.Contains("public void SuspendHotkey() { _hotkey?.Suspend(); _textHotkey?.Suspend(); _micHotkey?.Suspend(); _playHotkey?.Suspend(); _nextHotkey?.Suspend(); _prevHotkey?.Suspend(); _startHotkey?.Suspend(); _switcherHotkey?.Suspend(); }", a);
