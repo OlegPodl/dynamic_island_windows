@@ -88,4 +88,15 @@ public class Tv166MusicAnimTests
         while (d != null && !System.IO.File.Exists(System.IO.Path.Combine(d.FullName, "DynamicIsland.csproj"))) d = d.Parent;
         return d!.FullName;
     }
+
+    [Fact]
+    public void QuantizedBars_SmallJitterIsSame_RealChangeIsNot()
+    {
+        var a = MusicAnim.QuantizeBars(new[] { 0.50, 0.62, 0.30, 0.80 });
+        var jitter = MusicAnim.QuantizeBars(new[] { 0.51, 0.61, 0.31, 0.79 });
+        var moved = MusicAnim.QuantizeBars(new[] { 0.70, 0.62, 0.30, 0.80 });
+        Assert.True(MusicAnim.SameBars(a, jitter));
+        Assert.False(MusicAnim.SameBars(a, moved));
+        Assert.False(MusicAnim.SameBars(null, a));
+    }
 }

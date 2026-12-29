@@ -73,6 +73,7 @@ public partial class IslandWindow
 
     private DispatcherTimer? _eqTimer;
     private readonly LevelNorm _eqNorm = new();
+    private double[]? _eqLast;
 
     /// <summary>Свёрнутая пилюля с играющей музыкой, выключатель включён — нужна привязка к аудиосессии ради уровня.</summary>
     private bool WantEqLevel => _musicAnim && !Dormant && _currentLayer == CompactMediaLayer && IsMusicPlaying;
@@ -97,6 +98,7 @@ public partial class IslandWindow
         {
             _eqTimer.Stop();
             _eqTimer = null;
+            _eqLast = null;
             foreach (var b in new[] { Eq1, Eq2, Eq3, Eq4 }) ((ScaleTransform)b.RenderTransform).ScaleY = 0.35;
         }
         SetEqualizer(run);
@@ -109,6 +111,9 @@ public partial class IslandWindow
             if (_appVolume == null) return;
             var bars = MusicAnim.EqBars(_eqNorm.Next(_appVolume.GetAudioLevel()));
             if (bars == null) return;
+            bars = MusicAnim.QuantizeBars(bars);
+            if (MusicAnim.SameBars(_eqLast, bars)) return; // ничего видимо не изменилось — окно не перерисовываем
+            _eqLast = bars;
             var els = new[] { Eq1, Eq2, Eq3, Eq4 };
             for (int i = 0; i < els.Length; i++) ((ScaleTransform)els[i].RenderTransform).ScaleY = bars[i];
         }

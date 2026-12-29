@@ -40,6 +40,23 @@ public static class MusicAnim
         return (Math.Max(1, (int)Math.Round(w * k)), Math.Max(1, (int)Math.Round(h * k)));
     }
 
+    /// <summary>Шаг квантования высоты полоски: перерисовка окна (дорогая, layered) только когда видимо изменилась хоть одна полоска.</summary>
+    public const double EqStep = 0.08;
+
+    public static double[] QuantizeBars(double[] bars)
+    {
+        var r = new double[bars.Length];
+        for (int i = 0; i < bars.Length; i++) r[i] = Math.Round(bars[i] / EqStep) * EqStep;
+        return r;
+    }
+
+    public static bool SameBars(double[]? a, double[] b)
+    {
+        if (a == null || a.Length != b.Length) return false;
+        for (int i = 0; i < a.Length; i++) if (Math.Abs(a[i] - b[i]) > 1e-9) return false;
+        return true;
+    }
+
     /// <summary>
     /// Высоты 4 полосок эквалайзера (0.2..1) по уровню звука; у каждой свой вес, чтобы не двигались строем.
     /// Уровня нет (отрицательный, NaN) — null: остаётся прежняя анимация без уровня.
