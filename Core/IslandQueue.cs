@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 
 namespace DynamicIsland.Core;
 
@@ -38,6 +39,14 @@ public sealed class IslandQueue
     /// сливаются в одно с растущим Repeat. null или 0 — не склеивать. Спрашивается только в момент прихода.
     /// </summary>
     public Func<TimeSpan>? MergeWindow { get; set; }
+
+    /// <summary>
+    /// TV-169: «тихий чат». После показа уведомления с этим ключом (приложение+чат) следующие от него (ниже High) ждут в очереди
+    /// столько времени и показываются одной строкой «×N» с последним текстом. null или 0 — выключено.
+    /// </summary>
+    public Func<TimeSpan>? ChatCooldown { get; set; }
+
+    private readonly Dictionary<string, DateTime> _shownKeys = new();
 
     /// <summary>Вызывается в потоке того, кто добавил элемент.</summary>
     public event Action? ItemAdded;
@@ -119,14 +128,56 @@ public sealed class IslandQueue
             item = null;
             if (_items.Count == 0) return false;
             // Первый из самых важных: внутри одной важности порядок прихода сохраняется
-            int best = 0;
-            for (int i = 1; i < _items.Count; i++)
-                if (_items[i].Priority > _items[best].Priority) best = i;
+            var now = _now();
+            int best = -1;
+            for (int i = 0; i < _items.Count; i++)
+            {
+                if (IsHeld(_items[i], now)) continue; // чат ещё «тихий»: ждёт конца паузы
+                if (best < 0 || _items[i].Priority > _items[best].Priority) best = i;
+            }
+            if (best < 0) return false;
             item = _items[best];
             _items.RemoveAt(best);
             if (ReferenceEquals(item, _last)) _lastInQueue = false;
+            RememberShown(item, now);
             return true;
         }
+    }
+
+    /// <summary>Через сколько освободится ближайший ждущий элемент; null — ждущих нет (для одноразового таймера показа).</summary>
+    public TimeSpan? HoldRemaining()
+    {
+        lock (_lock)
+        {
+            var cd = ChatCooldown?.Invoke() ?? TimeSpan.Zero;
+            if (cd <= TimeSpan.Zero) return null;
+            var now = _now();
+            TimeSpan? min = null;
+            foreach (var it in _items)
+            {
+                if (it.MergeKey == null || it.Priority >= IslandPriority.High || !_shownKeys.TryGetValue(it.MergeKey, out var at)) continue;
+                var left = cd - (now - at);
+                if (left > TimeSpan.Zero && (min == null || left < min)) min = left;
+            }
+            return min;
+        }
+    }
+
+    private bool IsHeld(IslandItem it, DateTime now)
+    {
+        if (it.MergeKey == null || it.Priority >= IslandPriority.High) return false;
+        var cd = ChatCooldown?.Invoke() ?? TimeSpan.Zero;
+        return cd > TimeSpan.Zero && _shownKeys.TryGetValue(it.MergeKey, out var at) && now - at < cd;
+    }
+
+    private void RememberShown(IslandItem it, DateTime now)
+    {
+        if (it.MergeKey == null || it.Priority >= IslandPriority.High) return;
+        var cd = ChatCooldown?.Invoke() ?? TimeSpan.Zero;
+        if (cd <= TimeSpan.Zero) { _shownKeys.Clear(); return; }
+        _shownKeys[it.MergeKey] = now;
+        if (_shownKeys.Count > 64)
+            foreach (var k in _shownKeys.Where(p => now - p.Value >= cd).Select(p => p.Key).ToList()) _shownKeys.Remove(k);
     }
 
     private static bool CountsRepeats(IslandItem item) =>
@@ -148,7 +199,8 @@ public sealed class IslandQueue
         for (int i = 0; i < _items.Count; i++)
         {
             var old = _items[i];
-            if (old.MergeKey != item.MergeKey || old.Priority >= IslandPriority.High || now - old.QueuedAt >= window) continue;
+            if (old.MergeKey != item.MergeKey || old.Priority >= IslandPriority.High) continue;
+            if (now - old.QueuedAt >= window && !IsHeld(old, now)) continue; // ждущий «тихого чата» собирает всё, что пришло за паузу
             var merged = item.WithRepeat(old.Repeat + Math.Max(1, item.Repeat));
             merged.QueuedAt = old.QueuedAt; // окно считается от первого в серии
             _items[i] = merged;

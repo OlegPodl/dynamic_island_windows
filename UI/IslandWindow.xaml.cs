@@ -1190,8 +1190,12 @@ public partial class IslandWindow : Window
     private bool ShowNext()
     {
         // Скрытая пилюля уведомления не показывает: они ждут в очереди до возврата («не беспокоить»)
-        if (_userHidden || !_queue.TryDequeue(out var item))
+        if (_userHidden) return false;
+        if (!_queue.TryDequeue(out var item))
+        {
+            ScheduleHeld();
             return false;
+        }
         if (_autoHidden && !IsVisible) ShowWindowCore(); // полноэкранное: на время уведомления пилюля показывается
 
         ResetHud();
@@ -1225,6 +1229,27 @@ public partial class IslandWindow : Window
         _notifTimer.Interval = item.Duration ?? _defaultDuration;
         _notifTimer.Start();
         return true;
+    }
+
+    private DispatcherTimer? _heldTimer;
+
+    /// <summary>TV-169: в очереди ждут «тихие чаты» — один разовый таймер до конца ближайшей паузы (в простое таймеров нет).</summary>
+    private void ScheduleHeld()
+    {
+        var left = _queue.HoldRemaining();
+        if (left == null) return;
+        _heldTimer ??= new DispatcherTimer();
+        _heldTimer.Stop();
+        _heldTimer.Interval = left.Value + TimeSpan.FromMilliseconds(100);
+        _heldTimer.Tick -= HeldTick;
+        _heldTimer.Tick += HeldTick;
+        _heldTimer.Start();
+    }
+
+    private void HeldTick(object? sender, EventArgs e)
+    {
+        _heldTimer?.Stop();
+        ShowNextIfIdle();
     }
 
     private void FinishNotification()

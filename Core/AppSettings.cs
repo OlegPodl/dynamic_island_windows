@@ -26,6 +26,9 @@ public sealed class AppSettings
     public System.Collections.Generic.List<KnownNotificationApp>? KnownNotificationApps { get; set; }
 
     /// <summary>Повторы уведомлений одного отправителя за столько секунд склеиваются в одно с «×N». 0 — не склеивать.</summary>
+    /// <summary>«Тихий чат» (TV-169): после показа уведомления от чата следующие от него собираются и показываются одной строкой «×N» не раньше чем через столько секунд; 0 — выключено.</summary>
+    public int ChatCooldownSeconds { get; set; } = NotificationPolicy.DefaultChatCooldownSeconds;
+
     public int NotificationMergeSeconds { get; set; } = NotificationPolicy.DefaultMergeSeconds;
 
     /// <summary>Показывать уведомления других приложений.</summary>

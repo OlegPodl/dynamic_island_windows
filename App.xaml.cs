@@ -148,6 +148,7 @@ public partial class App : Application
         _notifications.IsQuiet = (id, name) => Quiet.TryRecord(id, name);
         Pomodoro.Changed += () => Dispatcher.BeginInvoke(new Action(RefreshQuiet)); // по событию таймера, без опроса
         Queue.MergeWindow = () => NotificationPolicy.MergeWindow(Settings.NotificationMergeSeconds);
+        Queue.ChatCooldown = () => NotificationPolicy.ChatCooldown(Settings.ChatCooldownSeconds);
         _island.AttachNotifications(_notifications);
         _ = _notifications.StartAsync();
 

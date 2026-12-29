@@ -17,6 +17,10 @@ public static class NotificationPolicy
     public const int MaxKnownApps = 50;
 
     public const int DefaultMergeSeconds = 10, MaxMergeSeconds = 120;
+    public const int DefaultChatCooldownSeconds = 45, MaxChatCooldownSeconds = 300;
+
+    /// <summary>Пауза «тихого чата» из настройки: 0 и меньше — выключено, иначе не больше MaxChatCooldownSeconds.</summary>
+    public static TimeSpan ChatCooldown(int seconds) => TimeSpan.FromSeconds(Math.Clamp(seconds, 0, MaxChatCooldownSeconds));
 
     /// <summary>Приложение отключено пользователем. Регистр id не важен; нет id или списка — не отключено.</summary>
     public static bool IsMuted(string? appId, IReadOnlyCollection<string>? muted)
