@@ -83,4 +83,28 @@ public class Tv169UsageTests
         var back = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, int>>(File.ReadAllText(p))!;
         Assert.Equal(800, back["tile:load"]);
     }
+
+    [Fact]
+    public void Startup_DisabledSetting_DeletesOldFile_AndStaleTmp()
+    {
+        var p = Tmp();
+        Directory.CreateDirectory(Path.GetDirectoryName(p)!);
+        File.WriteAllText(p, "{\"tile:load\":5}");
+        File.WriteAllText(p + ".tmp", "x");
+        using (var u = new UsageCounter(p, () => false)) { }
+        Assert.False(File.Exists(p));
+        Assert.False(File.Exists(p + ".tmp"));
+    }
+
+    [Fact]
+    public void Startup_Enabled_RemovesStaleTmp_KeepsCounts()
+    {
+        var p = Tmp();
+        Directory.CreateDirectory(Path.GetDirectoryName(p)!);
+        File.WriteAllText(p, "{\"tile:load\":5}");
+        File.WriteAllText(p + ".tmp", "x");
+        using var u = new UsageCounter(p, () => true);
+        Assert.False(File.Exists(p + ".tmp"));
+        Assert.Equal(5, u.Snapshot()["tile:load"]);
+    }
 }

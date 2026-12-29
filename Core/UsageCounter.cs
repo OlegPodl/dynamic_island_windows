@@ -29,6 +29,8 @@ public sealed class UsageCounter : IDisposable
     {
         _path = path;
         _enabled = enabled;
+        if (!enabled()) { DeleteFiles(); return; } // выключено правкой settings.json — старый файл не оставляем
+        try { if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp"); } catch { } // остаток после сбоя записи
         try
         {
             if (File.Exists(path) && JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(path)) is { } old)
@@ -69,43 +71,52 @@ public sealed class UsageCounter : IDisposable
 
     public void Flush()
     {
-        Dictionary<string, int> copy;
-        lock (_lock)
+        lock (_fileLock) // весь сброс под одним замком: ни Clear, ни другой Flush не вклинятся между снимком и записью
         {
-            _timer?.Dispose();
-            _timer = null;
-            if (!_dirty) return;
-            _dirty = false;
-            copy = new Dictionary<string, int>(_counts);
-        }
-        lock (_fileLock)
-        {
+            Dictionary<string, int> copy;
+            lock (_lock)
+            {
+                _timer?.Dispose();
+                _timer = null;
+                if (!_dirty) return;
+                _dirty = false;
+                copy = new Dictionary<string, int>(_counts);
+            }
+            var tmp = _path + ".tmp";
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-                var tmp = _path + ".tmp";
                 File.WriteAllText(tmp, JsonSerializer.Serialize(copy.OrderBy(p => p.Key).ToDictionary(p => p.Key, p => p.Value)));
                 File.Move(tmp, _path, true);
             }
-            catch (Exception ex) { Log.Write("usage save failed: " + ex.GetType().Name); }
+            catch (Exception ex)
+            {
+                Log.Write("usage save failed: " + ex.GetType().Name);
+                try { File.Delete(tmp); } catch { }
+            }
         }
     }
 
     /// <summary>Выключили подсчёт: накопленное стирается и в памяти, и в файле (при выходе ничего не допишется).</summary>
     public void Clear()
     {
-        lock (_lock)
-        {
-            _timer?.Dispose();
-            _timer = null;
-            _counts.Clear();
-            _dirty = false;
-        }
         lock (_fileLock)
         {
-            try { if (File.Exists(_path)) File.Delete(_path); }
-            catch (Exception ex) { Log.Write("usage clear failed: " + ex.GetType().Name); }
+            lock (_lock)
+            {
+                _timer?.Dispose();
+                _timer = null;
+                _counts.Clear();
+                _dirty = false;
+            }
+            DeleteFiles();
         }
+    }
+
+    private void DeleteFiles()
+    {
+        try { if (File.Exists(_path)) File.Delete(_path); } catch (Exception ex) { Log.Write("usage clear failed: " + ex.GetType().Name); }
+        try { if (File.Exists(_path + ".tmp")) File.Delete(_path + ".tmp"); } catch { }
     }
 
     public void Dispose() => Flush();
