@@ -75,10 +75,10 @@ public class Tv154HubLoadTileTests
     [InlineData(150, false, 82)]
     [InlineData(172, true, 82)]
     [InlineData(400, true, 82)]
-    public void LoadTileLayout_RingsAlwaysFit(double width, bool text, double rings)
+    public void LoadTileLayout_RingsAlwaysFit(double width, bool wide, double rings)
     {
         var (t, w) = MonitorView.LoadTileLayout(width);
-        Assert.Equal(text, t);
+        Assert.Equal(wide, t);
         Assert.Equal(rings, w);
         if (width >= 42) Assert.True(w <= width - 22 + 0.001 || w == 20);
     }

@@ -73,9 +73,9 @@ public static class MonitorView
 
     /// <summary>
     /// Раскладка плитки «Нагрузка»: ширина плитки -> (показывать ли текст ОЗУ/ЦП, ширина блока колец).
-    /// Кольца целиком (82 = 38+6+38) вмещаются при любой ширине: в узкой плитке текст скрывается, кольца сжимаются.
+    /// Кольца целиком (82 = 38+6+38) вмещаются при любой ширине: в узкой плитке кольца сверху, подпись под ними (Wide=false).
     /// </summary>
-    public static (bool ShowText, double RingsWidth) LoadTileLayout(double tileWidth)
+    public static (bool Wide, double RingsWidth) LoadTileLayout(double tileWidth)
     {
         const double natural = 82, pad = 22, gap = 8, textMin = 60;
         double inner = double.IsNaN(tileWidth) ? 0 : tileWidth - pad;

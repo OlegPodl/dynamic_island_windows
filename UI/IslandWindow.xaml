@@ -428,11 +428,12 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel x:Name="HubLoadTexts" VerticalAlignment="Center">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <StackPanel x:Name="HubLoadTexts" Grid.RowSpan="2" VerticalAlignment="Center">
                             <TextBlock x:Name="HubRamText" FontSize="12" FontWeight="SemiBold" Text="ОЗУ …" TextTrimming="CharacterEllipsis" />
                             <TextBlock x:Name="HubCpuSub" FontSize="11" Opacity="0.65" Margin="0,2,0,0" Text="ЦП …" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <Viewbox x:Name="HubRingsBox" Grid.Column="1" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="8,0,0,0">
+                        <Viewbox x:Name="HubRingsBox" Grid.Column="1" Grid.RowSpan="2" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="8,0,0,0">
                         <StackPanel Orientation="Horizontal">
                             <Grid Width="38" Height="38" ToolTip="Процессор">
                                 <Ellipse Margin="2" Stroke="#33FFFFFF" StrokeThickness="3.5" />

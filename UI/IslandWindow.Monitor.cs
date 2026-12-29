@@ -142,10 +142,28 @@ public partial class IslandWindow
 
     private void HubLoadTile_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var (showText, w) = MonitorView.LoadTileLayout(e.NewSize.Width);
-        HubLoadTexts.Visibility = showText ? Visibility.Visible : Visibility.Collapsed;
-        HubRingsBox.Margin = new Thickness(showText ? 8 : 0, 0, 0, 0);
+        var (wide, w) = MonitorView.LoadTileLayout(e.NewSize.Width);
         HubRingsBox.Width = w;
+        if (wide)
+        {
+            Grid.SetRow(HubRingsBox, 0); Grid.SetRowSpan(HubRingsBox, 2); Grid.SetColumn(HubRingsBox, 1); Grid.SetColumnSpan(HubRingsBox, 1);
+            Grid.SetRow(HubLoadTexts, 0); Grid.SetRowSpan(HubLoadTexts, 2); Grid.SetColumnSpan(HubLoadTexts, 1);
+            HubRingsBox.Margin = new Thickness(8, 0, 0, 0);
+            HubLoadTexts.Margin = new Thickness(0);
+            HubLoadTexts.HorizontalAlignment = HorizontalAlignment.Left;
+            HubRamText.FontSize = 12; HubCpuSub.FontSize = 11;
+            HubRamText.TextAlignment = HubCpuSub.TextAlignment = TextAlignment.Left;
+        }
+        else
+        {
+            Grid.SetRow(HubRingsBox, 0); Grid.SetRowSpan(HubRingsBox, 1); Grid.SetColumn(HubRingsBox, 0); Grid.SetColumnSpan(HubRingsBox, 2);
+            Grid.SetRow(HubLoadTexts, 1); Grid.SetRowSpan(HubLoadTexts, 1); Grid.SetColumnSpan(HubLoadTexts, 2);
+            HubRingsBox.Margin = new Thickness(0);
+            HubLoadTexts.Margin = new Thickness(0, 2, 0, 0);
+            HubLoadTexts.HorizontalAlignment = HorizontalAlignment.Center;
+            HubRamText.FontSize = 9.5; HubCpuSub.FontSize = 9.5;
+            HubRamText.TextAlignment = HubCpuSub.TextAlignment = TextAlignment.Center;
+        }
     }
 
     private void HubLoad_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
