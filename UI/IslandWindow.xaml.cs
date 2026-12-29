@@ -1025,12 +1025,25 @@ public partial class IslandWindow : Window
             _collapseTimer.Start();
     }
 
+    /// <summary>TV-169: счётчик нажатий на плитки хаба (имя плитки без текста); до обработчиков самих плиток.</summary>
+    private void Pill_PreviewUp(object sender, MouseButtonEventArgs e)
+    {
+        try
+        {
+            for (var d = e.OriginalSource as DependencyObject; d != null; d = VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d))
+                if (d is FrameworkElement { Name: { Length: > 7 } n } && n.StartsWith("Hub", StringComparison.Ordinal) && n.EndsWith("Tile", StringComparison.Ordinal))
+                { ((App)Application.Current).UseStats?.Hit("tile:" + n[3..^4]); return; }
+        }
+        catch (Exception) { }
+    }
+
     private void Pill_Click(object sender, MouseButtonEventArgs e)
     {
         if (TryOtpClick() || TryHudClick()) return;
         if (_state == IslandState.Notification && _current != null)
         {
             var item = _current;
+            ((App)Application.Current).UseStats?.Hit("notifclick:" + UsageKey(item.AppName));
             FinishNotification();
             Launch(item);
         }
@@ -1252,6 +1265,15 @@ public partial class IslandWindow : Window
     {
         _heldTimer?.Stop();
         ShowNextIfIdle();
+    }
+
+    /// <summary>Ключ приложения для счётчика: только буквы и цифры из имени (чужая строка), не длиннее 20 знаков.</summary>
+    private static string UsageKey(string? app)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var c in app ?? "")
+            if (char.IsAsciiLetterOrDigit(c) && sb.Length < 20) sb.Append(c);
+        return sb.Length == 0 ? "app" : sb.ToString();
     }
 
     private void FinishNotification()

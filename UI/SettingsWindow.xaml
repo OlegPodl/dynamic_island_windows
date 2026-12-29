@@ -1036,6 +1036,18 @@
                     <TextBlock x:Name="HeadingSystem" Text="Система" Style="{StaticResource PageTitle}" />
                 <Border Style="{StaticResource Card}">
                     <DockPanel>
+                        <TextBlock Text="&#xE9D9;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="UsageStatsBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="UsageStats_Changed" Unchecked="UsageStats_Changed"
+                                  AutomationProperties.Name="Считать, чем вы пользуетесь, на этом компьютере" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Считать использование" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Только числа: сколько раз нажаты плитки хаба, сочетания и уведомления по приложениям. Файл usage.json рядом с настройками, текст уведомлений и сеть не используются" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
                         <TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                         <CheckBox x:Name="AutoStartBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                                   Checked="AutoStart_Changed" Unchecked="AutoStart_Changed"

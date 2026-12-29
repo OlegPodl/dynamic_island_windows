@@ -54,6 +54,7 @@ public partial class SettingsWindow : Window
         PomodoroQuietBox.IsChecked = settings.PomodoroQuiet;
         CalmMotionBox.IsChecked = settings.CalmMotion;
         AutoStartBox.IsChecked = settings.AutoStart;
+        UsageStatsBox.IsChecked = settings.UsageStatsEnabled;
         SystemNotifBox.IsChecked = settings.ShowSystemNotifications;
         OfferOtpBox.IsChecked = settings.OfferOtpCodes;
         QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
@@ -140,6 +141,12 @@ public partial class SettingsWindow : Window
     }
 
     // ---------- переключатели ----------
+
+    private void UsageStats_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.UsageStatsEnabled = UsageStatsBox.IsChecked == true; // счётчик читает настройку при каждом событии
+    }
 
     private void AutoStart_Changed(object sender, RoutedEventArgs e)
     {

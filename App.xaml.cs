@@ -115,6 +115,7 @@ public partial class App : Application
 
 
         StartMemoryTrim();
+        UseStats = new UsageCounter(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(AppSettings.PathFor(BenchMode.IsOn))!, "usage.json"), () => Settings.UsageStatsEnabled);
         _island = new IslandWindow(Queue);
         _island.ApplySettings(Settings);
 
@@ -201,20 +202,20 @@ public partial class App : Application
         _weather.SetCity(Settings.WeatherCity);
         _weather.SetEnabled(Settings.WeatherEnabled);
         _hotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle);
-        _hotkey.Pressed += TogglePill;
+        _hotkey.Pressed += () => { UseStats?.Hit("hotkey:pill"); TogglePill(); };
         // В стендовом режиме Set сам откажет и запишет причину (её покажут настройки)
         _hotkey.Set(HotkeyGesture.Parse(Settings.ToggleHotkey));
         _textHotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle, GlobalHotkey.ScreenTextId);
-        _textHotkey.Pressed += () => _island?.StartScreenText();
+        _textHotkey.Pressed += () => { UseStats?.Hit("hotkey:screentext"); _island?.StartScreenText(); };
         _textHotkey.Set(HotkeyGesture.Parse(Settings.ScreenTextHotkey));
         _micHotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle, GlobalHotkey.MicMuteId);
-        _micHotkey.Pressed += () => { try { _hud?.ToggleMicMute(); } catch (Exception ex) { Log.Write($"mic mute failed: {ex.GetType().Name}"); } };
+        _micHotkey.Pressed += () => { UseStats?.Hit("hotkey:mic"); try { _hud?.ToggleMicMute(); } catch (Exception ex) { Log.Write($"mic mute failed: {ex.GetType().Name}"); } };
         _micHotkey.Set(HotkeyGesture.Parse(Settings.MicMuteHotkey));
         _startHotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle, GlobalHotkey.StartId);
-        _startHotkey.Pressed += () => StartRequested?.Invoke();
+        _startHotkey.Pressed += () => { UseStats?.Hit("hotkey:start"); StartRequested?.Invoke(); };
         _startHotkey.Set(HotkeyGesture.Parse(Settings.StartHotkey));
         _switcherHotkey = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island).Handle, GlobalHotkey.SwitcherId);
-        _switcherHotkey.Pressed += () => SwitcherRequested?.Invoke();
+        _switcherHotkey.Pressed += () => { UseStats?.Hit("hotkey:switcher"); SwitcherRequested?.Invoke(); };
         _switcherHotkey.Set(HotkeyGesture.Parse(Settings.SwitcherHotkey));
         _playHotkey = MediaHotkey(GlobalHotkey.PlayPauseId, Settings.PlayPauseHotkey, m => m.TogglePlayPauseAsync());
         _nextHotkey = MediaHotkey(GlobalHotkey.NextTrackId, Settings.NextTrackHotkey, m => m.NextAsync());
@@ -399,6 +400,7 @@ public partial class App : Application
         var hk = new GlobalHotkey(new System.Windows.Interop.WindowInteropHelper(_island!).Handle, id);
         hk.Pressed += async () =>
         {
+            UseStats?.Hit("hotkey:media");
             try { if (_media != null) await action(_media); }
             catch (Exception ex) { Log.Write($"media hotkey failed: {ex.GetType().Name}"); }
         };
@@ -524,8 +526,11 @@ public partial class App : Application
 
     public void ExitApp() => Shutdown();
 
+    public UsageCounter? UseStats { get; private set; }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        UseStats?.Dispose();
         Pomodoro.Dispose();
         _hotkey?.Dispose();
         _textHotkey?.Dispose();

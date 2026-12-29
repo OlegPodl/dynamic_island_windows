@@ -160,7 +160,7 @@
     <!-- «Сцена» фиксированной ширины: левый край окна никогда не двигается, окно меняет только ширину справа и высоту снизу.
          Так при смене размера Windows не показывает на кадр старую картинку сдвинутой. -->
     <Grid x:Name="Stage" Width="640" HorizontalAlignment="Left" VerticalAlignment="Top">
-    <Border x:Name="Pill"
+    <Border x:Name="Pill" PreviewMouseLeftButtonUp="Pill_PreviewUp"
             Width="330" Height="34" CornerRadius="17"
             Background="#EB000000"
             TextElement.Foreground="{DynamicResource IslandText}"
