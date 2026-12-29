@@ -21,6 +21,7 @@ public sealed class UsageCounter : IDisposable
     private readonly Func<bool> _enabled;
     private readonly Dictionary<string, int> _counts = new();
     private readonly object _lock = new();
+    private readonly object _fileLock = new(); // один писатель файла: таймер и выход не пересекаются на .tmp
     private Timer? _timer;
     private bool _dirty;
 
@@ -77,14 +78,17 @@ public sealed class UsageCounter : IDisposable
             _dirty = false;
             copy = new Dictionary<string, int>(_counts);
         }
-        try
+        lock (_fileLock)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(copy.OrderBy(p => p.Key).ToDictionary(p => p.Key, p => p.Value)));
-            File.Move(tmp, _path, true);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+                var tmp = _path + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(copy.OrderBy(p => p.Key).ToDictionary(p => p.Key, p => p.Value)));
+                File.Move(tmp, _path, true);
+            }
+            catch (Exception ex) { Log.Write("usage save failed: " + ex.GetType().Name); }
         }
-        catch (Exception ex) { Log.Write("usage save failed: " + ex.GetType().Name); }
     }
 
     /// <summary>Выключили подсчёт: накопленное стирается и в памяти, и в файле (при выходе ничего не допишется).</summary>
@@ -97,8 +101,11 @@ public sealed class UsageCounter : IDisposable
             _counts.Clear();
             _dirty = false;
         }
-        try { if (File.Exists(_path)) File.Delete(_path); }
-        catch (Exception ex) { Log.Write("usage clear failed: " + ex.GetType().Name); }
+        lock (_fileLock)
+        {
+            try { if (File.Exists(_path)) File.Delete(_path); }
+            catch (Exception ex) { Log.Write("usage clear failed: " + ex.GetType().Name); }
+        }
     }
 
     public void Dispose() => Flush();

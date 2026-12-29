@@ -68,4 +68,19 @@ public class Tv169UsageTests
         u.Flush();                                   // ничего не дописывается
         Assert.False(File.Exists(p));
     }
+
+    [Fact]
+    public void ConcurrentFlushAndHit_NoCorruption_NoTmpLeft()
+    {
+        var p = Tmp();
+        using var u = new UsageCounter(p, () => true);
+        var tasks = new System.Threading.Tasks.Task[4];
+        for (int t = 0; t < tasks.Length; t++)
+            tasks[t] = System.Threading.Tasks.Task.Run(() => { for (int i = 0; i < 200; i++) { u.Hit("tile:load"); u.Flush(); } });
+        System.Threading.Tasks.Task.WaitAll(tasks);
+        u.Flush();
+        Assert.False(File.Exists(p + ".tmp"));
+        var back = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, int>>(File.ReadAllText(p))!;
+        Assert.Equal(800, back["tile:load"]);
+    }
 }
