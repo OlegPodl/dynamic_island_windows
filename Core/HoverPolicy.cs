@@ -9,4 +9,13 @@ public static class HoverPolicy
     /// </summary>
     public static bool OpenHubOverNotification(bool showingNotification, bool otpActive, bool hudActive)
         => showingNotification && !otpActive && !hudActive;
+
+    /// <summary>TV-165: пока пилюля раскрыта (хаб, плеер, экраны), очередное уведомление не показываем — оно ждёт в очереди до сворачивания.</summary>
+    public static bool CanShowQueued(bool expanded) => !expanded;
+
+    /// <summary>
+    /// TV-165: уведомление ждёт ухода курсора только если курсор реально над пилюлей. Окно сжалось под неподвижной мышью —
+    /// MouseLeave не приходит до первого движения, пилюля «залипала»; проверяем положение курсора, а не флаг.
+    /// </summary>
+    public static bool WaitForLeave(bool hoveredFlag, bool cursorOverPill) => hoveredFlag && cursorOverPill;
 }

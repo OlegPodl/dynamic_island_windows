@@ -107,8 +107,8 @@ public partial class IslandWindow : Window
         _notifTimer.Tick += (_, _) =>
         {
             _notifTimer.Stop();
-            if (_hovered) _pendingFinish = true; // досмотрим, когда курсор уйдёт
-            else FinishNotification();
+            if (HoverPolicy.WaitForLeave(_hovered, CursorOverPill())) _pendingFinish = true; // досмотрим, когда курсор уйдёт
+            else { _hovered = false; FinishNotification(); }
         };
 
         // Часы тикают только пока раскрыт режим наведения
@@ -1071,6 +1071,7 @@ public partial class IslandWindow : Window
             ShowLayer(CompactLayer);
             AnimateTo(CompactSizeNow());
         }
+        Dispatcher.BeginInvoke(new Action(ShowNextIfIdle)); // уведомления, что ждали раскрытую пилюлю (TV-165)
     }
 
     private void GoHover()
@@ -1174,7 +1175,7 @@ public partial class IslandWindow : Window
 
     private void ShowNextIfIdle()
     {
-        if (_state != IslandState.Notification)
+        if (_state != IslandState.Notification && HoverPolicy.CanShowQueued(_state == IslandState.Hover))
             ShowNext();
     }
 
@@ -1309,6 +1310,12 @@ public partial class IslandWindow : Window
             var after = _afterResize;
             _afterResize = null;
             after?.Invoke();
+            // Окно сжалось под неподвижным курсором: MouseLeave не придёт — не ждём вслепую (TV-165)
+            if (_state == IslandState.Notification && _pendingFinish && !HoverPolicy.WaitForLeave(_hovered, CursorOverPill()))
+            {
+                _hovered = false;
+                FinishNotification();
+            }
         };
         Pill.BeginAnimation(WidthProperty, widthAnim);
         Pill.BeginAnimation(HeightProperty, new DoubleAnimation(size.Height, duration) { EasingFunction = ease });
