@@ -152,6 +152,7 @@ public partial class IslandWindow
             HubLoadTexts.Margin = new Thickness(0);
             HubLoadTexts.HorizontalAlignment = HorizontalAlignment.Left;
             HubRamText.FontSize = 12; HubCpuSub.FontSize = 11;
+            HubRamText.TextWrapping = TextWrapping.NoWrap; HubRamText.MaxHeight = double.PositiveInfinity;
             HubRamText.TextAlignment = HubCpuSub.TextAlignment = TextAlignment.Left;
         }
         else
@@ -162,6 +163,7 @@ public partial class IslandWindow
             HubLoadTexts.Margin = new Thickness(0, 2, 0, 0);
             HubLoadTexts.HorizontalAlignment = HorizontalAlignment.Center;
             HubRamText.FontSize = 9.5; HubCpuSub.FontSize = 9.5;
+            HubRamText.TextWrapping = TextWrapping.Wrap; HubRamText.MaxHeight = 26; // «ОЗУ 13,7 ГБ из 15,9 ГБ» в 1–2 строки, а не обрезка
             HubRamText.TextAlignment = HubCpuSub.TextAlignment = TextAlignment.Center;
         }
     }
