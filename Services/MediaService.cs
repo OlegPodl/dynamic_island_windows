@@ -243,8 +243,8 @@ public sealed class MediaService : IDisposable
     {
         try
         {
-            var info = session.GetPlaybackInfo();
-            var props = await session.TryGetMediaPropertiesAsync();
+            var info = SafeCall.Try(() => session.GetPlaybackInfo());
+            var props = await SafeCall.TryAsync(async () => await session.TryGetMediaPropertiesAsync());
             // Название и исполнителя отдаёт любое приложение-плеер — та же очистка, что у API (L4)
             var title = CleanTrackText(props?.Title);
             var artist = CleanTrackText(props?.Artist);
@@ -261,7 +261,7 @@ public sealed class MediaService : IDisposable
 
             var controls = info?.Controls;
             bool playing = info?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-            var tl = session.GetTimelineProperties();
+            var tl = SafeCall.Try(() => session.GetTimelineProperties());
             var progress = tl == null ? null : TimelineGuard.Build(tl.StartTime, tl.EndTime, tl.Position, tl.LastUpdatedTime,
                 playing, controls?.IsPlaybackPositionEnabled ?? false);
             return new RawMedia(
