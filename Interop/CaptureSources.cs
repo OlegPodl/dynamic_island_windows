@@ -76,7 +76,7 @@ internal sealed class MicCaptureSource : ICaptureSource
             _changed = changed;
             try
             {
-                _enum = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+                _enum = (IMMDeviceEnumerator)ComFactory.CreateDeviceEnumerator();
                 _devEvents = new DeviceEvents(this);
                 _enum.RegisterEndpointNotificationCallback(_devEvents);
                 _created = new SessionCreated(this);
@@ -234,7 +234,6 @@ internal sealed class MicCaptureSource : ICaptureSource
 
     [StructLayout(LayoutKind.Sequential)] internal struct PROPERTYKEY { public Guid fmtid; public int pid; }
 
-    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] private class MMDeviceEnumerator { }
 
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceEnumerator

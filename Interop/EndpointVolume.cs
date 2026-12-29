@@ -24,7 +24,7 @@ internal sealed class EndpointVolume : IDisposable
         IMMDeviceEnumerator? en = null; IMMDevice? dev = null;
         try
         {
-            en = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+            en = (IMMDeviceEnumerator)ComFactory.CreateDeviceEnumerator();
             if (en.GetDefaultAudioEndpoint(render ? 0 : 1, 1 /* eMultimedia */, out dev) != 0 || dev == null) return false;
             var iid = typeof(IAudioEndpointVolume).GUID;
             if (dev.Activate(ref iid, 23 /* CLSCTX_ALL */, IntPtr.Zero, out var obj) != 0) return false;
@@ -95,7 +95,6 @@ internal sealed class EndpointVolume : IDisposable
         }
     }
 
-    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] private class MMDeviceEnumerator { }
 
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceEnumerator
