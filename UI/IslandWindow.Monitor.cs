@@ -140,6 +140,14 @@ public partial class IslandWindow
         if (_lastSnap != null) RenderTop(_lastSnap);
     }
 
+    private void HubLoadTile_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var (showText, w) = MonitorView.LoadTileLayout(e.NewSize.Width);
+        HubLoadTexts.Visibility = showText ? Visibility.Visible : Visibility.Collapsed;
+        HubRingsBox.Margin = new Thickness(showText ? 8 : 0, 0, 0, 0);
+        HubRingsBox.Width = w;
+    }
+
     private void HubLoad_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         try

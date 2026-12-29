@@ -67,4 +67,19 @@ public class Tv154HubLoadTileTests
         Assert.Contains("x:Name=\"HubCpuText\"", tile);
         Assert.Contains("x:Name=\"HubGpuText\"", tile);
     }
+
+    [Theory]
+    [InlineData(90, false, 68)]
+    [InlineData(60, false, 38)]
+    [InlineData(10, false, 20)]
+    [InlineData(150, false, 82)]
+    [InlineData(172, true, 82)]
+    [InlineData(400, true, 82)]
+    public void LoadTileLayout_RingsAlwaysFit(double width, bool text, double rings)
+    {
+        var (t, w) = MonitorView.LoadTileLayout(width);
+        Assert.Equal(text, t);
+        Assert.Equal(rings, w);
+        if (width >= 42) Assert.True(w <= width - 22 + 0.001 || w == 20);
+    }
 }

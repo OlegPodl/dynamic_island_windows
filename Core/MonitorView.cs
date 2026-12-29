@@ -71,6 +71,18 @@ public static class MonitorView
         return (cx + r * Math.Sin(a), cy - r * Math.Cos(a), p > 50, p >= 99.5, p < 0.5);
     }
 
+    /// <summary>
+    /// Раскладка плитки «Нагрузка»: ширина плитки -> (показывать ли текст ОЗУ/ЦП, ширина блока колец).
+    /// Кольца целиком (82 = 38+6+38) вмещаются при любой ширине: в узкой плитке текст скрывается, кольца сжимаются.
+    /// </summary>
+    public static (bool ShowText, double RingsWidth) LoadTileLayout(double tileWidth)
+    {
+        const double natural = 82, pad = 22, gap = 8, textMin = 60;
+        double inner = double.IsNaN(tileWidth) ? 0 : tileWidth - pad;
+        if (inner >= natural + gap + textMin) return (true, natural);
+        return (false, Math.Clamp(inner, 20, natural));
+    }
+
     /// <summary>«C: 332 ГБ св. из 465 ГБ».</summary>
     public static string Disk(string name, long free, long total) => $"{name} {Bytes(free)} св. из {Bytes(total)}";
 }
