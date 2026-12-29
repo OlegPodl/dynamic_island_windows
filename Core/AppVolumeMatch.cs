@@ -98,6 +98,15 @@ internal static class AppVolumeMatch
     /// <summary>Громкость приложения из нескольких сессий (у браузера их несколько): самая громкая, как слышит человек.</summary>
     internal static float Combine(IReadOnlyList<float> volumes) => volumes.Count == 0 ? 0f : Math.Clamp(volumes.Max(), 0f, 1f);
 
+    /// <summary>Уровень звука приложения из пиков его сессий: самый громкий, зажатый в 0..1; мусор (NaN, отрицательное) — 0.</summary>
+    internal static float CombineLevel(IReadOnlyList<float> peaks)
+    {
+        float max = 0f;
+        foreach (var p in peaks)
+            if (p > max) max = p; // NaN не больше ничего — отбрасывается сама
+        return Math.Clamp(max, 0f, 1f);
+    }
+
     /// <summary>Любая сессия не заглушена — приложение слышно; заглушено, только если все заглушены (и сессии есть).</summary>
     internal static bool CombineMuted(IReadOnlyList<bool> muted) => muted.Count > 0 && muted.All(m => m);
 

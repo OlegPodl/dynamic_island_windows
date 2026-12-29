@@ -18,6 +18,7 @@ internal sealed class AppVolume : IDisposable
     {
         public IAudioSessionControl2? Ctl;
         public ISimpleAudioVolume? Vol;
+        public IAudioMeterInformation? Meter;
         public Events? Cb;
         public AudioProc Proc;
     }
@@ -82,6 +83,24 @@ internal sealed class AppVolume : IDisposable
         }
     }
 
+    /// <summary>
+    /// Текущий уровень звука приложения 0..1 (пик самой громкой из его сессий, как слышит человек; сессия «без звука» даёт 0).
+    /// Без своего потока и опроса: вызывающий зовёт из своего таймера. 0 — сессий нет или звука нет. Привязка (Attach) должна быть активна.
+    /// </summary>
+    public float GetAudioLevel()
+    {
+        lock (_gate)
+        {
+            if (_entries.Count == 0) return 0f;
+            var peaks = new List<float>(_entries.Count);
+            foreach (var e in _entries)
+            {
+                try { if (e.Meter != null && e.Meter.GetPeakValue(out var p) == 0) peaks.Add(p); } catch { }
+            }
+            return AppVolumeMatch.CombineLevel(peaks);
+        }
+    }
+
     /// <summary>Установить громкость приложения 0..1 (относительные уровни сессий сохраняются). false — сессий нет или запись не удалась.</summary>
     public bool SetVolume(float level)
     {
@@ -143,6 +162,7 @@ internal sealed class AppVolume : IDisposable
                         var proc = procs.Describe((int)pid);
                         if (!AppVolumeMatch.Matches(_aumid, proc)) { Release(c); continue; }
                         var entry = new Entry { Ctl = c2, Vol = c as ISimpleAudioVolume, Proc = proc };
+                        entry.Meter = c as IAudioMeterInformation;
                         if (entry.Vol == null) { Release(c); continue; }
                         entry.Cb = new Events(this);
                         c2.RegisterAudioSessionNotification(entry.Cb);
@@ -355,6 +375,12 @@ internal sealed class AppVolume : IDisposable
         [PreserveSig] int GetProcessId(out uint pid);
         [PreserveSig] int IsSystemSoundsSession();
         [PreserveSig] int SetDuckingPreference([MarshalAs(UnmanagedType.Bool)] bool optOut);
+    }
+
+    [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioMeterInformation
+    {
+        [PreserveSig] int GetPeakValue(out float peak);
     }
 
     [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
