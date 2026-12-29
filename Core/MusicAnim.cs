@@ -20,7 +20,8 @@ public static class MusicAnim
     public const int CoverBlurPixels = 16;      // обложка сжимается до 16 px по длинной стороне и растягивается — размытие без BlurEffect, один раз на трек
     public const double BreathScale = 1.03;     // «дыхание» обложки 1.00 ↔ 1.03
     public const int BreathPeriodMs = 3000;
-    public const int BreathFps = 8;
+    public const int BreathFps = 6;
+    public const int BreathRunSeconds = 6;      // дышит только первые секунды после открытия хаба, дальше замирает (замер TV-166: вечное дыхание давало ×2,2 CPU при открытом хабе)
     public const int CoverFadeMs = 250;
     public const double BgDim = 0.55;           // затемнение размытой обложки под текст
 

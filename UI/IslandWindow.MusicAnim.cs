@@ -41,7 +41,7 @@ public partial class IslandWindow
                 new DoubleAnimation(0.15, 1, TimeSpan.FromMilliseconds(MusicAnim.CoverFadeMs)) { FillBehavior = FillBehavior.Stop });
     }
 
-    /// <summary>«Дыхание» обложки в плеере хаба: только пока играет, хаб на экране и окно не спит; 8 кадр/с, остановка возвращает масштаб 1.</summary>
+    /// <summary>«Дыхание» обложки в плеере хаба: только пока играет, хаб на экране и окно не спит; 6 кадр/с, первые 6 с, остановка возвращает масштаб 1.</summary>
     private void UpdateCoverBreath()
     {
         var motion = MotionPolicy.For(_calmMotion, SystemParameters.ClientAreaAnimation);
@@ -53,7 +53,8 @@ public partial class IslandWindow
             var anim = new DoubleAnimation(1.0, MusicAnim.BreathScale, TimeSpan.FromMilliseconds(MusicAnim.BreathPeriodMs / 2.0))
             {
                 AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever,
+                RepeatBehavior = new RepeatBehavior(TimeSpan.FromSeconds(MusicAnim.BreathRunSeconds)),
+                FillBehavior = FillBehavior.Stop,
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
             };
             Timeline.SetDesiredFrameRate(anim, MusicAnim.BreathFps);

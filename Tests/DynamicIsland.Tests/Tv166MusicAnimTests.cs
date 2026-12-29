@@ -72,4 +72,20 @@ public class Tv166MusicAnimTests
         double soft = n.Next(0.06);                         // после громкого тихий — заметно ниже
         Assert.InRange(soft, 0.2, 0.5);
     }
+
+    [Fact]
+    public void Breath_IsShortAndLowFps_NotForever()
+    {
+        Assert.InRange(MusicAnim.BreathRunSeconds, 1, 10);   // замер: бесконечное дыхание в хабе ×2,2 CPU
+        Assert.InRange(MusicAnim.BreathFps, 1, 6);
+        var src = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRoot(), "UI", "IslandWindow.MusicAnim.cs"));
+        Assert.DoesNotContain("RepeatBehavior.Forever", src);
+    }
+
+    private static string FindRoot()
+    {
+        var d = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+        while (d != null && !System.IO.File.Exists(System.IO.Path.Combine(d.FullName, "DynamicIsland.csproj"))) d = d.Parent;
+        return d!.FullName;
+    }
 }
