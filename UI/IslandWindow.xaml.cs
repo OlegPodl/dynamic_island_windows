@@ -36,6 +36,7 @@ public partial class IslandWindow : Window
     private const int AudioListMaxRows = 6;
     private static readonly Size NotifSize = new(400, 76);
 
+    private bool _trackToastInFullscreen;
     private bool _calmMotion; // настройка «спокойно» (ApplySettings)
     private static readonly TimeSpan TrackNotificationDuration = TimeSpan.FromSeconds(3);
 
@@ -310,6 +311,7 @@ public partial class IslandWindow : Window
 
         Resources["IslandText"] = text;
         _calmMotion = s.CalmMotion;
+        _trackToastInFullscreen = s.TrackToastInFullscreen;
         Resources["IslandPlayGlyph"] = Frozen(PlayGlyph.For(text.Color.R, text.Color.G, text.Color.B));
         _themeAccent = text;
         SetAccent(_coverAccentBrush ?? _themeAccent);
@@ -587,7 +589,7 @@ public partial class IslandWindow : Window
         // Новый трек — короткое уведомление (если пользователь сейчас не смотрит на плеер)
         bool newTrack = snap is { IsPlaying: true } && !string.IsNullOrEmpty(snap.Title)
                         && (prev == null || prev.TrackKey != snap.TrackKey);
-        if (newTrack && _state != IslandState.Hover)
+        if (TrackToastPolicy.ShouldShow(newTrack, _state == IslandState.Hover, AutoActive, _trackToastInFullscreen))
         {
             var appId = snap!.AppId;
             var title = snap.Title;

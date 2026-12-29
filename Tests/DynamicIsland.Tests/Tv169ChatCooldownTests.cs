@@ -74,3 +74,18 @@ public class Tv169ChatCooldownTests
         Assert.Equal(45, new AppSettings().ChatCooldownSeconds);
     }
 }
+
+public class Tv169TrackToastTests
+{
+    [Theory]
+    [InlineData(true, false, false, false, true)]    // обычный режим — как всегда
+    [InlineData(true, true, false, false, false)]    // раскрыта — не показываем
+    [InlineData(true, false, true, false, false)]    // полноэкранное, выключено — тишина
+    [InlineData(true, false, true, true, true)]      // полноэкранное, включено
+    [InlineData(false, false, false, true, false)]   // не новый трек
+    public void ShouldShow_Table(bool nt, bool exp, bool fs, bool en, bool expected)
+        => Assert.Equal(expected, TrackToastPolicy.ShouldShow(nt, exp, fs, en));
+
+    [Fact]
+    public void Default_Off() => Assert.False(new AppSettings().TrackToastInFullscreen);
+}

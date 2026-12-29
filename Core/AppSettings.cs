@@ -43,6 +43,9 @@ public sealed class AppSettings
     /// <summary>Не прятать пилюлю, когда на весь экран открыт браузер (видео по F11). Игры и остальное прячутся как раньше. По умолчанию выключено.</summary>
     public bool ShowOverBrowserFullscreen { get; set; } = false;
 
+    /// <summary>Короткий показ названия трека при смене, пока пилюля спрятана полноэкранным (игра, видео). По умолчанию выкл. (TV-169).</summary>
+    public bool TrackToastInFullscreen { get; set; } = false;
+
     /// <summary>Сообщения о зарядке, низком заряде и подключении Bluetooth-наушников.</summary>
     public bool ShowPowerAlerts { get; set; } = true;
 

@@ -59,6 +59,7 @@ public partial class SettingsWindow : Window
         QuietFullscreenBox.IsChecked = settings.QuietDuringFullscreen;
         OverBrowserBox.IsChecked = settings.ShowOverBrowserFullscreen;
         OverBrowserBox.IsEnabled = settings.QuietDuringFullscreen;
+        TrackToastFsBox.IsChecked = settings.TrackToastInFullscreen;
         PowerAlertsBox.IsChecked = settings.ShowPowerAlerts;
         GamepadBox.IsChecked = settings.GamepadBatteryEnabled;
         DownloadBox.IsChecked = settings.ShowDownloadAlerts;
@@ -538,6 +539,13 @@ public partial class SettingsWindow : Window
         _settings.QuietDuringFullscreen = QuietFullscreenBox.IsChecked == true;
         OverBrowserBox.IsEnabled = _settings.QuietDuringFullscreen; // без «Тихо» переключать нечего
         ((App)System.Windows.Application.Current).ApplyFullscreenHide();
+    }
+
+    private void TrackToastFs_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.TrackToastInFullscreen = TrackToastFsBox.IsChecked == true;
+        _apply();
     }
 
     private void OverBrowser_Changed(object sender, RoutedEventArgs e)
