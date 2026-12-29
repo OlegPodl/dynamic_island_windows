@@ -51,8 +51,9 @@ public class Tv102uiTests
     public void MergeSecondsUnit_HasNoMinWidthGap()
     {
         var doc = XDocument.Load(RepoFile(Path.Combine("UI", "SettingsWindow.xaml")));
-        var unit = doc.Descendants(Wpf + "TextBlock").Single(e => (string?)e.Attribute("Text") == " с");
-        Assert.Equal("0", (string?)unit.Attribute("MinWidth"));
+        var units = doc.Descendants(Wpf + "TextBlock").Where(e => (string?)e.Attribute("Text") == " с").ToList();
+        Assert.True(units.Count >= 1);                                              // «склеивать повторы» и «тихий чат» (TV-169)
+        Assert.All(units, u => Assert.Equal("0", (string?)u.Attribute("MinWidth")));
     }
 
     [Fact]
