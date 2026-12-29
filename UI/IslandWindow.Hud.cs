@@ -68,6 +68,7 @@ public partial class IslandWindow
     private void ShowHudCore(HudKind? kind, string title, string body, string glyph, double fill, bool bar, TimeSpan? duration = null, bool takeOver = false)
     {
         if (Dormant) return;
+        if (_state == IslandState.Compact) DropStaleHover(); // залипший «курсор над пилюлей» не должен глушить HUD (TV-164)
         bool update = _hudActive && _state == IslandState.Notification;
         // Не перебиваем уведомление и раскрытую пилюлю (наведение, плеер): HUD — только поверх свёрнутой
         if (takeOver)

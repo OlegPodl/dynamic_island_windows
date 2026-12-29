@@ -18,4 +18,10 @@ public static class HoverPolicy
     /// MouseLeave не приходит до первого движения, пилюля «залипала»; проверяем положение курсора, а не флаг.
     /// </summary>
     public static bool WaitForLeave(bool hoveredFlag, bool cursorOverPill) => hoveredFlag && cursorOverPill;
+
+    /// <summary>
+    /// TV-164: флаг «курсор над пилюлей» застарел — окно сжалось под неподвижной мышью, MouseLeave не пришёл.
+    /// Застрявший флаг блокирует HUD громкости (он показывается только поверх свёрнутой без наведения). Не трогаем, пока миниатюра PiP держит хаб.
+    /// </summary>
+    public static bool IsStaleHover(bool hoveredFlag, bool cursorOverPill, bool pipHolds) => hoveredFlag && !cursorOverPill && !pipHolds;
 }

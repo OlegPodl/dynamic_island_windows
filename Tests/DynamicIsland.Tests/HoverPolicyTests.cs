@@ -26,4 +26,12 @@ public class HoverPolicyTests
     [InlineData(false, false, false)]
     public void WaitForLeave_NeedsRealCursor(bool flag, bool over, bool expected)
         => Assert.Equal(expected, HoverPolicy.WaitForLeave(flag, over));
+
+    [Theory]
+    [InlineData(true, false, false, true)]   // флаг есть, курсора нет — застарел
+    [InlineData(true, true, false, false)]
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, true, false)]   // миниатюра PiP держит хаб — не трогаем
+    public void IsStaleHover_Table(bool flag, bool over, bool pip, bool expected)
+        => Assert.Equal(expected, HoverPolicy.IsStaleHover(flag, over, pip));
 }

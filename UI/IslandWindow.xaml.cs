@@ -989,6 +989,14 @@ public partial class IslandWindow : Window
         if (_hwnd != IntPtr.Zero) Native.SetClickThrough(_hwnd, false);
     }
 
+    /// <summary>TV-164: после смены размера сверяем флаг наведения с реальным курсором (см. HoverPolicy.IsStaleHover).</summary>
+    private void DropStaleHover()
+    {
+        if (!HoverPolicy.IsStaleHover(_hovered, CursorOverPill(), _pipHost != null)) return;
+        _hovered = false;
+        if (_state == IslandState.Hover) _collapseTimer.Start();
+    }
+
     private bool CursorOverPill()
     {
         try
@@ -1310,6 +1318,7 @@ public partial class IslandWindow : Window
             var after = _afterResize;
             _afterResize = null;
             after?.Invoke();
+            DropStaleHover();
             // Окно сжалось под неподвижным курсором: MouseLeave не придёт — не ждём вслепую (TV-165)
             if (_state == IslandState.Notification && _pendingFinish && !HoverPolicy.WaitForLeave(_hovered, CursorOverPill()))
             {
