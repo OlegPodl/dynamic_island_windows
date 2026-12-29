@@ -1449,13 +1449,13 @@ public partial class IslandWindow : Window
     private void RefreshAnimations()
     {
         bool media = AnimationPolicy.MarqueeRuns(_currentLayer == CompactMediaLayer, Dormant);
-        SetEqualizer(media && IsMusicPlaying);
+        UpdateVolumeAttach(); // до эквалайзера: ему нужна привязка к сессии, чтобы читать уровень (TV-166)
+        RefreshEqualizer(media && IsMusicPlaying);
         UpdateCoverBreath();
         SetMarquee(media); // остановка (сон, скрытие, другой слой) возвращает строку в начало
         UpdateLoadTimer();
         UpdateProgress();
         UpdateClaudeBlink();
-        UpdateVolumeAttach();
         UpdateMonitorRun();
     }
 

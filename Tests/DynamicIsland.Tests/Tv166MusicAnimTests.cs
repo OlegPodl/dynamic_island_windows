@@ -49,4 +49,27 @@ public class Tv166MusicAnimTests
 
     [Fact]
     public void MusicAnimations_DefaultOn() => Assert.True(new AppSettings().MusicAnimations);
+
+    [Fact]
+    public void LevelNorm_QuietPlayerStillMovesBars()
+    {
+        var n = new LevelNorm();
+        double last = 0;
+        for (int i = 0; i < 50; i++) last = n.Next(0.06);   // тихий пик (Яндекс Музыка при громкости 1,0)
+        Assert.True(last > 0.9, $"{last}");                 // нормировка по недавнему максимуму поднимает до ~1
+        Assert.Equal(0, n.Next(0.005));                     // тишина остаётся тишиной
+        Assert.Equal(-1, n.Next(-1));
+        Assert.Equal(-1, n.Next(double.NaN));
+    }
+
+    [Fact]
+    public void LevelNorm_LouderPeakRescales_AndBounded()
+    {
+        var n = new LevelNorm();
+        n.Next(0.06);
+        double v = n.Next(0.5);                             // громче прежнего максимума — не выше 1
+        Assert.InRange(v, 0.99, 1.0);
+        double soft = n.Next(0.06);                         // после громкого тихий — заметно ниже
+        Assert.InRange(soft, 0.2, 0.5);
+    }
 }

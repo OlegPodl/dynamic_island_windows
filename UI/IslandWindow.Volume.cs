@@ -40,8 +40,9 @@ public partial class IslandWindow
     }
 
     /// <summary>Нужна ли привязка: хаб с плеером в слоте A или экран плеера, пилюля не спит, есть медиа.</summary>
-    private bool WantVolume => !Dormant && _media != null && _state == IslandState.Hover
-        && ((_currentLayer == HubLayer && HubPlayerTile.Visibility == Visibility.Visible) || _currentLayer == MediaLayer);
+    private bool WantVolume => !Dormant && _media != null
+        && ((_state == IslandState.Hover && ((_currentLayer == HubLayer && HubPlayerTile.Visibility == Visibility.Visible) || _currentLayer == MediaLayer))
+            || WantEqLevel); // TV-166: эквалайзер в такт на свёрнутой пилюле тоже читает уровень сессии
 
     /// <summary>Привязать/отвязать по текущему виду. Дёшево: ничего не делает, если ничего не изменилось.</summary>
     private void UpdateVolumeAttach()

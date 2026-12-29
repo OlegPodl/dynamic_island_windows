@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using DynamicIsland.Core;
 
 namespace DynamicIsland.UI;
@@ -65,5 +66,51 @@ public partial class IslandWindow
             HubCoverScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
             HubCoverScale.ScaleX = HubCoverScale.ScaleY = 1;
         }
+    }
+
+    // ---------- Эквалайзер в такт (TV-166): уровень звука сессии плеера, 10 Гц, только пока полоски видны и музыка играет ----------
+
+    private DispatcherTimer? _eqTimer;
+    private readonly LevelNorm _eqNorm = new();
+
+    /// <summary>Свёрнутая пилюля с играющей музыкой, выключатель включён — нужна привязка к аудиосессии ради уровня.</summary>
+    private bool WantEqLevel => _musicAnim && !Dormant && _currentLayer == CompactMediaLayer && IsMusicPlaying;
+
+    /// <summary>Есть уровень (привязка к сессии удалась) — полоски двигает звук, иначе прежняя анимация на 10 с.</summary>
+    private void RefreshEqualizer(bool run)
+    {
+        bool level = run && _musicAnim && _appVolume != null;
+        if (level)
+        {
+            SetEqualizer(false);
+            if (_eqTimer == null)
+            {
+                _eqNorm.Reset();
+                _eqTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+                _eqTimer.Tick += (_, _) => EqLevelTick();
+                _eqTimer.Start();
+            }
+            return;
+        }
+        if (_eqTimer != null)
+        {
+            _eqTimer.Stop();
+            _eqTimer = null;
+            foreach (var b in new[] { Eq1, Eq2, Eq3, Eq4 }) ((ScaleTransform)b.RenderTransform).ScaleY = 0.35;
+        }
+        SetEqualizer(run);
+    }
+
+    private void EqLevelTick()
+    {
+        try
+        {
+            if (_appVolume == null) return;
+            var bars = MusicAnim.EqBars(_eqNorm.Next(_appVolume.GetAudioLevel()));
+            if (bars == null) return;
+            var els = new[] { Eq1, Eq2, Eq3, Eq4 };
+            for (int i = 0; i < els.Length; i++) ((ScaleTransform)els[i].RenderTransform).ScaleY = bars[i];
+        }
+        catch (Exception ex) { Log.Write("eq level failed: " + ex.GetType().Name); }
     }
 }

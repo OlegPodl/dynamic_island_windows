@@ -52,4 +52,26 @@ public static class MusicAnim
         for (int i = 0; i < 4; i++) r[i] = 0.2 + 0.8 * Math.Min(1, l * weights[i]);
         return r;
     }
+
+}
+
+/// <summary>
+/// Нормировка уровня звука для эквалайзера: пик плеера тихий (у Яндекс Музыки ~0,06 при полной громкости), поэтому
+/// следим за недавним максимумом (медленно «стекает») и берём корень — тихая музыка тоже двигает полоски.
+/// </summary>
+public sealed class LevelNorm
+{
+    public const double Floor = 0.02;   // ниже — тишина, не раздуваем шум
+    public const double Decay = 0.995;  // за тик (10 Гц) максимум остывает ~за 20 с
+    private double _peak = Floor;
+
+    public double Next(double raw)
+    {
+        if (double.IsNaN(raw) || raw < 0) return -1;
+        _peak = Math.Max(Math.Max(raw, _peak * Decay), Floor);
+        if (raw < Floor) return 0;
+        return Math.Sqrt(Math.Min(1, raw / _peak));
+    }
+
+    public void Reset() => _peak = Floor;
 }
