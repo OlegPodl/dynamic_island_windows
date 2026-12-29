@@ -82,4 +82,13 @@ public class Tv154HubLoadTileTests
         Assert.Equal(rings, w);
         if (width >= 42) Assert.True(w <= width - 22 + 0.001 || w == 20);
     }
+
+    [Fact]
+    public void HubRamShort_NoIz_SameUnitOnce()
+    {
+        long gb = 1073741824;
+        var t = MonitorView.HubRamShort((long)(13.7 * gb), (long)(15.8 * gb));
+        Assert.Equal("ОЗУ 13,7/15,8 ГБ", t);
+        Assert.DoesNotContain("из", t);
+    }
 }

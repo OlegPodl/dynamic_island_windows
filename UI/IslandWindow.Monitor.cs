@@ -83,7 +83,7 @@ public partial class IslandWindow
         if (_currentLayer == HubLayer)
         {
             HubCpuText.Text = MonitorView.Percent(s.Cpu);
-            HubRamText.Text = MonitorView.HubRam(s.RamUsedBytes, s.RamTotalBytes);
+            _hubRam = (s.RamUsedBytes, s.RamTotalBytes); ApplyHubRamText();
             HubCpuSub.Text = MonitorView.HubCpuLine(s.CpuMhz);
             HubGpuText.Text = MonitorView.Percent(s.Gpu);
             SetRing(HubCpuArc, s.Cpu, ref _hubCpuRing);
@@ -140,10 +140,18 @@ public partial class IslandWindow
         if (_lastSnap != null) RenderTop(_lastSnap);
     }
 
+    private (long Used, long Total) _hubRam;
+    private bool _hubLoadWide = true;
+
+    private void ApplyHubRamText() => HubRamText.Text = _hubLoadWide
+        ? MonitorView.HubRam(_hubRam.Used, _hubRam.Total) : MonitorView.HubRamShort(_hubRam.Used, _hubRam.Total);
+
     private void HubLoadTile_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         var (wide, w) = MonitorView.LoadTileLayout(e.NewSize.Width);
         HubRingsBox.Width = w;
+        _hubLoadWide = wide;
+        if (_hubRam.Total > 0) ApplyHubRamText();
         if (wide)
         {
             Grid.SetRow(HubRingsBox, 0); Grid.SetRowSpan(HubRingsBox, 2); Grid.SetColumn(HubRingsBox, 1); Grid.SetColumnSpan(HubRingsBox, 1);
@@ -163,7 +171,7 @@ public partial class IslandWindow
             HubLoadTexts.Margin = new Thickness(0, 2, 0, 0);
             HubLoadTexts.HorizontalAlignment = HorizontalAlignment.Center;
             HubRamText.FontSize = 9.5; HubCpuSub.FontSize = 9.5;
-            HubRamText.TextWrapping = TextWrapping.Wrap; HubRamText.MaxHeight = 26; // «ОЗУ 13,7 ГБ из 15,9 ГБ» в 1–2 строки, а не обрезка
+            HubRamText.TextWrapping = TextWrapping.Wrap; HubRamText.MaxHeight = 26; // короткая форма «ОЗУ 13,7/15,8 ГБ»; на крайний случай 2 строки
             HubRamText.TextAlignment = HubCpuSub.TextAlignment = TextAlignment.Center;
         }
     }

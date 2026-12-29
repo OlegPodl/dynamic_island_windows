@@ -56,6 +56,15 @@ public static class MonitorView
     /// <summary>Плитка хаба: «ОЗУ 6,9 ГБ из 15,9 ГБ».</summary>
     public static string HubRam(long used, long total) => $"ОЗУ {Bytes(used)} из {Bytes(total)}";
 
+    /// <summary>Узкая плитка: «ОЗУ 13,7/15,8 ГБ» (без «из»); единицы разные — полная форма с «/».</summary>
+    public static string HubRamShort(long used, long total)
+    {
+        string u = Bytes(used), t = Bytes(total);
+        int iu = u.LastIndexOf(' '), it = t.LastIndexOf(' ');
+        if (iu > 0 && it > 0 && u[(iu + 1)..] == t[(it + 1)..]) u = u[..iu];
+        return $"ОЗУ {u}/{t}";
+    }
+
     /// <summary>Плитка хаба: частота процессора — «ЦП 3,6 ГГц»; 0 (система не ответила) — «ЦП …».</summary>
     public static string HubCpuLine(int mhz) =>
         mhz <= 0 ? "ЦП …" : "ЦП " + (mhz / 1000.0).ToString("F1", Ru) + " ГГц";

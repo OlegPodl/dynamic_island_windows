@@ -423,7 +423,7 @@
 
                 <Border x:Name="HubLoadTile" Style="{StaticResource Tile}" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" MouseLeftButtonUp="HubLoad_Click" SizeChanged="HubLoadTile_SizeChanged"
                         AutomationProperties.AutomationId="HubLoadTile" AutomationProperties.Name="Системный монитор">
-                    <Grid>
+                    <Grid VerticalAlignment="Center">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
