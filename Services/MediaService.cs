@@ -162,6 +162,21 @@ public sealed class MediaService : IDisposable
         }
     }
 
+    private readonly PropsRetry _propsRetry = new();
+    private int _retryQueued;
+
+    /// <summary>Один повтор чтения через PropsRetry.Delay; не больше одного ожидающего.</summary>
+    private void QueueRetry()
+    {
+        if (Interlocked.Exchange(ref _retryQueued, 1) == 1) return;
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(PropsRetry.Delay);
+            Interlocked.Exchange(ref _retryQueued, 0);
+            QueueRefresh();
+        });
+    }
+
     /// <summary>События приходят пачками, поэтому собираем их в одно обновление.</summary>
     private void QueueRefresh()
     {
@@ -245,6 +260,8 @@ public sealed class MediaService : IDisposable
         {
             var info = SafeCall.Try("GetPlaybackInfo", appId, () => session.GetPlaybackInfo(), Log.Write);
             var props = await SafeCall.TryAsync("TryGetMediaProperties", appId, async () => await session.TryGetMediaPropertiesAsync(), Log.Write);
+            if (props == null) { if (_propsRetry.TryClaim(sessionKey)) QueueRetry(); }
+            else _propsRetry.Clear(sessionKey);
             // Название и исполнителя отдаёт любое приложение-плеер — та же очистка, что у API (L4)
             var title = CleanTrackText(props?.Title);
             var artist = CleanTrackText(props?.Artist);
