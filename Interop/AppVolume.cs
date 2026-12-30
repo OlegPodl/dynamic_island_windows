@@ -38,8 +38,7 @@ internal sealed class AppVolume : IDisposable
     {
         Detach();
         volume = 0; muted = false;
-        _aumid = aumid ?? "";
-        _hashStem = null;
+        lock (_gate) { _aumid = aumid ?? ""; _hashStem = null; }
         if (string.IsNullOrWhiteSpace(_aumid)) return false;
         IMMDeviceEnumerator? en = null; IMMDevice? dev = null;
         try
@@ -144,17 +143,20 @@ internal sealed class AppVolume : IDisposable
         var mgr = _mgr;
         if (mgr == null) return;
         var procs = ProcessTable.Snapshot();
-        if (_hashStem == null && AppVolumeMatch.IsHashAumid(_aumid))
+        string? stem = null;
+        string aumid; bool have;
+        lock (_gate) { aumid = _aumid; have = _hashStem != null; }
+        if (!have && AppVolumeMatch.IsHashAumid(aumid))
         {
             try
             {
-                var hw = WindowFinder.FindByAppId(_aumid, null);
+                var hw = WindowFinder.FindByAppId(aumid, null);
                 if (hw != IntPtr.Zero)
                 {
                     var d = procs.Describe((int)WindowFinder.GetProcessId(hw));
                     var st = AppVolumeMatch.StemOfExe(d.RootExe);
                     if (st.Length == 0) st = AppVolumeMatch.StemOfExe(d.Exe);
-                    if (st.Length > 0) _hashStem = st;
+                    if (st.Length > 0) stem = st;
                 }
             }
             catch { }
@@ -163,6 +165,8 @@ internal sealed class AppVolume : IDisposable
         {
             // Detach мог отработать, пока снимали таблицу процессов: не подписываемся заново на отвязанное
             if (!IsCurrent(_mgr, mgr)) return;
+            // TV-175b: стебель пишется только под замком и только если это ещё та же привязка (тот же mgr и AUMID)
+            if (stem != null && _aumid == aumid) _hashStem = stem;
             ClearEntries();
             if (mgr.GetSessionEnumerator(out var en) != 0 || en == null) return;
             try
