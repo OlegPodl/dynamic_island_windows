@@ -61,6 +61,7 @@ public partial class IslandWindow : Window
     private TimeSpan _defaultDuration = TimeSpan.FromSeconds(5);
 
     private MediaService? _mediaService;
+    private readonly TrackToastTracker _trackToast = new();
     private MediaSnapshot? _media;
     private bool _equalizerRunning;
     private readonly ScreenStack _screens = new(); // экраны раскрытой пилюли и кнопка «Назад»
@@ -590,8 +591,10 @@ public partial class IslandWindow : Window
         }
 
         // Новый трек — короткое уведомление (если пользователь сейчас не смотрит на плеер)
-        bool newTrack = snap is { IsPlaying: true } && !string.IsNullOrEmpty(snap.Title)
-                        && (prev == null || prev.TrackKey != snap.TrackKey);
+        bool newTrack = _trackToast.IsNew(snap?.Title, snap?.Artist, snap is { IsPlaying: true });
+        if (newTrack) Log.Write($"track toast: new, sessions={_mediaService?.Sessions.Count ?? 0}");
+        else if (snap is { IsPlaying: true } && _trackToast.Skipped > 0 && (_trackToast.Skipped == 1 || _trackToast.Skipped % 100 == 0))
+            Log.Write($"track toast: same track skipped x{_trackToast.Skipped}, sessions={_mediaService?.Sessions.Count ?? 0}"); // повторы тоста того же трека (TV-173)
         if (TrackToastPolicy.ShouldShow(newTrack, _state == IslandState.Hover, AutoActive, _trackToastInFullscreen))
         {
             var appId = snap!.AppId;
