@@ -58,7 +58,7 @@ public class Tv166bTests
         var tick = m[m.IndexOf("private void EqLevelTick()", StringComparison.Ordinal)..m.IndexOf("private void ReleaseCoverBg()", StringComparison.Ordinal)];
         Assert.DoesNotContain("new[]", tick);
         Assert.DoesNotContain("new double[", tick);
-        Assert.Contains("EqBarsInto(", tick);
+        Assert.Contains("EqBarsFromHistory(", tick);
         var w = Src("UI", "IslandWindow.xaml.cs");
         Assert.Contains("ReleaseCoverBg(); ScheduleHubTrim();", w);
         Assert.Contains("ApplyMusicVisuals(_media?.Cover, fade: false);", w);
