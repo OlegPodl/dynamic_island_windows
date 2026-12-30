@@ -17,7 +17,7 @@ public partial class IslandWindow
     private bool _breathing;
 
     /// <summary>Фон плитки плеера из сжатой обложки и плавное появление новой обложки; на тот же трек ничего не пересчитывается.</summary>
-    private void ApplyMusicVisuals(ImageSource? cover)
+    private void ApplyMusicVisuals(ImageSource? cover, bool fade = true)
     {
         bool bg = MusicAnim.ShowCoverBackground(_musicAnim, cover is BitmapSource);
         HubPlayerBg.Visibility = bg ? Visibility.Visible : Visibility.Collapsed;
@@ -36,7 +36,7 @@ public partial class IslandWindow
         catch (Exception ex) { Log.Write("cover bg failed: " + ex.GetType().Name); HubPlayerBg.Visibility = Visibility.Collapsed; return; }
         // Новая обложка проявляется плавно (один раз на смену трека; в покое ничего не крутится)
         var motion = MotionPolicy.For(_calmMotion, SystemParameters.ClientAreaAnimation);
-        if (!motion.Instant)
+        if (fade && !motion.Instant)
             HubCoverBrush.BeginAnimation(Brush.OpacityProperty,
                 new DoubleAnimation(0.15, 1, TimeSpan.FromMilliseconds(MusicAnim.CoverFadeMs)) { FillBehavior = FillBehavior.Stop });
     }
@@ -73,7 +73,10 @@ public partial class IslandWindow
 
     private DispatcherTimer? _eqTimer;
     private readonly LevelNorm _eqNorm = new();
-    private double[]? _eqLast;
+    private readonly double[] _eqBars = new double[4], _eqLast = new double[4];
+    private bool _eqHasLast;
+    private int _eqQuiet;
+    private ScaleTransform[]? _eqScales;
 
     /// <summary>Свёрнутая пилюля с играющей музыкой, выключатель включён — нужна привязка к аудиосессии ради уровня.</summary>
     private bool WantEqLevel => _musicAnim && !Dormant && _currentLayer == CompactMediaLayer && IsMusicPlaying;
@@ -88,7 +91,10 @@ public partial class IslandWindow
             if (_eqTimer == null)
             {
                 _eqNorm.Reset();
-                _eqTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+                _eqQuiet = 0;
+                _eqHasLast = false;
+                _eqScales ??= new[] { (ScaleTransform)Eq1.RenderTransform, (ScaleTransform)Eq2.RenderTransform, (ScaleTransform)Eq3.RenderTransform, (ScaleTransform)Eq4.RenderTransform };
+                _eqTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(MusicAnim.EqActiveMs) };
                 _eqTimer.Tick += (_, _) => EqLevelTick();
                 _eqTimer.Start();
             }
@@ -98,7 +104,7 @@ public partial class IslandWindow
         {
             _eqTimer.Stop();
             _eqTimer = null;
-            _eqLast = null;
+            _eqHasLast = false;
             foreach (var b in new[] { Eq1, Eq2, Eq3, Eq4 }) ((ScaleTransform)b.RenderTransform).ScaleY = 0.35;
         }
         SetEqualizer(run);
@@ -108,15 +114,48 @@ public partial class IslandWindow
     {
         try
         {
-            if (_appVolume == null) return;
-            var bars = MusicAnim.EqBars(_eqNorm.Next(_appVolume.GetAudioLevel()));
-            if (bars == null) return;
-            bars = MusicAnim.QuantizeBars(bars);
-            if (MusicAnim.SameBars(_eqLast, bars)) return; // ничего видимо не изменилось — окно не перерисовываем
-            _eqLast = bars;
-            var els = new[] { Eq1, Eq2, Eq3, Eq4 };
-            for (int i = 0; i < els.Length; i++) ((ScaleTransform)els[i].RenderTransform).ScaleY = bars[i];
+            if (_appVolume == null || _eqTimer == null || _eqScales == null) return;
+            double level = _eqNorm.Next(_appVolume.GetAudioLevel());
+            if (!MusicAnim.EqBarsInto(level, _eqBars)) return;
+            // тишина/пауза — опрашиваем реже (500 мс), звук вернулся — снова 10 Гц
+            _eqQuiet = level < MusicAnim.EqQuietLevel ? Math.Min(_eqQuiet + 1, MusicAnim.EqQuietTicks) : 0;
+            var want = TimeSpan.FromMilliseconds(MusicAnim.EqIntervalMs(_eqQuiet));
+            if (_eqTimer.Interval != want) _eqTimer.Interval = want;
+            MusicAnim.QuantizeInPlace(_eqBars);
+            if (_eqHasLast && MusicAnim.SameBars(_eqLast, _eqBars)) return; // ничего видимо не изменилось — окно не перерисовываем
+            Array.Copy(_eqBars, _eqLast, 4);
+            _eqHasLast = true;
+            for (int i = 0; i < 4; i++) _eqScales[i].ScaleY = _eqBars[i];
         }
         catch (Exception ex) { Log.Write("eq level failed: " + ex.GetType().Name); }
+    }
+
+    /// <summary>Хаб закрыт — фон плитки плеера не держим (пересоберётся при открытии хаба).</summary>
+    private void ReleaseCoverBg()
+    {
+        _bgCover = null;
+        HubPlayerBgBrush.ImageSource = null;
+    }
+
+    private DispatcherTimer? _hubTrimTimer;
+    private DateTime? _lastHubTrim;
+
+    /// <summary>После закрытия хаба: через ~10 с сбрасываем рабочий набор (не чаще раза в 5 минут и только если пилюля свёрнута).</summary>
+    private void ScheduleHubTrim()
+    {
+        _hubTrimTimer ??= new DispatcherTimer { Interval = MemoryTrim.AfterHub };
+        _hubTrimTimer.Stop();
+        _hubTrimTimer.Tick -= HubTrimTick;
+        _hubTrimTimer.Tick += HubTrimTick;
+        _hubTrimTimer.Start();
+    }
+
+    private void HubTrimTick(object? sender, EventArgs e)
+    {
+        _hubTrimTimer?.Stop(); // одноразовый
+        var now = DateTime.UtcNow;
+        if (!MemoryTrim.DueAfterHub(_lastHubTrim, now, IsExpanded)) return;
+        _lastHubTrim = now;
+        DynamicIsland.Interop.WorkingSet.Trim();
     }
 }

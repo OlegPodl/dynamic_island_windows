@@ -1085,6 +1085,7 @@ public partial class IslandWindow : Window
         ExitHubEdit(); // свернули пилюлю — режим правки закрывается, расстановка сохраняется
         _hubPager.Reset(); // раскрылась снова — с главной страницы
         _clockTimer.Stop();
+        if (_currentLayer == HubLayer) { ReleaseCoverBg(); ScheduleHubTrim(); } // хаб закрыт: фон плеера не держим, рабочий набор сбросим через ~10 с (TV-166)
         if (IsMusicPlaying)
         {
             bool fromHub = _currentLayer == HubLayer; // с главной страницы хаба обложка уезжает обратно в мини-значок
@@ -1175,6 +1176,7 @@ public partial class IslandWindow : Window
         UpdateProgress(); // ход трека в плитке плеера хаба: таймер идёт, пока хаб на экране
         _clockTimer.Start();
         bool fromCompact = _currentLayer == CompactMediaLayer; // обложка едет только из свёрнутой пилюли с музыкой
+        ApplyMusicVisuals(_media?.Cover, fade: false); // фон плитки плеера собирается при открытии хаба (после закрытия он отпускается)
         ShowLayer(HubLayer);
         AnimateTo(HubSize());
         if (fromCompact) MorphCover(true);

@@ -63,13 +63,33 @@ public static class MusicAnim
     /// </summary>
     public static double[]? EqBars(double level)
     {
-        if (double.IsNaN(level) || level < 0) return null;
-        double l = Math.Min(1, level);
-        var weights = new[] { 0.8, 1.0, 0.65, 0.9 };
         var r = new double[4];
-        for (int i = 0; i < 4; i++) r[i] = 0.2 + 0.8 * Math.Min(1, l * weights[i]);
-        return r;
+        return EqBarsInto(level, r) ? r : null;
     }
+
+    private static readonly double[] BarWeights = { 0.8, 1.0, 0.65, 0.9 };
+
+    /// <summary>То же, что <see cref="EqBars"/>, но в готовый массив из 4 элементов — без аллокаций в тике 10 Гц. false — уровня нет.</summary>
+    public static bool EqBarsInto(double level, double[] dst)
+    {
+        if (double.IsNaN(level) || level < 0) return false;
+        double l = Math.Min(1, level);
+        for (int i = 0; i < 4; i++) dst[i] = 0.2 + 0.8 * Math.Min(1, l * BarWeights[i]);
+        return true;
+    }
+
+    /// <summary>Квантование на месте (без нового массива).</summary>
+    public static void QuantizeInPlace(double[] bars)
+    {
+        for (int i = 0; i < bars.Length; i++) bars[i] = Math.Round(bars[i] / EqStep) * EqStep;
+    }
+
+    // Тишина/пауза: уровень ниже порога EqQuietTicks тиков подряд — опрашиваем реже; звук вернулся — снова 10 Гц
+    public const double EqQuietLevel = 0.05;
+    public const int EqQuietTicks = 20;
+    public const int EqActiveMs = 100, EqIdleMs = 500;
+
+    public static int EqIntervalMs(int quietTicks) => quietTicks >= EqQuietTicks ? EqIdleMs : EqActiveMs;
 
 }
 

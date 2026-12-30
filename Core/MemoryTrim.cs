@@ -18,6 +18,14 @@ public static class MemoryTrim
     /// <summary>Через сколько проверять снова: после сброса — <see cref="Every"/>, после пропуска — <see cref="Retry"/>.</summary>
     public static TimeSpan NextCheck(bool trimmedNow) => trimmedNow ? Every : Retry;
 
+    /// <summary>Через сколько после закрытия хаба сбрасывать рабочий набор и как часто это допустимо (TV-166: хаб раздувает рабочий набор, ждать 15 минут незачем).</summary>
+    public static readonly TimeSpan AfterHub = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan HubMinGap = TimeSpan.FromMinutes(5);
+
+    /// <summary>true — после закрытия хаба пора сбросить: пилюля свёрнута и с прошлого сброса прошло <see cref="HubMinGap"/>.</summary>
+    public static bool DueAfterHub(DateTime? lastTrimUtc, DateTime nowUtc, bool pillExpanded) =>
+        !pillExpanded && (lastTrimUtc is null || nowUtc - lastTrimUtc.Value >= HubMinGap);
+
     /// <summary>true — пора сбросить: прошло <see cref="Every"/> с прошлого сброса (или сброса ещё не было) и пилюля свёрнута.</summary>
     public static bool Due(DateTime? lastTrimUtc, DateTime nowUtc, bool pillExpanded)
     {
