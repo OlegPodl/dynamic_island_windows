@@ -28,6 +28,7 @@ internal sealed class AppVolume : IDisposable
     private IAudioSessionManager2? _mgr;
     private SessionCreated? _created;
     private string _aumid = "";
+    private string? _hashStem; // TV-175: exe браузера для AUMID-хэша, найден по окну
 
     /// <summary>Громкость 0..1 и «без звука» приложения. Не в UI-потоке.</summary>
     public event Action<float, bool>? Changed;
@@ -38,6 +39,7 @@ internal sealed class AppVolume : IDisposable
         Detach();
         volume = 0; muted = false;
         _aumid = aumid ?? "";
+        _hashStem = null;
         if (string.IsNullOrWhiteSpace(_aumid)) return false;
         IMMDeviceEnumerator? en = null; IMMDevice? dev = null;
         try
@@ -142,6 +144,21 @@ internal sealed class AppVolume : IDisposable
         var mgr = _mgr;
         if (mgr == null) return;
         var procs = ProcessTable.Snapshot();
+        if (_hashStem == null && AppVolumeMatch.IsHashAumid(_aumid))
+        {
+            try
+            {
+                var hw = WindowFinder.FindByAppId(_aumid, null);
+                if (hw != IntPtr.Zero)
+                {
+                    var d = procs.Describe((int)WindowFinder.GetProcessId(hw));
+                    var st = AppVolumeMatch.StemOfExe(d.RootExe);
+                    if (st.Length == 0) st = AppVolumeMatch.StemOfExe(d.Exe);
+                    if (st.Length > 0) _hashStem = st;
+                }
+            }
+            catch { }
+        }
         lock (_gate)
         {
             // Detach мог отработать, пока снимали таблицу процессов: не подписываемся заново на отвязанное
@@ -160,7 +177,7 @@ internal sealed class AppVolume : IDisposable
                         int hp = c2.GetProcessId(out uint rawPid);
                         if (AppVolumeMatch.PidFromHr(hp, rawPid) is not int pid) { Release(c); continue; }
                         var proc = procs.Describe((int)pid);
-                        if (!AppVolumeMatch.Matches(_aumid, proc)) { Release(c); continue; }
+                        if (!AppVolumeMatch.Matches(_aumid, proc, _hashStem)) { Release(c); continue; }
                         var entry = new Entry { Ctl = c2, Vol = c as ISimpleAudioVolume, Proc = proc };
                         entry.Meter = c as IAudioMeterInformation;
                         if (entry.Vol == null) { Release(c); continue; }

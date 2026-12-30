@@ -53,6 +53,16 @@ internal static class AppVolumeMatch
         return a.ToLowerInvariant();
     }
 
+    /// <summary>16 шестнадцатеричных знаков, не из таблицы браузеров: хэш установки, по нему нельзя узнать exe.</summary>
+    internal static bool IsHashAumid(string aumid)
+    {
+        var a = (aumid ?? "").Trim();
+        return a.Length == 16 && a.All(Uri.IsHexDigit) && !BrowserAumid.ContainsKey(a);
+    }
+
+    /// <summary>Имя exe (без расширения, нижним регистром) для стебля из полного имени/пути процесса.</summary>
+    internal static string StemOfExe(string exe) => Stem(exe);
+
     /// <summary>Package family name из AUMID "Family!App"; null — это не упакованное приложение.</summary>
     internal static string? PackageFamily(string aumid)
     {
@@ -69,8 +79,12 @@ internal static class AppVolumeMatch
     }
 
     /// <summary>Подходят ли процесс или корень его цепочки под AUMID.</summary>
-    internal static bool Matches(string aumid, AudioProc p)
+    internal static bool Matches(string aumid, AudioProc p, string? resolvedStem = null)
     {
+        // TV-175: AUMID-хэш (Firefox/Chromium со своей установкой) имени exe не даёт — стебель взят из окна с этим AUMID
+        if (!string.IsNullOrEmpty(resolvedStem) && IsHashAumid(aumid))
+            return Stem(p.Exe) == resolvedStem || Stem(p.RootExe) == resolvedStem;
+
         var pf = PackageFamily(aumid);
         if (pf != null)
             return string.Equals(p.PackageFamily, pf, StringComparison.OrdinalIgnoreCase);
