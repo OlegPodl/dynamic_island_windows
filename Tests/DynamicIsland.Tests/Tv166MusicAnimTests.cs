@@ -57,7 +57,7 @@ public class Tv166MusicAnimTests
         double last = 0;
         for (int i = 0; i < 50; i++) last = n.Next(0.06);   // тихий пик (Яндекс Музыка при громкости 1,0)
         Assert.True(last > 0.9, $"{last}");                 // нормировка по недавнему максимуму поднимает до ~1
-        Assert.Equal(0, n.Next(0.005));                     // тишина остаётся тишиной
+        Assert.Equal(0, n.Next(0.003));                     // тишина остаётся тишиной
         Assert.Equal(-1, n.Next(-1));
         Assert.Equal(-1, n.Next(double.NaN));
     }

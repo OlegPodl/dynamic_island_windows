@@ -67,7 +67,32 @@ public static class MusicAnim
         return EqBarsInto(level, r) ? r : null;
     }
 
-    private static readonly double[] BarWeights = { 0.8, 1.0, 0.65, 0.9 };
+    private static readonly double[] BarWeights = { 0.55, 1.0, 0.7, 0.9 };
+
+    /// <summary>Задержка полоски i относительно звука в тиках (10 Гц): полоски двигаются волной, а не строем (TV-174).</summary>
+    public const int EqHistory = 4;
+
+    /// <summary>
+    /// Высоты полосок из истории уровня: полоска i берёт уровень i тиков назад (hist[0] — свежий). hist[0] &lt; 0 или NaN — уровня нет, false.
+    /// Без аллокаций.
+    /// </summary>
+    public static bool EqBarsFromHistory(double[] hist, double[] dst)
+    {
+        if (double.IsNaN(hist[0]) || hist[0] < 0) return false;
+        for (int i = 0; i < 4; i++)
+        {
+            double l = Math.Min(1, Math.Max(0, hist[Math.Min(i, hist.Length - 1)]));
+            dst[i] = 0.2 + 0.8 * Math.Min(1, l * BarWeights[i]);
+        }
+        return true;
+    }
+
+    /// <summary>Сдвиг истории на тик: старое уходит вглубь, свежий уровень в hist[0].</summary>
+    public static void PushLevel(double[] hist, double level)
+    {
+        for (int i = hist.Length - 1; i > 0; i--) hist[i] = hist[i - 1];
+        hist[0] = level;
+    }
 
     /// <summary>То же, что <see cref="EqBars"/>, но в готовый массив из 4 элементов — без аллокаций в тике 10 Гц. false — уровня нет.</summary>
     public static bool EqBarsInto(double level, double[] dst)
@@ -99,8 +124,9 @@ public static class MusicAnim
 /// </summary>
 public sealed class LevelNorm
 {
-    public const double Floor = 0.02;   // ниже — тишина, не раздуваем шум
+    public const double Floor = 0.005;  // ниже — тишина, не раздуваем шум (было 0.02 — тихие места музыки считались тишиной, полоски замирали)
     public const double Decay = 0.995;  // за тик (10 Гц) максимум остывает ~за 20 с
+    public const double Exponent = 0.7; // было корень (0.5): типичный уровень 0.1–0.5 от пика давал 0.3–0.7, полоски почти не двигались
     private double _peak = Floor;
 
     public double Next(double raw)
@@ -108,7 +134,7 @@ public sealed class LevelNorm
         if (double.IsNaN(raw) || raw < 0) return -1;
         _peak = Math.Max(Math.Max(raw, _peak * Decay), Floor);
         if (raw < Floor) return 0;
-        return Math.Sqrt(Math.Min(1, raw / _peak));
+        return Math.Pow(Math.Min(1, raw / _peak), Exponent);
     }
 
     public void Reset() => _peak = Floor;

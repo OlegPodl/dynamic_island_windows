@@ -73,7 +73,7 @@ public partial class IslandWindow
 
     private DispatcherTimer? _eqTimer;
     private readonly LevelNorm _eqNorm = new();
-    private readonly double[] _eqBars = new double[4], _eqLast = new double[4];
+    private readonly double[] _eqBars = new double[4], _eqLast = new double[4], _eqHist = new double[MusicAnim.EqHistory];
     private bool _eqHasLast;
     private int _eqQuiet;
     private ScaleTransform[]? _eqScales;
@@ -93,6 +93,7 @@ public partial class IslandWindow
                 _eqNorm.Reset();
                 _eqQuiet = 0;
                 _eqHasLast = false;
+                Array.Clear(_eqHist);
                 _eqScales ??= new[] { (ScaleTransform)Eq1.RenderTransform, (ScaleTransform)Eq2.RenderTransform, (ScaleTransform)Eq3.RenderTransform, (ScaleTransform)Eq4.RenderTransform };
                 _eqTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(MusicAnim.EqActiveMs) };
                 _eqTimer.Tick += (_, _) => EqLevelTick();
@@ -116,7 +117,9 @@ public partial class IslandWindow
         {
             if (_appVolume == null || _eqTimer == null || _eqScales == null) return;
             double level = _eqNorm.Next(_appVolume.GetAudioLevel());
-            if (!MusicAnim.EqBarsInto(level, _eqBars)) return;
+            if (level < 0) return; // нет уровня
+            MusicAnim.PushLevel(_eqHist, level);
+            if (!MusicAnim.EqBarsFromHistory(_eqHist, _eqBars)) return;
             // тишина/пауза — опрашиваем реже (500 мс), звук вернулся — снова 10 Гц
             _eqQuiet = level < MusicAnim.EqQuietLevel ? Math.Min(_eqQuiet + 1, MusicAnim.EqQuietTicks) : 0;
             var want = TimeSpan.FromMilliseconds(MusicAnim.EqIntervalMs(_eqQuiet));
