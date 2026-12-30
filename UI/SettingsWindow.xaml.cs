@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using DynamicIsland.Core;
 using DynamicIsland.Services;
@@ -31,7 +32,13 @@ public partial class SettingsWindow : Window
 
         _light = SettingsTheme.SystemUsesLightTheme();
         SettingsTheme.ApplyBrushes(Resources, _light, SettingsTheme.MicaSupported);
-        SourceInitialized += (_, _) => SettingsTheme.ApplyWindowChrome(this, _light, SettingsTheme.MicaSupported);
+        SourceInitialized += (_, _) =>
+        {
+            SettingsTheme.ApplyWindowChrome(this, _light, SettingsTheme.MicaSupported);
+            // TV-170: на части машин (видеодрайвер) тело обычного окна WPF при аппаратной отрисовке остаётся белым,
+            // хотя элементы есть. Окно настроек простое и открывается редко — рисуем программно (пилюля и так программная)
+            if (HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.CompositionTarget is { } ct) ct.RenderMode = RenderMode.SoftwareOnly;
+        };
         // Тема Windows сменилась, пока окно открыто — перекрашиваемся. Отписка обязательна: событие статическое
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         Closed += (_, _) =>
