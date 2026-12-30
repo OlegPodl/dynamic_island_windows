@@ -45,6 +45,17 @@ public class Tv173TrackToastTests
     }
 
     [Fact]
+    public void PartialPropertiesAtStart_ArtistFilledLater_IsNotANewTrack()
+    {
+        var t = new TrackToastTracker();
+        Assert.True(t.IsNew("Song", "", true));          // на старте артист ещё не пришёл
+        Assert.False(t.IsNew("Song", "Artist", true));   // пришёл — тот же трек
+        Assert.False(t.IsNew("Song", "", true));         // снова неполный — всё равно тот же
+        Assert.True(t.IsNew("Song", "Other", true));     // другой артист у того же названия — другой трек
+        Assert.True(t.IsNew("Other song", "Other", true));
+    }
+
+    [Fact]
     public void WindowUsesTracker_NotPrevSnapshotCompare()
     {
         var d = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);

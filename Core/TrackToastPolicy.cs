@@ -14,18 +14,29 @@ public static class TrackToastPolicy
 /// </summary>
 public sealed class TrackToastTracker
 {
-    private string? _last;
+    private string? _title, _artist;
 
     /// <summary>Подряд пропущенных повторов того же трека (для журнала).</summary>
     public int Skipped { get; private set; }
 
-    /// <summary>true — трек новый (показывать тост). Не играет или нет названия — false и состояние не трогаем.</summary>
+    /// <summary>
+    /// true — трек новый (показывать тост). Не играет или нет названия — false и состояние не трогаем.
+    /// То же название с пустым артистом с одной из сторон — тот же трек (на старте приходят неполные свойства, потом полные);
+    /// запоминается более полный вариант.
+    /// </summary>
     public bool IsNew(string? title, string? artist, bool playing)
     {
         if (!playing || string.IsNullOrWhiteSpace(title)) return false;
-        var key = title.Trim() + "\n" + (artist ?? "").Trim();
-        if (key == _last) { Skipped++; return false; }
-        _last = key;
+        var t = title.Trim();
+        var a = (artist ?? "").Trim();
+        if (_title == t && (_artist == a || _artist!.Length == 0 || a.Length == 0))
+        {
+            if (_artist!.Length == 0) _artist = a; // дополнили артиста — запомнили
+            Skipped++;
+            return false;
+        }
+        _title = t;
+        _artist = a;
         Skipped = 0;
         return true;
     }
