@@ -743,8 +743,8 @@
                     <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72B;" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" /><TextBlock Text="Экранное время" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" /></StackPanel>
                 </Button>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button x:Name="ScreenTimeTodayButton" AutomationProperties.AutomationId="ScreenTimeTodayButton" AutomationProperties.Name="Сегодня" Style="{StaticResource IslandButton}" Content="Сегодня" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12" Click="ScreenTimeDay_Click" Tag="1" Margin="0,0,4,0" />
-                    <Button x:Name="ScreenTimeWeekButton" AutomationProperties.AutomationId="ScreenTimeWeekButton" AutomationProperties.Name="Неделя" Style="{StaticResource IslandButton}" Content="Неделя" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12" Click="ScreenTimeDay_Click" Tag="7" />
+                    <Button x:Name="ScreenTimeTodayButton" AutomationProperties.AutomationId="ScreenTimeTodayButton" AutomationProperties.Name="Сегодня" Style="{StaticResource IslandButton}" Content="Сегодня" Width="72" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12" Click="ScreenTimeDay_Click" Tag="1" Margin="0,0,4,0" />
+                    <Button x:Name="ScreenTimeWeekButton" AutomationProperties.AutomationId="ScreenTimeWeekButton" AutomationProperties.Name="Неделя" Style="{StaticResource IslandButton}" Content="Неделя" Width="72" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12" Click="ScreenTimeDay_Click" Tag="7" />
                 </StackPanel>
                 <StackPanel x:Name="ScreenTimePanel" Grid.Row="1" VerticalAlignment="Top" />
             </Grid>

@@ -26,6 +26,16 @@ public class Tv139uiTests
         Assert.Equal("Экран · 0 м", ScreenTimeView.TileText(true, 0));
     }
 
+    [Theory]
+    [InlineData("ScreenTimeTodayButton")] [InlineData("ScreenTimeWeekButton")]
+    public void ScreenTimeTabs_AreWideEnoughForText(string name)
+    {
+        // TV-180: стиль IslandButton задаёт ширину 36 (для значков) — подпись «Сегодня/Неделя» обрезалась; у вкладки своя ширина
+        var line = Src("UI", "IslandWindow.xaml").Split('\n').Single(l => l.Contains("x:Name=\"" + name + "\""));
+        var m = System.Text.RegularExpressions.Regex.Match(line, "\\sWidth=\"(\\d+)\"");
+        Assert.True(m.Success && int.Parse(m.Groups[1].Value) >= 64, name);
+    }
+
     [Fact]
     public void Lines_ExplorerShownAsSystem_OthersUntouched()
     {
