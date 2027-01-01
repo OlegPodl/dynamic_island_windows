@@ -44,8 +44,11 @@ public class Tv176Tests
     public void Wiring_SnapshotOnMinimizeStart_UsedForMinimizedSlot_StoppedOnClose()
     {
         var m = Src("Interop", "MinimizeSnapshots.cs");
-        Assert.Contains("EVENT_SYSTEM_MINIMIZESTART = 0x0016", m);
+        Assert.Contains("EVENT_SYSTEM_FOREGROUND = 0x0003", m);
+        Assert.DoesNotContain("MINIMIZESTART", m);   // к этому событию окно уже свёрнуто и снимок пуст
+        Assert.Contains("IsIconic((IntPtr)h)", m);
         Assert.Contains("Cache.Remove((long)hwnd)", m);
+        Assert.Contains("DispatcherTimer", m); Assert.Contains("MinAgeMs", m);
         Assert.Contains("IsBlank(buf)", m);
         Assert.Contains("sw > 4096", m); Assert.Contains("IsHungAppWindow", m); Assert.Contains("GetWindowDisplayAffinity", m); Assert.Contains("pid != e.Pid", m);
         Assert.Contains("UnhookWinEvent", m);
