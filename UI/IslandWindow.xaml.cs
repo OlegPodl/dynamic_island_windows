@@ -179,6 +179,7 @@ public partial class IslandWindow : Window
             _ => null,
         };
         if (locked is not bool l) return;
+        if (l) Dispatcher.BeginInvoke(new Action(MinimizeSnapshots.Clear)); // TV-176d: экран заблокирован — снимки окон не держим
         Dispatcher.BeginInvoke(new Action(() =>
         {
             if (_locked == l) return;

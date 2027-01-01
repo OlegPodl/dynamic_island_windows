@@ -53,6 +53,8 @@ public class Tv176Tests
         Assert.Contains("sw > 4096", m); Assert.Contains("IsHungAppWindow", m); Assert.Contains("GetWindowDisplayAffinity", m); Assert.Contains("pid != e.Pid", m);
         Assert.Contains("UnhookWinEvent", m);
         Assert.Contains("MinimizeSnapshots.Start();", Src("UI", "IslandWindow.xaml.cs"));
+        Assert.Contains("if (l) Dispatcher.BeginInvoke(new Action(MinimizeSnapshots.Clear));", Src("UI", "IslandWindow.xaml.cs"));
+        Assert.Contains("public static void Clear() { _timer?.Stop(); _timer = null; _lastHandle = 0; Cache.Clear(); }", m);
         Assert.Contains("MinimizeSnapshots.Stop();", Src("UI", "IslandWindow.xaml.cs"));
         Assert.Contains("MinimizeSnapshots.Get(r.Window.Handle)", Src("UI", "SwitcherWindow.cs"));
     }

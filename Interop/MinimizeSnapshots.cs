@@ -40,6 +40,9 @@ internal static class MinimizeSnapshots
         _hook2 = Native.SetWinEventHook(EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZEEND, IntPtr.Zero, _proc, 0, 0, Native.WINEVENT_OUTOFCONTEXT);
     }
 
+    /// <summary>Сброс всех снимков и ожидающего снимка (блокировка экрана).</summary>
+    public static void Clear() { _timer?.Stop(); _timer = null; _lastHandle = 0; Cache.Clear(); }
+
     public static void Stop()
     {
         if (_hook != IntPtr.Zero) Native.UnhookWinEvent(_hook);
