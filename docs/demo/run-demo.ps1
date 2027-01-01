@@ -4,7 +4,8 @@
 param(
     [Parameter(Mandatory)] [string] $Exe,
     [Parameter(Mandatory)] [string] $DemoPlayer,
-    [string] $Id = 'demo179'
+    [string] $Id = 'demo179',
+    [switch] $Backdrop   # однотонный фон вместо обоев (по умолчанию выключен: кадр — рабочий стол как есть)
 )
 $ErrorActionPreference = 'Stop'
 $env:DYNAMICISLAND_BENCH = '1'; $env:DYNAMICISLAND_BENCH_ID = $Id; $env:DYNAMICISLAND_DEMO = '1'
@@ -27,10 +28,10 @@ $log = @{}
 # Буфер обмена: выдуманный текст (история копирований показывается в хабе).
 $p = Start-Process $DemoPlayer -WindowStyle Hidden -PassThru
 Write-Host "DemoPlayer PID $($p.Id)"
-$bd = Start-Process powershell -ArgumentList '-ExecutionPolicy','Bypass','-File',(Join-Path $PSScriptRoot 'backdrop.ps1') -PassThru
-Start-Sleep 2
+$bd = $null
+if ($Backdrop) { $bd = Start-Process powershell -ArgumentList '-ExecutionPolicy','Bypass','-File',(Join-Path $PSScriptRoot 'backdrop.ps1') -PassThru; Start-Sleep 2 }
 $pill = Start-Process $Exe -PassThru
-Write-Host "Стенд PID $($pill.Id) (BENCH_ID=$Id); закрыть: Stop-Process -Id $($pill.Id),$($p.Id),$($bd.Id) (фон — ещё и Esc)"
+Write-Host "Стенд PID $($pill.Id) (BENCH_ID=$Id); закрыть: Stop-Process -Id $($pill.Id),$($p.Id)$(if ($bd) { ',' + $bd.Id }) (фон — ещё и Esc)"
 Start-Sleep 6
 foreach ($t in 'Lorem ipsum dolor sit amet', 'https://example.com/demo', 'Встреча в 15:00, переговорная 2') {
     Set-Clipboard -Value $t; Start-Sleep -Milliseconds 700
