@@ -147,6 +147,7 @@ public partial class IslandWindow : Window
             Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND,
             IntPtr.Zero, _winEventProc, 0, 0, Native.WINEVENT_OUTOFCONTEXT);
 
+        MinimizeSnapshots.Start(); // TV-176: снимок окна при сворачивании для переключателя
         // Монитор погас — останавливаем анимации и таймеры (событие, а не опрос)
         HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
         _powerNotify = DisplayPower.Register(_hwnd);
@@ -271,6 +272,7 @@ public partial class IslandWindow : Window
     {
         _afterResize = null; // закрытое окно не открывает вырезку
         App.UsageChanged -= OnUsageChanged;
+        MinimizeSnapshots.Stop();
         DetachHub();
         DetachCapture();
         ClosePicker();

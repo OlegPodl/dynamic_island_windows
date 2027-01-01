@@ -207,10 +207,14 @@ internal sealed class SwitcherWindow : Window
                 Opacity = r.Window.Minimized ? 0.5 : 1, Visibility = hasThumb ? Visibility.Collapsed : Visibility.Visible,
             };
             // Рамка под миниатюру: DWM рисует поверх неё; без миниатюры в рамке иконка. Выбранная — в рамке цвета акцента темы
+            // Свёрнутое окно: снимок, сделанный при сворачивании (TV-176); нет снимка — иконка
+            var snap = !hasThumb && r.Window.Minimized ? MinimizeSnapshots.Get(r.Window.Handle) : null;
+            if (snap != null) icon.Visibility = Visibility.Collapsed;
             var slot = new Border
             {
                 Width = bw, Height = bh, CornerRadius = new CornerRadius(8),
-                Background = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)), Child = icon,
+                Background = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)),
+                Child = snap != null ? new Image { Source = snap, Stretch = Stretch.Uniform, Opacity = 0.7 } : icon,
             };
             _slots.Add((i, slot, bw, bh));
             // Значок программы — в полосе под рамкой справа: DWM рисует миниатюру поверх всего, что внутри рамки
