@@ -68,6 +68,7 @@ public sealed class ScreenTimeService : IDisposable
         {
             if (_disposed || enabled == _on) return;
             _on = enabled;
+            if (enabled && BenchMode.DemoOn) return; // TV-179: демо-журнал из файла, слежения за окнами нет
             if (enabled)
             {
                 _proc = OnForeground;

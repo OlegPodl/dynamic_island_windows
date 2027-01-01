@@ -211,6 +211,7 @@ public sealed class MediaService : IDisposable
         {
             string appId;
             try { appId = session.SourceAppUserModelId ?? ""; } catch { continue; }
+            if (BenchMode.DemoOn && !appId.Contains("DemoPlayer", StringComparison.OrdinalIgnoreCase)) continue; // TV-179: на демо-стенде только демо-плеер, чужая музыка в кадр не попадает
 
             // У одного приложения может быть несколько сессий (два окна браузера):
             // различаем их по порядковому номеру внутри приложения

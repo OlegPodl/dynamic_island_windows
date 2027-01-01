@@ -48,6 +48,14 @@
     <EmbeddedResource Remove="KeyHelper\**" />
   </ItemGroup>
 
+  <!-- docs/demo — отдельный демо-проект для скриншотов README -->
+  <ItemGroup>
+    <Compile Remove="docs\**" />
+    <None Remove="docs\**" />
+    <Page Remove="docs\**" />
+    <EmbeddedResource Remove="docs\**" />
+  </ItemGroup>
+
   <!-- Tests — тоже отдельный проект -->
   <ItemGroup>
     <Compile Remove="Tests\**" />

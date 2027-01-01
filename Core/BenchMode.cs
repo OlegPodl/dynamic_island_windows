@@ -29,6 +29,13 @@ public static class BenchMode
     /// <summary>Папка стендовой копии во временной каталоге: её settings.json, weather.json и log.txt — файлы пользователя не трогаются.</summary>
     public static string Dir => Path.Combine(Path.GetTempPath(), "DynamicIsland.Bench" + Suffix(Environment.GetEnvironmentVariable));
 
+    public const string DemoVariable = "DYNAMICISLAND_DEMO";
+
+    /// <summary>TV-179: демо для скриншотов README — только в стенде (BENCH): экранное время не следит за окнами, музыка берётся лишь из демо-плеера. У пользователя не включается.</summary>
+    public static bool DemoOn => DemoIn(Environment.GetEnvironmentVariable);
+
+    public static bool DemoIn(Func<string, string?> env) => IsOnIn(env) && env(DemoVariable)?.Trim() == "1";
+
     /// <summary>Для тестов: источник переменных окружения подставляется.</summary>
     public static bool IsOnIn(Func<string, string?> env)
     {
