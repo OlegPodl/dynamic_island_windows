@@ -12,9 +12,9 @@
 | Свёрнутая пилюля: время, обложка и эквалайзер | Уведомление прямо в пилюле |
 | ![Хаб, главная](docs/screenshots/03-hub-main.png) | ![Хаб, инструменты](docs/screenshots/04-hub-tools.png) |
 | Хаб: плеер, часы, буфер, нагрузка, Claude | Страница инструментов |
-| ![Экранное время, сегодня](docs/screenshots/05-screen-time-today.png) | ![Экранное время, неделя](docs/screenshots/06-screen-time-week.png) |
+| ![Экранное время, сегодня](docs/screenshots/05-screentime-today.png) | ![Экранное время, неделя](docs/screenshots/06-screentime-week.png) |
 | Экранное время за сегодня | Экранное время за неделю |
-| ![История уведомлений](docs/screenshots/07-notifications-history.png) | ![Системный HUD](docs/screenshots/08-hud.png) |
+| ![История уведомлений](docs/screenshots/07-notifications-history.png) | ![Системный HUD](docs/screenshots/08-hud-volume.png) |
 | История уведомлений | HUD громкости и яркости |
 
 ![Настройки](docs/screenshots/09-settings.png)
