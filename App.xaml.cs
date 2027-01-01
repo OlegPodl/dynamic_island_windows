@@ -138,6 +138,12 @@ public partial class App : Application
         Otp = new OtpService(Dispatcher, () => Settings.OfferOtpCodes);
         _notifications.Otp = Otp;
         NotificationLog = new NotificationHistory();
+        if (BenchMode.DemoOn) // TV-179: на демо-стенде история уведомлений — выдуманные записи (без id: открыть приложение нельзя)
+        {
+            NotificationLog.Add("Календарь", "Созвон с командой", "Через 10 минут, переговорная 2");
+            NotificationLog.Add("CI", "Сборка готова", "Все 128 тестов прошли");
+            NotificationLog.Add("Почта", "Добро пожаловать!", "Спасибо, что попробовали Dynamic Island");
+        }
         _notifications.History = NotificationLog;
         _notifications.IsAppMuted = id => NotificationPolicy.IsMuted(id, Settings.MutedNotificationApps);
         _notifications.AppSeen = (id, name) => Dispatcher.BeginInvoke(new Action(() =>
