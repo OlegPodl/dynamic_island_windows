@@ -27,6 +27,13 @@ public class Tv139uiTests
     }
 
     [Fact]
+    public void Lines_ExplorerShownAsSystem_OthersUntouched()
+    {
+        var l = ScreenTimeView.Lines(new[] { new ScreenTimeRow("explorer", 3), new ScreenTimeRow("Explorer", 2), new ScreenTimeRow("explorer.exe", 2), new ScreenTimeRow("chrome", 1), new ScreenTimeRow("explorer2", 1) });
+        Assert.Equal(new[] { "Система", "Система", "Система", "chrome", "explorer2" }, l.Select(x => x.Name).ToArray());
+    }
+
+    [Fact]
     public void Lines_FractionRelativeToLongest_WithVisibleMinimum()
     {
         var l = ScreenTimeView.Lines(new[] { new ScreenTimeRow("A", 4000), new ScreenTimeRow("B", 2000), new ScreenTimeRow("C", 10) });

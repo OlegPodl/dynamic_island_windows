@@ -31,8 +31,16 @@ public static class ScreenTimeView
     public static IReadOnlyList<ScreenTimeLine> Lines(IReadOnlyList<ScreenTimeRow> rows)
     {
         long max = rows.Count == 0 ? 0 : rows.Max(r => r.Seconds);
-        return rows.Select(r => new ScreenTimeLine(r.Name, Duration(r.Seconds),
+        return rows.Select(r => new ScreenTimeLine(DisplayName(r.Name), Duration(r.Seconds),
             max <= 0 ? 0 : Math.Clamp((double)r.Seconds / max, 0.04, 1))).ToList();
+    }
+
+    /// <summary>Только отображение (TV-178): explorer (без учёта регистра, с .exe или без) показываем как «Система»; журнал не меняется.</summary>
+    public static string DisplayName(string name)
+    {
+        var n = name.Trim();
+        if (n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) n = n[..^4];
+        return n.Equals("explorer", StringComparison.OrdinalIgnoreCase) ? "Система" : name;
     }
 
     /// <summary>Подпись под итогом: «всего за сегодня» и «из них игры 48 м», если игры были.</summary>
