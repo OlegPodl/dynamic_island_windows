@@ -25,7 +25,7 @@ $log = @{}
 }
 ($log | ConvertTo-Json -Depth 5 -Compress) | Set-Content -Encoding utf8 (Join-Path $dir 'screentime.json')
 
-# Буфер обмена: выдуманный текст (история копирований показывается в хабе).
+# Буфер обмена: стенд показывает встроенную демо-историю и системный буфер не читает и не пишет (Set-Clipboard не используется).
 $p = Start-Process $DemoPlayer -WindowStyle Hidden -PassThru
 Write-Host "DemoPlayer PID $($p.Id)"
 $bd = $null
@@ -33,9 +33,6 @@ if ($Backdrop) { $bd = Start-Process powershell -ArgumentList '-ExecutionPolicy'
 $pill = Start-Process $Exe -PassThru
 Write-Host "Стенд PID $($pill.Id) (BENCH_ID=$Id); закрыть: Stop-Process -Id $($pill.Id),$($p.Id)$(if ($bd) { ',' + $bd.Id }) (фон — ещё и Esc)"
 Start-Sleep 6
-foreach ($t in 'Lorem ipsum dolor sit amet', 'https://example.com/demo', 'Встреча в 15:00, переговорная 2') {
-    Set-Clipboard -Value $t; Start-Sleep -Milliseconds 700
-}
 # Уведомления: выдуманные, через локальный API пилюли (подпись «Скрипт · …» ставит сама пилюля).
 $hook = Join-Path (Split-Path $Exe) 'DynamicIsland.Hook.exe'
 if (Test-Path $hook) {

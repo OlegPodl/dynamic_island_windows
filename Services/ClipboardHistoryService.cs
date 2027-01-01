@@ -42,6 +42,7 @@ public sealed class ClipboardHistoryService : IDisposable
         {
             _listening = ClipboardNative.AddListener(_hwnd);
             if (!_listening) Log.Write("clipboard listener not registered");
+            else if (BenchMode.DemoOn) SeedDemo();
         }
         else if (!on && _listening)
         {
@@ -49,6 +50,16 @@ public sealed class ClipboardHistoryService : IDisposable
             _listening = false;
             Clear();
         }
+    }
+
+    /// <summary>TV-179: демо-стенд (BENCH+DEMO) показывает выдуманную историю; настоящий буфер обмена не читается и не пишется.</summary>
+    private void SeedDemo()
+    {
+        var now = DateTimeOffset.Now;
+        bool any = false;
+        foreach (var t in new[] { "Lorem ipsum dolor sit amet", "https://example.com/demo", "Встреча в 15:00, переговорная 2" })
+        { any |= _history.Add(t, now); now = now.AddSeconds(1); }
+        if (any) Changed?.Invoke();
     }
 
     public void Resize(int size)
@@ -80,7 +91,7 @@ public sealed class ClipboardHistoryService : IDisposable
     private void ReadNow()
     {
         _readQueued = false;
-        if (_disposed || !_listening) return;
+        if (_disposed || !_listening || BenchMode.DemoOn) return; // TV-179: демо-стенд системный буфер не читает
         try
         {
             if (ClipboardNative.ReadText(_hwnd, out var text) == ClipboardNative.ReadStatus.Text
