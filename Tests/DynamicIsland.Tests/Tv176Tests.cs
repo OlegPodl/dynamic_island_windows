@@ -47,6 +47,7 @@ public class Tv176Tests
         Assert.Contains("EVENT_SYSTEM_MINIMIZESTART = 0x0016", m);
         Assert.Contains("Cache.Remove((long)hwnd)", m);
         Assert.Contains("IsBlank(buf)", m);
+        Assert.Contains("sw > 4096", m); Assert.Contains("IsHungAppWindow", m); Assert.Contains("GetWindowDisplayAffinity", m); Assert.Contains("pid != e.Pid", m);
         Assert.Contains("UnhookWinEvent", m);
         Assert.Contains("MinimizeSnapshots.Start();", Src("UI", "IslandWindow.xaml.cs"));
         Assert.Contains("MinimizeSnapshots.Stop();", Src("UI", "IslandWindow.xaml.cs"));
