@@ -28,10 +28,15 @@ internal sealed class AppVolume : IDisposable
     private IAudioSessionManager2? _mgr;
     private SessionCreated? _created;
     private string _aumid = "";
+    private float? _restore;                                   // TV-181: запомненный уровень, который возвращаем новым сессиям приложения
+    private readonly HashSet<string> _restored = new();          // экземпляры сессий, которым уровень уже возвращён (один раз на сессию)
     private string? _hashStem; // TV-175: exe браузера для AUMID-хэша, найден по окну
 
     /// <summary>Громкость 0..1 и «без звука» приложения. Не в UI-потоке.</summary>
     public event Action<float, bool>? Changed;
+
+    /// <summary>Уровень 0..1, который вернуть каждой новой аудиосессии приложения (null — не возвращать). Задать до Attach.</summary>
+    public void SetRestoreLevel(float? level) { lock (_gate) { _restore = level; } }
 
     /// <summary>Привязаться к приложению. false — устройства нет или у приложения сейчас нет аудиосессии (подписка на появление остаётся).</summary>
     public bool Attach(string aumid, out float volume, out bool muted)
@@ -39,6 +44,7 @@ internal sealed class AppVolume : IDisposable
         Detach();
         volume = 0; muted = false;
         lock (_gate) { _aumid = aumid ?? ""; _hashStem = null; }
+        lock (_gate) { _restored.Clear(); }
         if (string.IsNullOrWhiteSpace(_aumid)) return false;
         IMMDeviceEnumerator? en = null; IMMDevice? dev = null;
         try
@@ -185,6 +191,7 @@ internal sealed class AppVolume : IDisposable
                         var entry = new Entry { Ctl = c2, Vol = c as ISimpleAudioVolume, Proc = proc };
                         entry.Meter = c as IAudioMeterInformation;
                         if (entry.Vol == null) { Release(c); continue; }
+                        TryRestore(entry);
                         entry.Cb = new Events(this);
                         c2.RegisterAudioSessionNotification(entry.Cb);
                         _entries.Add(entry);
@@ -194,6 +201,20 @@ internal sealed class AppVolume : IDisposable
             }
             finally { Marshal.ReleaseComObject(en); }
         }
+    }
+
+    /// <summary>TV-181: новая сессия приложения получает запомненную громкость (под замком _gate, один раз на экземпляр сессии).</summary>
+    private void TryRestore(Entry e)
+    {
+        try
+        {
+            string id = "";
+            if (_restore != null) e.Ctl!.GetSessionInstanceIdentifier(out id);
+            if (!AppVolumeMemory.ShouldRestore(_restore, _restored, id ?? "")) return;
+            var ctx = Guid.Empty;
+            e.Vol!.SetMasterVolume(_restore!.Value, ref ctx);
+        }
+        catch { }
     }
 
     private static void Release(object? o) { try { if (o != null) Marshal.ReleaseComObject(o); } catch { } }

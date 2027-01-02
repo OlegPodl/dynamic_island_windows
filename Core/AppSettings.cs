@@ -31,6 +31,12 @@ public sealed class AppSettings
     /// <summary>Повторы уведомлений одного отправителя за столько секунд склеиваются в одно с «×N». 0 — не склеивать.</summary>
     public int NotificationMergeSeconds { get; set; } = NotificationPolicy.DefaultMergeSeconds;
 
+    /// <summary>Запоминать громкость каждого приложения (ползунок в пилюле) и возвращать её, когда приложение снова начинает звучать (TV-181).</summary>
+    public bool RememberAppVolume { get; set; } = true;
+
+    /// <summary>Запомненная громкость по приложениям: AUMID (нижний регистр) → 0.01..1. Только числа.</summary>
+    public Dictionary<string, float>? AppVolumes { get; set; }
+
     /// <summary>Показывать уведомления других приложений.</summary>
     public bool ShowSystemNotifications { get; set; } = true;
 

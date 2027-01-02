@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using DynamicIsland.Core;
 using DynamicIsland.Interop;
@@ -23,9 +24,21 @@ public partial class IslandWindow
         PlayerVolumeHost.Child = _playerVolume;
         foreach (var bar in new[] { _hubVolume, _playerVolume })
         {
-            bar.VolumeChosen += v => { try { _appVolume?.SetVolume(v); } catch (Exception ex) { Log.Write($"volume set failed: {ex.GetType().Name}"); } };
+            bar.VolumeChosen += v => { try { _appVolume?.SetVolume(v); RememberVolume(v); } catch (Exception ex) { Log.Write($"volume set failed: {ex.GetType().Name}"); } };
             bar.MuteToggled += ToggleMute;
         }
+    }
+
+    private bool _volDirty;
+
+    /// <summary>TV-181: запомнить выбранный уровень в памяти; на диск (settings.json) — один раз при отвязке (хаб закрыт, трек сменён), без таймеров.</summary>
+    private void RememberVolume(float v)
+    {
+        if (!_settings.RememberAppVolume || _volumeAumid == "") return;
+        _settings.AppVolumes ??= new Dictionary<string, float>();
+        AppVolumeMemory.Remember(_settings.AppVolumes, _volumeAumid, v);
+        _appVolume?.SetRestoreLevel(AppVolumeMemory.Recall(_settings.AppVolumes, _volumeAumid));
+        _volDirty = true;
     }
 
     private void ToggleMute()
@@ -42,7 +55,10 @@ public partial class IslandWindow
     /// <summary>Нужна ли привязка: хаб с плеером в слоте A или экран плеера, пилюля не спит, есть медиа.</summary>
     private bool WantVolume => !Dormant && _media != null
         && ((_state == IslandState.Hover && ((_currentLayer == HubLayer && HubPlayerTile.Visibility == Visibility.Visible) || _currentLayer == MediaLayer))
-            || WantEqLevel); // TV-166: эквалайзер в такт на свёрнутой пилюле тоже читает уровень сессии
+            || WantEqLevel
+            || WantVolumeRestore); // TV-181: пока играет приложение с запомненной громкостью, подписка на новые сессии держится (без опроса)
+
+    private bool WantVolumeRestore => _settings.RememberAppVolume && AppVolumeMemory.Recall(_settings.AppVolumes, _media?.AppId) != null; // TV-166: эквалайзер в такт на свёрнутой пилюле тоже читает уровень сессии
 
     /// <summary>Привязать/отвязать по текущему виду. Дёшево: ничего не делает, если ничего не изменилось.</summary>
     private void UpdateVolumeAttach()
@@ -61,6 +77,7 @@ public partial class IslandWindow
             _appVolume = new AppVolume();
             _appVolume.Changed += OnAppVolumeChanged;
             _volumeAumid = want;
+            _appVolume.SetRestoreLevel(_settings.RememberAppVolume ? AppVolumeMemory.Recall(_settings.AppVolumes, want) : null);
             bool ok = _appVolume.Attach(want, out _, out _);
             Log.Write(AppVolumeMatch.AttachLine(want, ok));
             if (!ok) SetVolumeBarsVisible(false);
@@ -71,6 +88,7 @@ public partial class IslandWindow
 
     private void DetachVolume()
     {
+        if (_volDirty) { _volDirty = false; try { _settings.Save(); } catch { } }
         var v = _appVolume;
         _appVolume = null;
         _volumeAumid = "";

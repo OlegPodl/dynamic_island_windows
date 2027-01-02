@@ -1,0 +1,42 @@
+using System;
+using System.Collections.Generic;
+
+namespace DynamicIsland.Core;
+
+/// <summary>
+/// TV-181: запоминание громкости по приложениям (ключ — AUMID источника, нижний регистр). Чистая логика без COM.
+/// Хранится в settings.json: только числа 0.01..1; не больше <see cref="MaxApps"/> приложений (старые вытесняются).
+/// </summary>
+internal static class AppVolumeMemory
+{
+    internal const int MaxApps = 50;
+
+    internal static string Key(string? aumid) => (aumid ?? "").Trim().ToLowerInvariant();
+
+    /// <summary>Запомнить уровень. Мусор (NaN, пустой ключ) игнорируется; уровень зажимается в 0.01..1 (ноль — это «без звука», не громкость).</summary>
+    internal static void Remember(Dictionary<string, float> map, string? aumid, float level)
+    {
+        var k = Key(aumid);
+        if (k.Length == 0 || float.IsNaN(level) || float.IsInfinity(level)) return;
+        level = Math.Clamp(level, 0.01f, 1f);
+        // Dictionary не хранит порядок вставки после Remove — пересобираем: обновлённое в конец, вытесняется самое давнее
+        var keep = new List<KeyValuePair<string, float>>();
+        foreach (var kv in map) if (kv.Key != k) keep.Add(kv);
+        keep.Add(new KeyValuePair<string, float>(k, level));
+        if (keep.Count > MaxApps) keep.RemoveRange(0, keep.Count - MaxApps);
+        map.Clear();
+        foreach (var kv in keep) map[kv.Key] = kv.Value;
+    }
+
+    /// <summary>Сохранённый уровень приложения; null — не запоминали или значение испорчено.</summary>
+    internal static float? Recall(IReadOnlyDictionary<string, float>? map, string? aumid)
+    {
+        if (map == null) return null;
+        if (!map.TryGetValue(Key(aumid), out var v) || float.IsNaN(v) || v <= 0f) return null;
+        return Math.Clamp(v, 0.01f, 1f);
+    }
+
+    /// <summary>Восстанавливать ли только что появившуюся сессию: запомненный уровень есть и эту сессию мы ещё не трогали.</summary>
+    internal static bool ShouldRestore(float? saved, ISet<string> restored, string sessionInstance) =>
+        saved != null && sessionInstance.Length > 0 && restored.Add(sessionInstance);
+}
