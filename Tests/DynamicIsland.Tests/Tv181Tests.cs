@@ -186,4 +186,11 @@ public class Tv181Tests
 
     [Fact] public void DescribeOne_UnknownPid_EmptyExe() =>
         Assert.Equal("", DynamicIsland.Interop.AppVolume.ProcessTable.DescribeOne(999999).Exe);
+
+    [Fact] public void ReplacedSettings_BumpsRevision()
+    {
+        var h = Src("UI", "IslandWindow.HubEdit.cs").Replace("\r\n", "\n");
+        Assert.Contains("_volRev++; // подменённые настройки", h);
+        Assert.True(h.IndexOf("_volRev++;", System.StringComparison.Ordinal) < h.IndexOf("EnsureVolumeRestorer();", System.StringComparison.Ordinal));
+    }
 }

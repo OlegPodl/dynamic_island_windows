@@ -48,6 +48,7 @@ public partial class IslandWindow
     private void LoadTileLayout(AppSettings s)
     {
         _settings = s;
+        _volRev++; // подменённые настройки — список для слежения передать заново
         EnsureVolumeRestorer(); // TV-181: слежение за новыми аудиосессиями — с запуска, не дожидаясь медиа
         var layout = s.HubTileCells != null ? HubTileLayout.FromCells(s.HubTileCells) : HubTileLayout.From(s.HubTileOrder);
         if (_tilesApplied && layout.Cells.SequenceEqual(_tileLayout.Cells)) return; // первый раз раскладываем всегда: в XAML плитки без строки/столбца
