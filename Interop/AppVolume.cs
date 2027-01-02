@@ -90,7 +90,7 @@ internal sealed class AppVolume : IDisposable
         if (saved.Length == 0) return;
         if (newSession is not IAudioSessionControl2 c2 || newSession is not ISimpleAudioVolume vol) return;
         if (AppVolumeMatch.PidFromHr(c2.GetProcessId(out uint rawPid), rawPid) is not int pid) return;
-        var proc = ProcessTable.Snapshot().Describe(pid);
+        var proc = ProcessTable.DescribeOne(pid); // один pid и цепочка его родителей, без снимка всех процессов
         if (AppVolumeMemory.LevelFor(saved, proc) is not float level) return;
         var ctx = OurCtx;
         vol.SetMasterVolume(level, ref ctx);
@@ -367,6 +367,61 @@ internal sealed class AppVolume : IDisposable
             finally { CloseHandle(snap); }
             return t;
         }
+
+        /// <summary>
+        /// То же, что Snapshot().Describe(pid), но без снимка всех процессов: только сам процесс и цепочка родителей (до 16 шагов) — для редких событий.
+        /// Не удалось открыть процесс — пустое имя exe (такой процесс под AUMID не подойдёт).
+        /// </summary>
+        public static AudioProc DescribeOne(int pid)
+        {
+            string exe = ExeOf(pid);
+            int root = pid; string rootExe = exe;
+            for (int guard = 0; guard < 16; guard++)
+            {
+                int parent = ParentOf(root);
+                if (parent <= 0 || parent == root) break;
+                var pe = ExeOf(parent);
+                if (pe.Length == 0 || !string.Equals(pe, rootExe, StringComparison.OrdinalIgnoreCase)) break;
+                root = parent; rootExe = pe;
+            }
+            return new AudioProc(pid, exe, root, rootExe, PackageFamilyOf(pid));
+        }
+
+        private static string ExeOf(int pid)
+        {
+            var h = OpenProcess(0x1000, false, (uint)pid);
+            if (h == IntPtr.Zero) return "";
+            try
+            {
+                var sb = new StringBuilder(1024); uint n = (uint)sb.Capacity;
+                if (!QueryFullProcessImageNameW(h, 0, sb, ref n)) return "";
+                var full = sb.ToString(0, (int)n);
+                int i = full.LastIndexOf('\\');
+                return i >= 0 ? full[(i + 1)..] : full;
+            }
+            finally { CloseHandle(h); }
+        }
+
+        private static int ParentOf(int pid)
+        {
+            var h = OpenProcess(0x1000, false, (uint)pid);
+            if (h == IntPtr.Zero) return 0;
+            try
+            {
+                var pbi = new PROCESS_BASIC_INFORMATION();
+                return NtQueryInformationProcess(h, 0, ref pbi, Marshal.SizeOf<PROCESS_BASIC_INFORMATION>(), out _) == 0 ? (int)pbi.InheritedFromUniqueProcessId : 0;
+            }
+            finally { CloseHandle(h); }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_BASIC_INFORMATION
+        {
+            public IntPtr ExitStatus, PebBaseAddress, AffinityMask, BasePriority, UniqueProcessId, InheritedFromUniqueProcessId;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageNameW(IntPtr h, uint flags, StringBuilder name, ref uint size);
+        [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(IntPtr h, int cls, ref PROCESS_BASIC_INFORMATION info, int len, out int retLen);
 
         public AudioProc Describe(int pid)
         {

@@ -159,4 +159,31 @@ public class Tv181Tests
         Assert.Contains("EnsureVolumeRestorer();", Src("UI", "IslandWindow.HubEdit.cs"));
         Assert.Contains("DisposeVolumeRestorer();", Src("UI", "IslandWindow.xaml.cs"));
     }
+
+    [Fact] public void Restorer_UsesSinglePid_NotFullSnapshot()
+    {
+        var a = Src("Interop", "AppVolume.cs");
+        var m = a.Substring(a.IndexOf("private void RestoreCreated", System.StringComparison.Ordinal));
+        m = m.Substring(0, m.IndexOf("/// <summary>Привязаться", System.StringComparison.Ordinal));
+        Assert.Contains("ProcessTable.DescribeOne(pid)", m);
+        Assert.DoesNotContain("Snapshot()", m);
+    }
+
+    [Fact] public void Restorer_CopiesDictOnlyOnChange()
+    {
+        var u = Src("UI", "IslandWindow.Volume.cs");
+        Assert.Contains("if (_volSentRev == _volRev) return;", u);
+        Assert.Contains("_volRev++;", u);
+    }
+
+    [Fact] public void DescribeOne_CurrentProcess_HasExeName()
+    {
+        var p = DynamicIsland.Interop.AppVolume.ProcessTable.DescribeOne(System.Environment.ProcessId);
+        Assert.Equal(System.Environment.ProcessId, p.Pid);
+        Assert.False(string.IsNullOrEmpty(p.Exe));
+        Assert.EndsWith(".exe", p.Exe, System.StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact] public void DescribeOne_UnknownPid_EmptyExe() =>
+        Assert.Equal("", DynamicIsland.Interop.AppVolume.ProcessTable.DescribeOne(999999).Exe);
 }

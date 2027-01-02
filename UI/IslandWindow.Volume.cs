@@ -30,6 +30,7 @@ public partial class IslandWindow
     }
 
     private bool _volDirty;
+    private int _volRev, _volSentRev; // версия запомненного и версия, уже переданная слежению: словарь копируется только при изменении
     private AppVolume? _volRestorer; // TV-181: следит за новыми аудиосессиями и возвращает запомненный уровень, пока пилюля запущена (без опроса)
 
     /// <summary>Держать слежение за новыми сессиями, пока запоминание включено и что-то запомнено; иначе выключить. Дёшево: вызывается при смене источника и выборе уровня.</summary>
@@ -49,7 +50,10 @@ public partial class IslandWindow
                 var r = new AppVolume();
                 if (!r.WatchForRestore()) { try { r.Dispose(); } catch { } return; }
                 _volRestorer = r;
+                _volSentRev = _volRev - 1; // новое слежение — список передать обязательно
             }
+            if (_volSentRev == _volRev) return;
+            _volSentRev = _volRev;
             _volRestorer.SetSaved(_settings!.AppVolumes!);
         }
         catch (Exception ex) { Log.Write($"volume restorer failed: {ex.GetType().Name}"); }
@@ -64,6 +68,7 @@ public partial class IslandWindow
         AppVolumeMemory.Remember(_settings.AppVolumes, _volumeAumid, v);
         _appVolume?.SetRestoreLevel(AppVolumeMemory.Recall(_settings.AppVolumes, _volumeAumid));
         _volDirty = true;
+        _volRev++;
         EnsureVolumeRestorer();
     }
 
