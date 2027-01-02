@@ -90,11 +90,12 @@ internal sealed class AppVolume : IDisposable
     {
         KeyValuePair<string, float>[] saved;
         lock (_gate) { saved = _saved; }
-        if (saved.Length == 0) return;
-        if (newSession is not IAudioSessionControl2 c2 || newSession is not ISimpleAudioVolume vol) return;
-        if (AppVolumeMatch.PidFromHr(c2.GetProcessId(out uint rawPid), rawPid) is not int pid) return;
+        if (saved.Length == 0) { Log.Write(AppVolumeMemory.SkipLine("no-saved", 0, "", "")); return; }
+        if (newSession is not IAudioSessionControl2 c2 || newSession is not ISimpleAudioVolume vol) { Log.Write(AppVolumeMemory.SkipLine("no-interface", 0, "", "")); return; }
+        int hp = c2.GetProcessId(out uint rawPid);
+        if (AppVolumeMatch.PidFromHr(hp, rawPid) is not int pid) { Log.Write(AppVolumeMemory.SkipLine($"no-pid hr={hp}", (int)rawPid, "", "")); return; }
         var proc = ProcessTable.DescribeOne(pid); // один pid и цепочка его родителей, без снимка всех процессов
-        if (AppVolumeMemory.LevelFor(saved, proc) is not float level) return;
+        if (AppVolumeMemory.LevelFor(saved, proc) is not float level) { Log.Write(AppVolumeMemory.SkipLine("no-match", pid, proc.Exe, proc.RootExe)); return; }
         var ctx = OurCtx;
         int hr = vol.SetMasterVolume(level, ref ctx);
         Log.Write(AppVolumeMemory.RestoreLine(proc.RootExe.Length > 0 ? proc.RootExe : proc.Exe, pid, level, hr == 0));
@@ -337,7 +338,7 @@ internal sealed class AppVolume : IDisposable
         public int OnSessionCreated(IAudioSessionControl newSession)
         {
             // Приложение открыло новую сессию (вкладка заиграла): пересобрать список и сообщить громкость
-            if (_o._watchOnly) { try { _o.RestoreCreated(newSession); } catch { } return 0; }
+            if (_o._watchOnly) { try { _o.RestoreCreated(newSession); } catch (Exception ex) { Log.Write($"volume restore failed: {ex.GetType().Name} hr=0x{ex.HResult:X8}"); } return 0; }
             try { _o.Rescan(true); _o.RaiseChanged(); } catch { }
             return 0;
         }

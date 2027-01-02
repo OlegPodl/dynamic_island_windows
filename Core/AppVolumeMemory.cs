@@ -64,4 +64,8 @@ internal static class AppVolumeMemory
     /// <summary>Строка журнала: новой сессии процесса <paramref name="exe"/> возвращён запомненный уровень (только имя exe, pid и число).</summary>
     internal static string RestoreLine(string exe, int pid, float level, bool ok) =>
         $"volume restore exe={exe} pid={pid} level={level:0.00} ok={ok}";
+
+    /// <summary>Строка журнала: новая сессия обработана, но уровень не возвращён — причина и процесс (только имена exe и pid).</summary>
+    internal static string SkipLine(string reason, int pid, string exe, string rootExe) =>
+        $"volume restore skip reason={reason} pid={pid} exe={exe} root={rootExe}";
 }
