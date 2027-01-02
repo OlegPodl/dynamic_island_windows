@@ -213,17 +213,15 @@ public class Tv181Tests
         Assert.Contains("Log.Write(AppVolumeMemory.RestoreLine(", a);
     }
 
-    [Fact] public void SkipLine_Format() =>
-        Assert.Equal("volume restore skip reason=no-match pid=7 exe=a.exe root=b.exe", AppVolumeMemory.SkipLine("no-match", 7, "a.exe", "b.exe"));
-
-    [Fact] public void RestoreCreated_LogsEveryExit()
+    [Fact] public void RestoreCreated_DoesNotLogForeignSessions()
     {
         var a = Src("Interop", "AppVolume.cs");
         var m = a.Substring(a.IndexOf("private void RestoreCreated", System.StringComparison.Ordinal));
         m = m.Substring(0, m.IndexOf("private void SetKeepEnum", System.StringComparison.Ordinal));
-        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(m, @"return; \}").Count); // 4 выхода — у каждого журнал
-        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(m, @"SkipLine\(").Count);
-        Assert.Contains("volume restore failed", a);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(m, @"Log\.Write\(").Count); // только успешный возврат
+        Assert.Contains("AppVolumeMemory.RestoreLine(", m);
+        Assert.DoesNotContain("SkipLine", a);
+        Assert.Contains("volume restore failed", a); // ошибки остаются (тип и hr, без путей)
     }
 
     [Fact] public void SetKeepEnum_AfterDetach_ReleasesInsteadOfKeeping()

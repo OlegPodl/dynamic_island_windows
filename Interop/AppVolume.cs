@@ -90,12 +90,12 @@ internal sealed class AppVolume : IDisposable
     {
         KeyValuePair<string, float>[] saved;
         lock (_gate) { saved = _saved; }
-        if (saved.Length == 0) { Log.Write(AppVolumeMemory.SkipLine("no-saved", 0, "", "")); return; }
-        if (newSession is not IAudioSessionControl2 c2 || newSession is not ISimpleAudioVolume vol) { Log.Write(AppVolumeMemory.SkipLine("no-interface", 0, "", "")); return; }
+        if (saved.Length == 0) return;
+        if (newSession is not IAudioSessionControl2 c2 || newSession is not ISimpleAudioVolume vol) return;
         int hp = c2.GetProcessId(out uint rawPid);
-        if (AppVolumeMatch.PidFromHr(hp, rawPid) is not int pid) { Log.Write(AppVolumeMemory.SkipLine($"no-pid hr={hp}", (int)rawPid, "", "")); return; }
+        if (AppVolumeMatch.PidFromHr(hp, rawPid) is not int pid) return;
         var proc = ProcessTable.DescribeOne(pid); // один pid и цепочка его родителей, без снимка всех процессов
-        if (AppVolumeMemory.LevelFor(saved, proc) is not float level) { Log.Write(AppVolumeMemory.SkipLine("no-match", pid, proc.Exe, proc.RootExe)); return; }
+        if (AppVolumeMemory.LevelFor(saved, proc) is not float level) return; // чужие сессии в журнал не пишем (приватность)
         var ctx = OurCtx;
         int hr = vol.SetMasterVolume(level, ref ctx);
         Log.Write(AppVolumeMemory.RestoreLine(proc.RootExe.Length > 0 ? proc.RootExe : proc.Exe, pid, level, hr == 0));
