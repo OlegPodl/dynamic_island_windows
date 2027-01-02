@@ -225,4 +225,14 @@ public class Tv181Tests
         Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(m, @"SkipLine\(").Count);
         Assert.Contains("volume restore failed", a);
     }
+
+    [Fact] public void SetKeepEnum_AfterDetach_ReleasesInsteadOfKeeping()
+    {
+        var a = Src("Interop", "AppVolume.cs");
+        var m = a.Substring(a.IndexOf("private void SetKeepEnum", System.StringComparison.Ordinal));
+        m = m.Substring(0, m.IndexOf("\n    }", System.StringComparison.Ordinal));
+        Assert.Contains("detached = _mgr == null;", m);
+        Assert.Contains("_keepEnum = detached ? null : en;", m);
+        Assert.Contains("if (detached) Release(en);", m);
+    }
 }

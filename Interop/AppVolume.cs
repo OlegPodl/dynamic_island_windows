@@ -104,7 +104,14 @@ internal sealed class AppVolume : IDisposable
     private void SetKeepEnum(IAudioSessionEnumerator en)
     {
         IAudioSessionEnumerator? old;
-        lock (_gate) { old = _keepEnum; _keepEnum = en; }
+        bool detached;
+        lock (_gate)
+        {
+            detached = _mgr == null; // Detach уже отработал: перечислитель не храним — иначе COM-объект не освободится
+            old = _keepEnum;
+            _keepEnum = detached ? null : en;
+        }
+        if (detached) Release(en);
         if (old != null && !ReferenceEquals(old, en)) Release(old);
     }
 
