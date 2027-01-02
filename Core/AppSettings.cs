@@ -34,7 +34,7 @@ public sealed class AppSettings
     /// <summary>Запоминать громкость каждого приложения (ползунок в пилюле) и возвращать её, когда приложение снова начинает звучать (TV-181).</summary>
     public bool RememberAppVolume { get; set; } = true;
 
-    /// <summary>Запомненная громкость по приложениям: AUMID (нижний регистр) → 0.01..1. Только числа.</summary>
+    /// <summary>Запомненная громкость по приложениям: AUMID (нижний регистр, только ключ поиска) → число 0.01..1.</summary>
     public Dictionary<string, float>? AppVolumes { get; set; }
 
     /// <summary>Показывать уведомления других приложений.</summary>
