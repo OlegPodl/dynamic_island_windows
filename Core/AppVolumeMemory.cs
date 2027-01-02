@@ -57,4 +57,11 @@ internal static class AppVolumeMemory
         }
         return null;
     }
+
+    /// <summary>Строка журнала: слежение за новыми сессиями запущено (или нет).</summary>
+    internal static string WatchLine(bool ok) => $"volume watch ok={ok}";
+
+    /// <summary>Строка журнала: новой сессии процесса <paramref name="exe"/> возвращён запомненный уровень (только имя exe, pid и число).</summary>
+    internal static string RestoreLine(string exe, int pid, float level, bool ok) =>
+        $"volume restore exe={exe} pid={pid} level={level:0.00} ok={ok}";
 }

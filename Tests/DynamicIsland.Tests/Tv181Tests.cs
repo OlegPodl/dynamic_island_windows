@@ -193,4 +193,23 @@ public class Tv181Tests
         Assert.Contains("_volRev++; // подменённые настройки", h);
         Assert.True(h.IndexOf("_volRev++;", System.StringComparison.Ordinal) < h.IndexOf("EnsureVolumeRestorer();", System.StringComparison.Ordinal));
     }
+
+    [Fact] public void LogLines_Format()
+    {
+        Assert.Equal("volume watch ok=True", AppVolumeMemory.WatchLine(true));
+        Assert.Equal("volume restore exe=Яндекс Музыка.exe pid=5 level=0.40 ok=True",
+            AppVolumeMemory.RestoreLine("Яндекс Музыка.exe", 5, 0.4f, true).Replace(',', '.'));
+    }
+
+    [Fact] public void Watch_EnumeratesAndKeepsEnumerator()
+    {
+        var a = Src("Interop", "AppVolume.cs");
+        var w = a.Substring(a.IndexOf("public bool WatchForRestore()", System.StringComparison.Ordinal));
+        w = w.Substring(0, w.IndexOf("private void RestoreCreated", System.StringComparison.Ordinal));
+        Assert.Contains("mgr.GetSessionEnumerator(out var keep)", w);
+        Assert.Contains("SetKeepEnum(keep)", w);
+        Assert.Contains("finally { SetKeepEnum(en); }", a); // Rescan не отпускает перечислитель
+        Assert.Contains("Release(ke);", a);                 // Detach отпускает
+        Assert.Contains("Log.Write(AppVolumeMemory.RestoreLine(", a);
+    }
 }

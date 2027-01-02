@@ -45,6 +45,7 @@ internal sealed class AppVolume : IDisposable
 
     private KeyValuePair<string, float>[] _saved = Array.Empty<KeyValuePair<string, float>>();
     private bool _watchOnly;
+    private IAudioSessionEnumerator? _keepEnum; // WASAPI шлёт OnSessionCreated, только пока менеджер «перечислен» и перечислитель жив: держим его до Detach
 
     /// <summary>TV-181: запомненные уровни (AUMID → 0..1) для режима <see cref="WatchForRestore"/>; безопасно из любого потока.</summary>
     public void SetSaved(IEnumerable<KeyValuePair<string, float>> saved)
@@ -72,6 +73,8 @@ internal sealed class AppVolume : IDisposable
             var created = new SessionCreated(this);
             lock (_gate) { _mgr = mgr; _created = created; _watchOnly = true; }
             mgr.RegisterSessionNotification(created);
+            if (mgr.GetSessionEnumerator(out var keep) == 0 && keep != null) SetKeepEnum(keep); // без этого уведомления о новых сессиях не приходят
+            Log.Write(AppVolumeMemory.WatchLine(true));
             return true;
         }
         catch { Detach(); return false; }
@@ -93,7 +96,15 @@ internal sealed class AppVolume : IDisposable
         var proc = ProcessTable.DescribeOne(pid); // один pid и цепочка его родителей, без снимка всех процессов
         if (AppVolumeMemory.LevelFor(saved, proc) is not float level) return;
         var ctx = OurCtx;
-        vol.SetMasterVolume(level, ref ctx);
+        int hr = vol.SetMasterVolume(level, ref ctx);
+        Log.Write(AppVolumeMemory.RestoreLine(proc.RootExe.Length > 0 ? proc.RootExe : proc.Exe, pid, level, hr == 0));
+    }
+
+    private void SetKeepEnum(IAudioSessionEnumerator en)
+    {
+        IAudioSessionEnumerator? old;
+        lock (_gate) { old = _keepEnum; _keepEnum = en; }
+        if (old != null && !ReferenceEquals(old, en)) Release(old);
     }
 
     /// <summary>Привязаться к приложению. false — устройства нет или у приложения сейчас нет аудиосессии (подписка на появление остаётся).</summary>
@@ -257,7 +268,7 @@ internal sealed class AppVolume : IDisposable
                     catch { Release(c); }
                 }
             }
-            finally { Marshal.ReleaseComObject(en); }
+            finally { SetKeepEnum(en); }
         }
     }
 
@@ -308,6 +319,9 @@ internal sealed class AppVolume : IDisposable
             ClearEntries();
         }
         try { if (mgr != null && created != null) mgr.UnregisterSessionNotification(created); } catch { }
+        IAudioSessionEnumerator? ke;
+        lock (_gate) { ke = _keepEnum; _keepEnum = null; }
+        Release(ke);
         Release(mgr);
     }
 
