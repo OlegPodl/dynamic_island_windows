@@ -281,6 +281,7 @@ public partial class IslandWindow : Window
         DetachWeather();
         DetachLayout();
         DetachVolume();
+        DisposeVolumeRestorer();
         _monitor.Dispose();
         DisposePip();
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;

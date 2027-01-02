@@ -46,4 +46,15 @@ internal static class AppVolumeMemory
         if (!seen.Add(sessionInstance)) return false;
         return created || !active;
     }
+
+    /// <summary>Запомненный уровень для процесса новой аудиосессии: первое приложение из списка, под чей AUMID подходит процесс (или корень его цепочки). null — не наше.</summary>
+    internal static float? LevelFor(IReadOnlyList<KeyValuePair<string, float>> saved, AudioProc proc)
+    {
+        foreach (var kv in saved)
+        {
+            if (float.IsNaN(kv.Value) || kv.Value <= 0f) continue;
+            if (AppVolumeMatch.Matches(kv.Key, proc)) return Math.Clamp(kv.Value, 0.01f, 1f);
+        }
+        return null;
+    }
 }

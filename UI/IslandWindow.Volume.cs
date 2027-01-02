@@ -30,6 +30,31 @@ public partial class IslandWindow
     }
 
     private bool _volDirty;
+    private AppVolume? _volRestorer; // TV-181: следит за новыми аудиосессиями и возвращает запомненный уровень, пока пилюля запущена (без опроса)
+
+    /// <summary>Держать слежение за новыми сессиями, пока запоминание включено и что-то запомнено; иначе выключить. Дёшево: вызывается при смене источника и выборе уровня.</summary>
+    private void EnsureVolumeRestorer()
+    {
+        try
+        {
+            bool want = _settings is { RememberAppVolume: true, AppVolumes.Count: > 0 };
+            if (!want)
+            {
+                var old = _volRestorer; _volRestorer = null;
+                try { old?.Dispose(); } catch { }
+                return;
+            }
+            if (_volRestorer == null)
+            {
+                var r = new AppVolume();
+                if (!r.WatchForRestore()) { try { r.Dispose(); } catch { } return; }
+                _volRestorer = r;
+            }
+            _volRestorer.SetSaved(_settings!.AppVolumes!);
+        }
+        catch (Exception ex) { Log.Write($"volume restorer failed: {ex.GetType().Name}"); }
+    }
+
 
     /// <summary>TV-181: запомнить выбранный уровень в памяти; на диск (settings.json) — один раз при отвязке (хаб закрыт, трек сменён), без таймеров.</summary>
     private void RememberVolume(float v)
@@ -39,7 +64,11 @@ public partial class IslandWindow
         AppVolumeMemory.Remember(_settings.AppVolumes, _volumeAumid, v);
         _appVolume?.SetRestoreLevel(AppVolumeMemory.Recall(_settings.AppVolumes, _volumeAumid));
         _volDirty = true;
+        EnsureVolumeRestorer();
     }
+
+    /// <summary>Закрытие окна: слежение за новыми сессиями снимаем (DetachVolume его не трогает — оно живёт дольше привязки).</summary>
+    private void DisposeVolumeRestorer() { var r = _volRestorer; _volRestorer = null; try { r?.Dispose(); } catch { } }
 
     private void ToggleMute()
     {
@@ -58,11 +87,12 @@ public partial class IslandWindow
             || WantEqLevel
             || WantVolumeRestore); // TV-181: пока играет приложение с запомненной громкостью, подписка на новые сессии держится (без опроса)
 
-    private bool WantVolumeRestore => _settings.RememberAppVolume && AppVolumeMemory.Recall(_settings.AppVolumes, _media?.AppId) != null; // TV-166: эквалайзер в такт на свёрнутой пилюле тоже читает уровень сессии
+    private bool WantVolumeRestore => _settings.RememberAppVolume && AppVolumeMemory.Recall(_settings.AppVolumes, _media?.AppId) != null;
 
     /// <summary>Привязать/отвязать по текущему виду. Дёшево: ничего не делает, если ничего не изменилось.</summary>
     private void UpdateVolumeAttach()
     {
+        EnsureVolumeRestorer();
         try
         {
             var want = WantVolume ? _media!.AppId ?? "" : "";

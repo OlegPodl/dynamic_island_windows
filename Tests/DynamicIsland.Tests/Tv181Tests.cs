@@ -125,4 +125,38 @@ public class Tv181Tests
         Assert.Contains("_settings.RememberAppVolume", s);
         Assert.Contains("if (_volDirty) { _volDirty = false; try { _settings.Save(); }", s);
     }
+
+    private static AudioProc Yam(string exe = "Яндекс Музыка.exe", string root = "Яндекс Музыка.exe") => new(10, exe, 9, root, null);
+
+    [Fact] public void LevelFor_YandexMusicChild_GetsSavedLevel()
+    {
+        var saved = new[] { new KeyValuePair<string, float>("ru.yandex.desktop.music", 0.4f) };
+        Assert.Equal(0.4f, AppVolumeMemory.LevelFor(saved, Yam()));
+    }
+
+    [Fact] public void LevelFor_OtherApp_Null()
+    {
+        var saved = new[] { new KeyValuePair<string, float>("ru.yandex.desktop.music", 0.4f) };
+        Assert.Null(AppVolumeMemory.LevelFor(saved, new AudioProc(1, "spotify.exe", 1, "spotify.exe", null)));
+        Assert.Null(AppVolumeMemory.LevelFor(System.Array.Empty<KeyValuePair<string, float>>(), Yam()));
+    }
+
+    [Fact] public void LevelFor_BrokenLevel_Skipped()
+    {
+        var saved = new[] { new KeyValuePair<string, float>("ru.yandex.desktop.music", float.NaN) };
+        Assert.Null(AppVolumeMemory.LevelFor(saved, Yam()));
+    }
+
+    [Fact] public void Restorer_WiredWithoutMediaAndWithoutPolling()
+    {
+        var a = Src("Interop", "AppVolume.cs");
+        Assert.Contains("if (_o._watchOnly) { try { _o.RestoreCreated(newSession); }", a);
+        Assert.Contains("AppVolumeMemory.LevelFor(saved, proc)", a);
+        var u = Src("UI", "IslandWindow.Volume.cs");
+        Assert.Contains("_volRestorer.SetSaved(", u);
+        Assert.Contains("r.WatchForRestore()", u);
+        Assert.Contains("EnsureVolumeRestorer();\n        try", u.Replace("\r\n", "\n"));
+        Assert.Contains("EnsureVolumeRestorer();", Src("UI", "IslandWindow.HubEdit.cs"));
+        Assert.Contains("DisposeVolumeRestorer();", Src("UI", "IslandWindow.xaml.cs"));
+    }
 }

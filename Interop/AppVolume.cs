@@ -43,6 +43,59 @@ internal sealed class AppVolume : IDisposable
     /// <summary>Уровень 0..1, который вернуть каждой новой аудиосессии приложения (null — не возвращать). Задать до Attach.</summary>
     public void SetRestoreLevel(float? level) { lock (_gate) { _restore = level; } }
 
+    private KeyValuePair<string, float>[] _saved = Array.Empty<KeyValuePair<string, float>>();
+    private bool _watchOnly;
+
+    /// <summary>TV-181: запомненные уровни (AUMID → 0..1) для режима <see cref="WatchForRestore"/>; безопасно из любого потока.</summary>
+    public void SetSaved(IEnumerable<KeyValuePair<string, float>> saved)
+    {
+        var a = new List<KeyValuePair<string, float>>(saved).ToArray();
+        lock (_gate) { _saved = a; }
+    }
+
+    /// <summary>
+    /// TV-181: режим «только возврат уровня». Подписка на появление любой аудиосессии на устройстве по умолчанию (без опроса):
+    /// новая сессия приложения из <see cref="SetSaved"/> получает запомненный уровень сразу при создании — раньше, чем приложение начнёт играть
+    /// и раньше, чем пилюля увидит медиа-сеанс. Работает независимо от <see cref="Attach"/>.
+    /// </summary>
+    public bool WatchForRestore()
+    {
+        Detach();
+        IMMDeviceEnumerator? en = null; IMMDevice? dev = null;
+        try
+        {
+            en = (IMMDeviceEnumerator)ComFactory.CreateDeviceEnumerator();
+            if (en.GetDefaultAudioEndpoint(0, 1, out dev) != 0 || dev == null) return false;
+            var iid = typeof(IAudioSessionManager2).GUID;
+            if (dev.Activate(ref iid, 23, IntPtr.Zero, out var obj) != 0) return false;
+            var mgr = (IAudioSessionManager2)obj;
+            var created = new SessionCreated(this);
+            lock (_gate) { _mgr = mgr; _created = created; _watchOnly = true; }
+            mgr.RegisterSessionNotification(created);
+            return true;
+        }
+        catch { Detach(); return false; }
+        finally
+        {
+            if (dev != null) Marshal.ReleaseComObject(dev);
+            if (en != null) Marshal.ReleaseComObject(en);
+        }
+    }
+
+    /// <summary>Новая сессия (из потока COM): если её приложение есть среди запомненных — вернуть уровень. Самой сессией владеет COM — не освобождаем.</summary>
+    private void RestoreCreated(IAudioSessionControl newSession)
+    {
+        KeyValuePair<string, float>[] saved;
+        lock (_gate) { saved = _saved; }
+        if (saved.Length == 0) return;
+        if (newSession is not IAudioSessionControl2 c2 || newSession is not ISimpleAudioVolume vol) return;
+        if (AppVolumeMatch.PidFromHr(c2.GetProcessId(out uint rawPid), rawPid) is not int pid) return;
+        var proc = ProcessTable.Snapshot().Describe(pid);
+        if (AppVolumeMemory.LevelFor(saved, proc) is not float level) return;
+        var ctx = OurCtx;
+        vol.SetMasterVolume(level, ref ctx);
+    }
+
     /// <summary>Привязаться к приложению. false — устройства нет или у приложения сейчас нет аудиосессии (подписка на появление остаётся).</summary>
     public bool Attach(string aumid, out float volume, out bool muted)
     {
@@ -251,7 +304,7 @@ internal sealed class AppVolume : IDisposable
         lock (_gate)
         {
             mgr = _mgr; created = _created;
-            _mgr = null; _created = null; // сначала отвязать под замком: Rescan из потока COM после этого ничего не подпишет
+            _mgr = null; _created = null; _watchOnly = false; // сначала отвязать под замком: Rescan из потока COM после этого ничего не подпишет
             ClearEntries();
         }
         try { if (mgr != null && created != null) mgr.UnregisterSessionNotification(created); } catch { }
@@ -270,6 +323,7 @@ internal sealed class AppVolume : IDisposable
         public int OnSessionCreated(IAudioSessionControl newSession)
         {
             // Приложение открыло новую сессию (вкладка заиграла): пересобрать список и сообщить громкость
+            if (_o._watchOnly) { try { _o.RestoreCreated(newSession); } catch { } return 0; }
             try { _o.Rescan(true); _o.RaiseChanged(); } catch { }
             return 0;
         }
