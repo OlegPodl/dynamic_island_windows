@@ -437,6 +437,18 @@
                 </Border>
                 <Border Style="{StaticResource Card}">
                     <DockPanel>
+                        <TextBlock Text="&#xE767;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
+                        <CheckBox x:Name="RememberVolumeBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
+                                  Checked="RememberVolume_Changed" Unchecked="RememberVolume_Changed"
+                                  AutomationProperties.Name="Запоминать громкость приложений" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Запоминать громкость приложений" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Громкость каждого плеера из пилюли сохраняется и возвращается, когда приложение запустится снова" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
                         <TextBlock Text="&#xE916;" Style="{StaticResource Glyph}" DockPanel.Dock="Left" />
                         <CheckBox x:Name="CalmMotionBox" Style="{StaticResource ToggleSwitch}" DockPanel.Dock="Right"
                                   Checked="CalmMotion_Changed" Unchecked="CalmMotion_Changed"

@@ -61,6 +61,7 @@ public partial class SettingsWindow : Window
         PomodoroQuietBox.IsChecked = settings.PomodoroQuiet;
         CalmMotionBox.IsChecked = settings.CalmMotion;
         MusicAnimBox.IsChecked = settings.MusicAnimations;
+        RememberVolumeBox.IsChecked = settings.RememberAppVolume;
         AutoStartBox.IsChecked = settings.AutoStart;
         UsageStatsBox.IsChecked = settings.UsageStatsEnabled;
         SystemNotifBox.IsChecked = settings.ShowSystemNotifications;
@@ -217,6 +218,13 @@ public partial class SettingsWindow : Window
     {
         if (!_ready) return;
         _settings.MusicAnimations = MusicAnimBox.IsChecked == true;
+        _apply();
+    }
+
+    private void RememberVolume_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _settings.RememberAppVolume = RememberVolumeBox.IsChecked == true;
         _apply();
     }
 
