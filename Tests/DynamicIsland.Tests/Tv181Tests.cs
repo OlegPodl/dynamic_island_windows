@@ -66,16 +66,29 @@ public class Tv181Tests
     [Fact] public void ShouldRestore_OncePerSession()
     {
         var seen = new HashSet<string>();
-        Assert.True(AppVolumeMemory.ShouldRestore(0.4f, seen, "s1"));
-        Assert.False(AppVolumeMemory.ShouldRestore(0.4f, seen, "s1")); // тот же экземпляр: ползунок пользователя не перебиваем
-        Assert.True(AppVolumeMemory.ShouldRestore(0.4f, seen, "s2"));
+        Assert.True(AppVolumeMemory.ShouldRestore(0.4f, seen, "s1", true, false));
+        Assert.False(AppVolumeMemory.ShouldRestore(0.4f, seen, "s1", true, false)); // тот же экземпляр: ползунок/микшер не перебиваем
+        Assert.True(AppVolumeMemory.ShouldRestore(0.4f, seen, "s2", true, false));
     }
+
+    [Fact] public void ShouldRestore_ActivePlayingSessionAtAttach_NotTouched()
+    {
+        var seen = new HashSet<string>();
+        Assert.False(AppVolumeMemory.ShouldRestore(0.4f, seen, "s1", created: false, active: true)); // звучит — микшер Windows не перетираем
+        Assert.False(AppVolumeMemory.ShouldRestore(0.4f, seen, "s1", created: true, active: false)); // и позже не возвращаем: уже «видели»
+    }
+
+    [Fact] public void ShouldRestore_InactiveAtAttach_Restored() =>
+        Assert.True(AppVolumeMemory.ShouldRestore(0.4f, new HashSet<string>(), "s1", created: false, active: false));
+
+    [Fact] public void ShouldRestore_NewlyCreated_RestoredEvenIfActive() =>
+        Assert.True(AppVolumeMemory.ShouldRestore(0.4f, new HashSet<string>(), "s1", created: true, active: true));
 
     [Fact] public void ShouldRestore_NoSavedOrNoId_False()
     {
         var seen = new HashSet<string>();
-        Assert.False(AppVolumeMemory.ShouldRestore(null, seen, "s1"));
-        Assert.False(AppVolumeMemory.ShouldRestore(0.4f, seen, ""));
+        Assert.False(AppVolumeMemory.ShouldRestore(null, seen, "s1", true, false));
+        Assert.False(AppVolumeMemory.ShouldRestore(0.4f, seen, "", true, false));
     }
 
     [Fact] public void Settings_Roundtrip_AndDefaultOn()
@@ -91,8 +104,11 @@ public class Tv181Tests
     [Fact] public void AppVolume_RestoresOnRescan_NoPolling()
     {
         var s = Src("Interop", "AppVolume.cs");
-        Assert.Contains("TryRestore(entry);", s);
-        Assert.Contains("AppVolumeMemory.ShouldRestore(_restore, _restored", s);
+        Assert.Contains("TryRestore(entry, c2, created);", s);
+        Assert.Contains("AppVolumeMemory.ShouldRestore(_restore, _restored, id ?? \"\", created, active)", s);
+        Assert.Contains("Rescan(true)", s);
+        Assert.Contains("if (!ours) _o.RaiseExternal();", s);
+        Assert.Contains("var ctx = OurCtx; ok &= live[i].Vol!.SetMasterVolume", s);
         Assert.Contains("_restored.Clear()", s);
         Assert.DoesNotContain("Timer", s);
     }
@@ -104,6 +120,8 @@ public class Tv181Tests
         Assert.Contains("AppVolumeMemory.Remember(_settings.AppVolumes, _volumeAumid, v)", s);
         Assert.Contains("_appVolume.SetRestoreLevel(", s);
         Assert.Contains("|| WantVolumeRestore", s);
+        Assert.Contains("_appVolume.ExternalChanged += OnAppVolumeExternal;", s);
+        Assert.Contains("volume > 0f) RememberVolume(volume)", s);
         Assert.Contains("_settings.RememberAppVolume", s);
         Assert.Contains("if (_volDirty) { _volDirty = false; try { _settings.Save(); }", s);
     }

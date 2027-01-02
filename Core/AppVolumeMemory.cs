@@ -36,7 +36,14 @@ internal static class AppVolumeMemory
         return Math.Clamp(v, 0.01f, 1f);
     }
 
-    /// <summary>Восстанавливать ли только что появившуюся сессию: запомненный уровень есть и эту сессию мы ещё не трогали.</summary>
-    internal static bool ShouldRestore(float? saved, ISet<string> restored, string sessionInstance) =>
-        saved != null && sessionInstance.Length > 0 && restored.Add(sessionInstance);
+    /// <summary>
+    /// Возвращать ли запомненный уровень сессии: он есть, сессию видим впервые, и она либо только что создана (<paramref name="created"/>),
+    /// либо ещё не звучит. Уже звучащую сессию при привязке не трогаем — громкость из микшера Windows не перетирается.
+    /// </summary>
+    internal static bool ShouldRestore(float? saved, ISet<string> seen, string sessionInstance, bool created, bool active)
+    {
+        if (saved == null || sessionInstance.Length == 0) return false;
+        if (!seen.Add(sessionInstance)) return false;
+        return created || !active;
+    }
 }

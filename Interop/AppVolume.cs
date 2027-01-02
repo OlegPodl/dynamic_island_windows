@@ -29,11 +29,16 @@ internal sealed class AppVolume : IDisposable
     private SessionCreated? _created;
     private string _aumid = "";
     private float? _restore;                                   // TV-181: запомненный уровень, который возвращаем новым сессиям приложения
-    private readonly HashSet<string> _restored = new();          // экземпляры сессий, которым уровень уже возвращён (один раз на сессию)
+    private readonly HashSet<string> _restored = new();          // экземпляры сессий, уже виденные привязкой (уровень возвращается только при первой встрече)
+    /// <summary>Метка наших записей громкости: эхо OnSimpleVolumeChanged с ней — не действие пользователя в микшере.</summary>
+    internal static readonly Guid OurCtx = new("6c1f4b2e-5a0d-4e0e-9a51-1d81e7a1c181");
     private string? _hashStem; // TV-175: exe браузера для AUMID-хэша, найден по окну
 
     /// <summary>Громкость 0..1 и «без звука» приложения. Не в UI-потоке.</summary>
     public event Action<float, bool>? Changed;
+
+    /// <summary>Громкость приложения изменил не мы (микшер Windows, само приложение), 0..1. Не в UI-потоке.</summary>
+    public event Action<float>? ExternalChanged;
 
     /// <summary>Уровень 0..1, который вернуть каждой новой аудиосессии приложения (null — не возвращать). Задать до Attach.</summary>
     public void SetRestoreLevel(float? level) { lock (_gate) { _restore = level; } }
@@ -57,7 +62,7 @@ internal sealed class AppVolume : IDisposable
             var created = new SessionCreated(this);
             lock (_gate) { _mgr = mgr; _created = created; }
             mgr.RegisterSessionNotification(created);
-            Rescan();
+            Rescan(false);
             return Read(out volume, out muted);
         }
         catch { Detach(); return false; }
@@ -123,7 +128,7 @@ internal sealed class AppVolume : IDisposable
             bool ok = true;
             for (int i = 0; i < live.Count; i++)
             {
-                try { var ctx = Guid.Empty; ok &= live[i].Vol!.SetMasterVolume(next[i], ref ctx) == 0; } catch { ok = false; }
+                try { var ctx = OurCtx; ok &= live[i].Vol!.SetMasterVolume(next[i], ref ctx) == 0; } catch { ok = false; }
             }
             return ok;
         }
@@ -138,13 +143,13 @@ internal sealed class AppVolume : IDisposable
             bool ok = true;
             foreach (var e in _entries)
             {
-                try { var ctx = Guid.Empty; ok &= e.Vol!.SetMute(mute, ref ctx) == 0; } catch { ok = false; }
+                try { var ctx = OurCtx; ok &= e.Vol!.SetMute(mute, ref ctx) == 0; } catch { ok = false; }
             }
             return ok;
         }
     }
 
-    private void Rescan()
+    private void Rescan(bool created)
     {
         var mgr = _mgr;
         if (mgr == null) return;
@@ -191,7 +196,7 @@ internal sealed class AppVolume : IDisposable
                         var entry = new Entry { Ctl = c2, Vol = c as ISimpleAudioVolume, Proc = proc };
                         entry.Meter = c as IAudioMeterInformation;
                         if (entry.Vol == null) { Release(c); continue; }
-                        TryRestore(entry);
+                        TryRestore(entry, c2, created);
                         entry.Cb = new Events(this);
                         c2.RegisterAudioSessionNotification(entry.Cb);
                         _entries.Add(entry);
@@ -204,14 +209,15 @@ internal sealed class AppVolume : IDisposable
     }
 
     /// <summary>TV-181: новая сессия приложения получает запомненную громкость (под замком _gate, один раз на экземпляр сессии).</summary>
-    private void TryRestore(Entry e)
+    private void TryRestore(Entry e, IAudioSessionControl2 c2, bool created)
     {
         try
         {
-            string id = "";
-            if (_restore != null) e.Ctl!.GetSessionInstanceIdentifier(out id);
-            if (!AppVolumeMemory.ShouldRestore(_restore, _restored, id ?? "")) return;
-            var ctx = Guid.Empty;
+            string id = ""; bool active = false;
+            c2.GetSessionInstanceIdentifier(out id);
+            if (c2.GetState(out int st) == 0) active = st == 1; // AudioSessionStateActive: уже звучит — не трогаем (кроме только что созданной)
+            if (!AppVolumeMemory.ShouldRestore(_restore, _restored, id ?? "", created, active)) return;
+            var ctx = OurCtx;
             e.Vol!.SetMasterVolume(_restore!.Value, ref ctx);
         }
         catch { }
@@ -227,6 +233,11 @@ internal sealed class AppVolume : IDisposable
             Release(e.Ctl);
         }
         _entries.Clear();
+    }
+
+    private void RaiseExternal()
+    {
+        try { if (Read(out var v, out _)) ExternalChanged?.Invoke(v); } catch { }
     }
 
     private void RaiseChanged()
@@ -259,7 +270,7 @@ internal sealed class AppVolume : IDisposable
         public int OnSessionCreated(IAudioSessionControl newSession)
         {
             // Приложение открыло новую сессию (вкладка заиграла): пересобрать список и сообщить громкость
-            try { _o.Rescan(); _o.RaiseChanged(); } catch { }
+            try { _o.Rescan(true); _o.RaiseChanged(); } catch { }
             return 0;
         }
     }
@@ -270,7 +281,13 @@ internal sealed class AppVolume : IDisposable
         public Events(AppVolume o) => _o = o;
         public int OnDisplayNameChanged(string newDisplayName, ref Guid ctx) => 0;
         public int OnIconPathChanged(string newIconPath, ref Guid ctx) => 0;
-        public int OnSimpleVolumeChanged(float newVolume, bool newMute, ref Guid ctx) { _o.RaiseChanged(); return 0; }
+        public int OnSimpleVolumeChanged(float newVolume, bool newMute, ref Guid ctx)
+        {
+            bool ours = ctx == OurCtx;
+            _o.RaiseChanged();
+            if (!ours) _o.RaiseExternal();
+            return 0;
+        }
         public int OnChannelVolumeChanged(uint count, IntPtr volumes, uint changed, ref Guid ctx) => 0;
         public int OnGroupingParamChanged(ref Guid newGrouping, ref Guid ctx) => 0;
         public int OnStateChanged(int newState) => 0;

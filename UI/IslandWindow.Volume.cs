@@ -76,6 +76,7 @@ public partial class IslandWindow
             DetachVolume();
             _appVolume = new AppVolume();
             _appVolume.Changed += OnAppVolumeChanged;
+            _appVolume.ExternalChanged += OnAppVolumeExternal;
             _volumeAumid = want;
             _appVolume.SetRestoreLevel(_settings.RememberAppVolume ? AppVolumeMemory.Recall(_settings.AppVolumes, want) : null);
             bool ok = _appVolume.Attach(want, out _, out _);
@@ -95,10 +96,15 @@ public partial class IslandWindow
         if (v != null)
         {
             v.Changed -= OnAppVolumeChanged;
+            v.ExternalChanged -= OnAppVolumeExternal;
             try { v.Dispose(); } catch { }
         }
         SetVolumeBarsVisible(false);
     }
+
+    /// <summary>TV-181: уровень, выставленный в микшере Windows (не нашим ползунком), тоже запоминается. Событие уже подписано — опроса нет.</summary>
+    private void OnAppVolumeExternal(float volume) =>
+        Dispatcher.BeginInvoke(new Action(() => { if (_appVolume != null && volume > 0f) RememberVolume(volume); }));
 
     private void OnAppVolumeChanged(float volume, bool muted) =>
         Dispatcher.BeginInvoke(new Action(() => { if (_appVolume != null) ApplyVolumeToBars(volume, muted); }));
