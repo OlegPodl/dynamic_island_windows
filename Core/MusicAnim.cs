@@ -134,8 +134,17 @@ public sealed class LevelNorm
         if (double.IsNaN(raw) || raw < 0) return -1;
         _peak = Math.Max(Math.Max(raw, _peak * Decay), Floor);
         if (raw < Floor) return 0;
-        return Math.Pow(Math.Min(1, raw / _peak), Exponent);
+        double x = Math.Pow(Math.Min(1, raw / _peak), Exponent);
+        // TV-182: у сжатой (громкой, «в полку») музыки x держится у 0.7–1, полоски упираются в потолок и выглядят статично.
+        // Растягиваем отклонение от медленного среднего (~2 с): ровный звук не меняется, колебания вокруг среднего видны втрое-вчетверо ярче.
+        if (_mean < 0) _mean = x;
+        double y = Math.Min(1, Math.Max(MinLevel, x + Gain * (x - _mean)));
+        _mean += MeanAlpha * (x - _mean);
+        return y;
     }
 
-    public void Reset() => _peak = Floor;
+    public const double Gain = 2.5, MeanAlpha = 0.05, MinLevel = 0.02;
+    private double _mean = -1;
+
+    public void Reset() { _peak = Floor; _mean = -1; }
 }

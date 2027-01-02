@@ -70,7 +70,7 @@ public class Tv166MusicAnimTests
         double v = n.Next(0.5);                             // громче прежнего максимума — не выше 1
         Assert.InRange(v, 0.99, 1.0);
         double soft = n.Next(0.06);                         // после громкого тихий — заметно ниже
-        Assert.InRange(soft, 0.2, 0.5);
+        Assert.InRange(soft, 0.0, 0.5);   // TV-182: контраст вокруг среднего — после громкого тихий ещё ниже
     }
 
     [Fact]

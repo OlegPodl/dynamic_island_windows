@@ -13,6 +13,7 @@ public class Tv174EqTests
         // типичные уровни 0.1–0.5 от пика: раньше (sqrt) 0.32–0.71, теперь шире
         var n = new LevelNorm();
         n.Next(0.06);                                     // пик
+        for (int i = 0; i < 60; i++) n.Next(0.03);        // TV-182: среднее уже на типичном уровне
         double lo = n.Next(0.006), hi = n.Next(0.03);
         Assert.True(hi - lo > 0.35, $"{lo} {hi}");
     }
@@ -69,4 +70,18 @@ public class Tv174EqTests
         Assert.True(MusicAnim.EqBarsFromHistory(hist, bars));
         Assert.All(bars, v => Assert.Equal(0.2, v, 6));
     }
+
+    [Fact]
+    public void Tv182_CompressedMusic_BarsSwingWide_SteadyStaysHigh()
+    {
+        // сжатая музыка: сырой пик колеблется 0.7–1.0 от максимума — раньше полоски почти не двигались
+        var n = new LevelNorm(); n.Next(0.06);
+        double mn = 1, mx = 0;
+        for (int i = 0; i < 200; i++) { double v = n.Next(i % 2 == 0 ? 0.06 : 0.042); if (i > 100) { mn = Math.Min(mn, v); mx = Math.Max(mx, v); } }
+        Assert.True(mx - mn > 0.45, $"{mn} {mx}");
+        var s = new LevelNorm(); double last = 0;
+        for (int i = 0; i < 100; i++) last = s.Next(0.06);
+        Assert.True(last > 0.95, $"{last}");                  // ровный звук — полоски высокие, как раньше
+    }
+
 }
